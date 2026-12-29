@@ -778,7 +778,7 @@ export async function runRagPipeline(
       sourceIp: params.sourceIp || '127.0.0.1',
       simulatePrimaryFailure: params.simulatePrimaryFailure,
       systemInstruction:
-        'You are the ACCTS Help Center Assistant. Answer strictly using the retrieved help articles below in clear, plain language. Cite every factual claim inline using exact [SRC-1], [SRC-2] tags. If the articles do not cover a detail, say so clearly rather than guessing.',
+        'You are the Stratum Cloud RAG Pipeline Synthesis Engine. Answer strictly using the retrieved evidence sources below. Cite every factual claim inline using exact [SRC-1], [SRC-2] tags. If evidence does not cover a detail, state that explicitly rather than fabricating.',
       prompt: `User Query (Intent: ${intent}):\n${params.query}\n\nRetrieved Context (${selectedChunks.length} chunks, ${contextTokensUsed} tokens):\n${formattedContext}\n\nSynthesize a concise, executive-ready grounded answer citing [SRC-n] references.`,
       userInputToScan: params.query,
       deterministicFallback: () => {

@@ -3,7 +3,6 @@ import { createId, hashApiKey } from '../security/crypto';
 import { seedSecurityLayerDefaults } from '../services/agentSecurityLayer';
 import { seedRagLayerDefaults } from '../services/ragLayer';
 import { seedMultiAgentDefaults } from '../services/multiAgentOrchestrator';
-import { seedHardwarePlatformDefaults } from '../services/hardwarePlatform';
 
 export function seedDatabaseIfEmpty(db: Database.Database): void {
   const orgCount = db.prepare('SELECT COUNT(*) as cnt FROM organizations').get() as { cnt: number };
@@ -453,5 +452,4 @@ export function seedDatabaseIfEmpty(db: Database.Database): void {
   seedSecurityLayerDefaults(db);
   seedRagLayerDefaults(db);
   seedMultiAgentDefaults(db);
-  seedHardwarePlatformDefaults(db);
 }

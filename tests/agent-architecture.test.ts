@@ -20,10 +20,6 @@ import {
   evaluateHardwareMetric,
   updateHardwareThreshold,
 } from '../server/services/hardwareOrchestration';
-import {
-  formatDualEthiopianTimestamp,
-  toEthiopianDateTime,
-} from '../server/services/ethiopianTime';
 import { hashPassword } from '../server/security/crypto';
 import type { AuthContext } from '../server/middleware/auth';
 
@@ -513,21 +509,5 @@ describe('Strict 7-Agent Architecture & Duplication Elimination Rules', () => {
     expect(dupTask.status).toBe('skipped_duplicate');
     expect(dupTask.duplicateDetected).toBe(true);
     expect(dupTask.metering.totalTokens).toBe(0);
-  });
-
-  it('formats timestamps with standard EAT beside Ethiopian calendar and 12-hour clock', () => {
-    // 2026-12-28 08:00 EAT === 2026-12-28T05:00:00Z
-    const morning8 = new Date('2026-12-28T05:00:00Z');
-    expect(toEthiopianDateTime(morning8).formatted).toBe('19 ታኅሣሥ 2019, 2:00 ጠዋት');
-    expect(formatDualEthiopianTimestamp(morning8)).toBe('2026-12-28 08:00 EAT (19 ታኅሣሥ 2019, 2:00 ጠዋት)');
-
-    // 2026-12-28 09:59 EAT === 2026-12-28T06:59:00Z
-    const morning959 = new Date('2026-12-28T06:59:00Z');
-    expect(toEthiopianDateTime(morning959).formatted).toBe('19 ታኅሣሥ 2019, 3:59 ጠዋት');
-
-    // Enkutatash (New Year) & other clock periods
-    expect(toEthiopianDateTime(new Date('2026-09-11T09:00:00Z')).formatted).toBe('1 መስከረም 2019, 6:00 ከሰዓት');
-    expect(toEthiopianDateTime(new Date('2026-12-28T16:00:00Z')).formatted).toBe('19 ታኅሣሥ 2019, 1:00 ምሽት');
-    expect(toEthiopianDateTime(new Date('2026-12-28T22:00:00Z')).formatted).toBe('20 ታኅሣሥ 2019, 7:00 ሌሊት');
   });
 });

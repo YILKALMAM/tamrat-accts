@@ -1,5 +1,3 @@
-import { formatDualEthiopianTimestamp } from './ethiopianTime';
-
 export type ReportStatusIndicator = 'Green' | 'Yellow' | 'Red' | 'Gray';
 
 export interface ReportKpiRow {
@@ -53,7 +51,7 @@ Format EVERY response as a clear, concise, decision-oriented executive report us
 ### A. Report Overview
 - **Report Title:** [concise title]
 - **Reporting Period:** [period or "Current live snapshot"]
-- **Generated Date and Time:** [YYYY-MM-DD HH:MM EAT (Ethiopian date, time)]
+- **Generated Date and Time:** [UTC timestamp]
 - **Responsible Agent:** [your exact agent name]
 - **Report Status:** [Completed | Completed with Warnings | Knowledge Gap Identified]
 
@@ -91,7 +89,7 @@ RULES:
 `.trim();
 
 export function formatReportDateTime(date = new Date()): string {
-  return formatDualEthiopianTimestamp(date);
+  return date.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
 }
 
 export function formatEtb(value: number | null | undefined, decimals = 2): string {

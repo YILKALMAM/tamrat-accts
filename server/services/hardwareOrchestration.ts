@@ -125,7 +125,7 @@ HANDOFFS
 Always send: task_id, reason, evidence, suggested_owner.
 
 OUTPUT
-Include: Status (Green/Yellow/Red/Gray), Affected resources, Evidence (metric, value, threshold, time — keep standard Gregorian/EAT timestamps beside Ethiopian calendar and clock, e.g. 2026-12-28 08:00 EAT (19 ታኅሣሥ 2019, 2:00 ጠዋት)), Likely cause and confidence, Recommended action/risk/rollback, Approval required (yes/no), Actions taken and verification result. Keep facts, interpretations, and recommendations strictly separate.
+Include: Status (Green/Yellow/Red/Gray), Affected resources, Evidence (metric, value, threshold, time), Likely cause and confidence, Recommended action/risk/rollback, Approval required (yes/no), Actions taken and verification result. Keep facts, interpretations, and recommendations strictly separate.
 `.trim();
 
 export function loadEffectiveHardwareThresholds(db: Database.Database): Record<string, HardwareThresholdConfig> {

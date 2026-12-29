@@ -129,25 +129,25 @@ export const AuthGate: React.FC<AuthGateProps> = ({
               ACCTS
             </h1>
             <p className="mt-1 text-sm font-medium text-blue-200/90">
-              Hardware Resource Management
+              AI Cloud Services &amp; Token Commerce Platform
             </p>
             <p className="mt-3 text-sm text-blue-100/80 leading-relaxed">
-              Manage servers, sell CPU, RAM, storage, and network packages, track orders step by step, and handle billing in Ethiopian Birr (ETB).
+              Unified operating platform for coordinated multi-agent intelligence, commercial model routing, metered token billing, demand forecasting, and GPU operations.
             </p>
           </div>
 
           <div className="mt-8 pt-6 border-t border-[#163A66] dark:border-[#1B417D] space-y-3 text-xs text-blue-100/80">
             <div className="flex items-start gap-2.5">
               <ShieldCheck className="w-4 h-4 text-[#60A5FA] shrink-0 mt-0.5" />
-              <span>Protected sign-in with optional two-step verification and clear activity records.</span>
+              <span>Multi-layer agent security with MFA, RBAC, AES-256-GCM encryption, threat detection, and failover control.</span>
             </div>
             <div className="flex items-start gap-2.5">
               <Building2 className="w-4 h-4 text-[#60A5FA] shrink-0 mt-0.5" />
-              <span>Separate workspaces for administrators and customers so each account only sees what it owns.</span>
+              <span>Strict multi-tenant isolation separating enterprise staff and customer portal accounts.</span>
             </div>
             <div className="flex items-start gap-2.5">
               <LockKeyhole className="w-4 h-4 text-[#93C5FD] shrink-0 mt-0.5" />
-              <span>Every stop, delete, or order approval asks for confirmation before making changes.</span>
+              <span>Role-gated authority approvals governing pricing, capacity, security containment, and billing actions.</span>
             </div>
           </div>
         </div>

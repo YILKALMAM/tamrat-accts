@@ -1171,7 +1171,7 @@ export function seedSevenAgentArchitecture(db: Database.Database): void {
   if (hasControls) {
     const insertCtrl = db.prepare(
       `INSERT OR IGNORE INTO agent_runtime_controls (agent_key, status, require_approval, allow_external_rag, max_tokens_per_run, notes, updated_by)
-       VALUES (?, 'active', 1, 1, 2048, 'Canonical 8-assistant default control', 'system')`
+       VALUES (?, 'active', 1, 1, 2048, 'Canonical 7-agent default control', 'system')`
     );
     for (const a of CANONICAL_SEVEN_AGENTS) {
       insertCtrl.run(a.agentKey);

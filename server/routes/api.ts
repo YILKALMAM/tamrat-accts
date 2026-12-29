@@ -86,7 +86,6 @@ import {
   buildStandardizedReport,
   formatEtb,
 } from '../services/agentReportingFramework';
-import { createHwRouter } from './hwRoutes';
 
 function issueSession(
   db: Database.Database,
@@ -3623,8 +3622,6 @@ export function createApiRouter(db: Database.Database): Router {
       res.status(400).json({ error: err?.message || 'Failed to generate synthetic agent performance data.' });
     }
   });
-
-  router.use('/hw', createHwRouter(db, requireAuth));
 
   router.use((err: any, _req: Request, res: Response, _next: any) => {
     if (err?.code === 'SQLITE_CONSTRAINT_UNIQUE' || String(err?.message || '').includes('UNIQUE constraint failed')) {

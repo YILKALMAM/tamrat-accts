@@ -4,7 +4,6 @@ import path from 'path';
 import { seedSecurityLayerDefaults } from '../services/agentSecurityLayer';
 import { seedRagLayerDefaults } from '../services/ragLayer';
 import { seedMultiAgentDefaults } from '../services/multiAgentOrchestrator';
-import { seedHardwarePlatformDefaults } from '../services/hardwarePlatform';
 
 let dbInstance: Database.Database | null = null;
 
@@ -39,7 +38,6 @@ export function initDatabase(customPath?: string): Database.Database {
     seedSecurityLayerDefaults(db);
     seedRagLayerDefaults(db);
     seedMultiAgentDefaults(db);
-    seedHardwarePlatformDefaults(db);
   }
 
   if (!customPath) {

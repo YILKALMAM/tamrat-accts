@@ -233,39 +233,39 @@ export function seedRagLayerDefaults(db: Database.Database): void {
   const sources: Array<[string, string, 'internal' | 'external', string, string | null, 'public' | 'internal', string]> = [
     [
       'src_internal_docs',
-      'ACCTS Public Help Center',
+      'Stratum Internal Engineering & Policy KB',
       'internal',
       'manual_doc',
       null,
       'public',
-      'Simple guides covering hardware packages, server uptime, billing in ETB, and basic troubleshooting.',
+      'Core API authentication, billing rules, rate limits, and SLA guarantees.',
     ],
     [
       'src_internal_ops',
-      'ACCTS Internal Operations Runbooks',
+      'Stratum Confidential Runbooks & Commercial Playbooks',
       'internal',
       'platform_db',
       null,
       'internal',
-      'Staff runbooks for CPU, RAM, storage, network maintenance, and customer support.',
+      'Internal security governance, retention playbooks, and margin pricing guidelines.',
     ],
     [
       'src_ext_provider_advisory',
-      'ACCTS Hardware & Network Standards',
+      'Foundation Model Provider Release & Pricing Feed',
       'external',
       'provider_advisory',
-      'https://status.accts.et/hardware-standards',
+      'https://status.stratum-partners.example/model-advisories',
       'public',
-      'Reference uptime targets, link speeds, and capacity guidelines for Ethiopian data centers.',
+      'External benchmark advisories covering Gemini, Claude, GPT-5, and Llama 405B caching & throughput.',
     ],
     [
       'src_ext_threat_intel',
-      'ACCTS Security & Compliance Guides',
+      'Global AI Threat & Regulatory Compliance Feed',
       'external',
       'https_feed',
-      'https://intel.accts.et/security-standards',
+      'https://intel.stratum-partners.example/ai-security-standards',
       'internal',
-      'Internal account safety, access rules, and incident response guides.',
+      'External OWASP LLM Top 10 prompt-injection indicators, EU AI Act Art. 15, and SOC2/ISO27001 controls.',
     ],
   ];
 
@@ -534,7 +534,7 @@ export async function syncExternalKnowledgeSource(
     try {
       const resp = await fetch(safeUrl.toString(), {
         method: 'GET',
-        headers: { 'User-Agent': 'ACCTS-HelpCenter-Sync/1.0', Accept: 'text/plain, text/markdown, application/json, text/html' },
+        headers: { 'User-Agent': 'StratumCloud-RAG-Connector/1.0', Accept: 'text/plain, text/markdown, application/json, text/html' },
         signal: controller.signal,
       });
       if (!resp.ok) {
@@ -812,7 +812,7 @@ export function ingestUploadedKnowledgeFile(
   const docTitle = (params.title || baseTitle || parsed.safeFileName).trim();
   const resolvedSourceName = (
     params.sourceName ||
-    (sourceType === 'external' ? `External File: ${parsed.safeFileName}` : 'ACCTS Uploaded Internal Docs')
+    (sourceType === 'external' ? `External File: ${parsed.safeFileName}` : 'Stratum Uploaded Internal Docs')
   ).trim();
   const sourceRef = (
     params.sourceRef?.trim() ||

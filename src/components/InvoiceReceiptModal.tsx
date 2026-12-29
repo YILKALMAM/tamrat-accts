@@ -44,7 +44,7 @@ function buildPlainText(receipt: InvoiceReceiptPayload): string {
   const cust = receipt.customer;
   const balanceDue = Math.max(0, Number((inv.total_usd - inv.amount_paid_usd).toFixed(2)));
   const lines = [
-    'ACCTS HARDWARE CLOUD — INVOICE RECEIPT',
+    'STRATUM AI CLOUD — INVOICE RECEIPT',
     `Invoice #: ${inv.invoice_number}`,
     `Status: ${String(inv.status || '').toUpperCase()}`,
     `Customer: ${cust?.organization_name || inv.customer_id}`,
@@ -458,9 +458,9 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
                   <span className="text-lg font-bold tracking-tight text-[#0B2545]">ACCTS</span>
                 </div>
                 <p className="text-xs text-slate-500 mt-1">
-                  Hardware Resource Platform · Ethiopia (ETB)
+                  Enterprise AI Services &amp; Token Commerce Platform
                 </p>
-                <p className="text-[11px] text-slate-500">billing@accts.et</p>
+                <p className="text-[11px] text-slate-500">billing@stratum.cloud</p>
               </div>
 
               <div className="text-left sm:text-right">
@@ -533,7 +533,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
                   {receipt.items.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-4 px-3 text-slate-500 italic text-center">
-                        No billable packages or resource usage recorded during this period.
+                        No billable subscription or metered token usage recorded during this period.
                       </td>
                     </tr>
                   ) : (

@@ -182,7 +182,7 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `accts-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `stratum-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
     setAdminMsg('Disaster recovery snapshot exported.');
@@ -464,7 +464,7 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
           </div>
           <div className="flex items-center gap-2 text-xs">
             <button
-              onClick={() => downloadCsv(`accts-${reportType}.csv`, rows)}
+              onClick={() => downloadCsv(`stratum-${reportType}.csv`, rows)}
               className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#2563EB] text-white rounded-lg font-medium hover:bg-[#1D4ED8]"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />

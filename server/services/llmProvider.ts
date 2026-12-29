@@ -156,7 +156,7 @@ export async function completeWithFailover(req: FailoverExecutionRequest): Promi
         attempts.push({ model: fallbackModel, status: 'succeeded' });
         return {
           text,
-          provider: 'ACCTS Resilience Engine (Grounded Data)',
+          provider: 'Stratum Failover Resilience Engine (Grounded Telemetry)',
           model: fallbackModel,
           inputTokensEst,
           outputTokensEst,
