@@ -1238,7 +1238,74 @@ The platform is designed to integrate with external AI providers, infrastructure
 
 Integrations must be implemented through secure adapters with clear error handling, retry policies, and usage reconciliation.
 
----
+ROLE
+You are a senior full-stack engineer working on my existing platform
+(Next.js, FastAPI, PostgreSQL, Redis; verify this against the code).
+
+GOAL
+Refocus the platform from AI token commerce to selling and operating
+hardware resource packages: CPU, RAM, storage and network
+connectivity, with automated hardware orchestration.
+
+STEP 1: AUDIT, THEN STOP
+List every page, route, API, database table, background job, agent,
+prompt and report that involves tokens. Label each REMOVE, REPLACE or
+KEEP, list affected dependencies, and wait for my approval.
+
+"Token" here means the commercial product: token sales, bundles,
+quotas, consumption, pricing and billing.
+KEEP authentication tokens (JWT, OAuth, sessions), API keys, and the
+RAG context token budget, which are technical and not for sale.
+
+STEP 2: NAVIGATION
+- Dashboard: CPU, RAM, storage and network usage, capacity, alerts,
+  active packages, revenue.
+- AI Operations: keep Agent Command Center, Central Orchestrator,
+  Analytics & Insights and AI Optimization & Planning, all limited to
+  hardware resources.
+- Business Management: replace "Token Commerce" with "Resource
+  Packages". Keep Customer Management, Billing & Subscriptions and
+  Customer Support.
+- AI Infrastructure: rename to "Infrastructure". Add Hosts & Clusters,
+  Compute (CPU/RAM), Storage, Connectivity and Orchestration. Hide
+  Model Management from the menu but keep its code.
+- Move "RAG & Knowledge Base" under Customer Support.
+
+STEP 3: RESOURCE PACKAGES
+Types: Compute (vCPU and RAM), Storage (GB and IOPS), Connectivity
+(bandwidth in Mbps and data transfer in GB), and Bundles.
+Each has: name, specification, limits, billing cycle, price, overage
+price, availability, service level and status.
+Billing units: vCPU-hour, RAM GB-hour, storage GB-month, data
+transfer GB.
+Prices are set by an administrator. Do not invent prices.
+
+STEP 4: ORCHESTRATION
+Order > capacity check > approval if required > provision > verify >
+activate > meter > bill.
+Support suspend, resize and release. Never oversell beyond the
+configured capacity limit. Every action needs a task ID, idempotency
+key, audit log and rollback. Destructive actions need approval.
+
+STEP 5: RAG PAGE
+Keep the Workbench, Chunking Config, Sources/Ingestion/Audit and
+Google Docs tabs. Replace token-commerce documents with hardware
+runbooks, package descriptions, service level agreements and
+troubleshooting guides. Re-index and keep access permissions.
+
+RULES
+- Work on a new branch. Back up the database before migrations.
+- Do not drop token tables or past invoices. Archive them read-only.
+- Use real metrics only; show "No data" when unavailable.
+- Label test data as synthetic.
+
+ACCEPTANCE CRITERIA
+- No commercial token wording in menus, pages, APIs or reports,
+  except read-only historical records.
+- Login and API keys still work.
+- A test order for each package type provisions, meters and bills
+  correctly in a test environment.
+- Tests pass, and you report what was removed, replaced and kept.
 
 ## 10. Security and Governance
 
