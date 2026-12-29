@@ -242,13 +242,11 @@ A management-facing AI assistant that analyzes platform data and answers questio
 
 The agent distinguishes actual performance, forecasts, and recommendations.
 
-### 3.10 Cloud and GPU Capacity Management
+### 3.10 Cloud and Capacity Management
 
 Provides visibility into infrastructure resources across public cloud, private cloud, hybrid cloud, and on-premises environments.
 
 Tracks:
-
-- GPU availability and utilization.
 - GPU memory.
 - CPU and RAM.
 - Storage.
@@ -546,8 +544,8 @@ PRIMARY RESPONSIBILITY:
 Monitor and optimize the technical infrastructure that delivers AI services.
 
 Responsibilities:
-- GPU and CPU monitoring.
-- GPU memory utilization.
+- CPU monitoring.
+- RAM memory utilization.
 - Cloud resource allocation.
 - Model hosting health.
 - AI provider availability.
