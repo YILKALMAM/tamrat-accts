@@ -23,7 +23,7 @@ async function startServer() {
     }
     next();
   });
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '4mb' }));
 
   // Health probe
   app.get('/api/health', (_req, res) => {

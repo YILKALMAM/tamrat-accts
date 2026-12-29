@@ -1,16 +1,60 @@
-import React, { useEffect, useState } from 'react';
-import { BookOpen, Database, Globe, Plus, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Activity,
+  ChevronDown,
+  ChevronRight,
+  Cpu,
+  Database,
+  FileText,
+  Globe,
+  Play,
+  Plus,
+  RefreshCw,
+  Search,
+  Settings2,
+  Trash2,
+  Upload,
+  X,
+} from 'lucide-react';
 import { apiFetch } from '../lib/api';
+import { GoogleDocsWorkspace } from './GoogleDocsWorkspace';
 
-export const RagKnowledgeModule: React.FC = () => {
+type RagTab = 'sources' | 'ingestion' | 'retrieval';
+type LegacyRagTab = RagTab | 'pipeline' | 'config' | 'corpus' | 'gdocs';
+
+interface RagKnowledgeModuleProps {
+  initialTab?: LegacyRagTab;
+}
+
+function mapInitialTab(tab?: LegacyRagTab): RagTab {
+  if (tab === 'config' || tab === 'ingestion') return 'ingestion';
+  if (tab === 'pipeline' || tab === 'retrieval') return 'retrieval';
+  return 'sources';
+}
+
+export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialTab = 'sources' }) => {
+  const [activeTab, setActiveTab] = useState<RagTab>(() => mapInitialTab(initialTab));
+  const [sourceSubView, setSourceSubView] = useState<'files' | 'external' | 'gdocs'>(
+    initialTab === 'gdocs' ? 'gdocs' : 'files'
+  );
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
   const [overview, setOverview] = useState<any>(null);
-  const [queryText, setQueryText] = useState('How does prompt caching reduce token spend and protect against prompt injection?');
-  const [sourceScope, setSourceScope] = useState<'all' | 'internal' | 'external'>('all');
-  const [queryResult, setQueryResult] = useState<any>(null);
-  const [busy, setBusy] = useState(false);
+  const [pipelineOverview, setPipelineOverview] = useState<any>(null);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // Internal Document Ingestion
+  // Tab 1: Knowledge Sources (Files, Internal Docs, External URL)
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+  const [isDraggingFiles, setIsDraggingFiles] = useState(false);
+  const [busyUpload, setBusyUpload] = useState(false);
+  const [uploadMeta, setUploadMeta] = useState({
+    sourceType: 'external' as 'external' | 'internal',
+    sourceName: '',
+    category: 'External Intelligence',
+    visibility: 'public' as 'public' | 'internal',
+  });
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const [docForm, setDocForm] = useState({
     title: '',
     category: 'Platform Policy',
@@ -18,8 +62,6 @@ export const RagKnowledgeModule: React.FC = () => {
     sourceRef: '',
     content: '',
   });
-
-  // External Source Sync
   const [extForm, setExtForm] = useState({
     name: '',
     category: 'External Intelligence',
@@ -28,31 +70,122 @@ export const RagKnowledgeModule: React.FC = () => {
     inlineContent: '',
   });
 
+  // Tab 2: Ingestion & Processing Config
+  const [cfgForm, setCfgForm] = useState({
+    chunkSizeChars: 480,
+    chunkOverlapChars: 80,
+    retrievalMode: 'hybrid' as 'hybrid' | 'bm25' | 'vector',
+    topKCandidates: 10,
+    finalTopK: 4,
+    minScoreThreshold: 0.15,
+    maxContextTokens: 1600,
+    enableQueryExpansion: true,
+    enableReranker: true,
+    useGeminiEmbeddings: false,
+  });
+  const [busyReindex, setBusyReindex] = useState(false);
+
+  // Tab 3: Retrieval & Monitoring
+  const [queryText, setQueryText] = useState(
+    'How does prompt caching reduce token spend and how does multi-model failover preserve SLA availability?'
+  );
+  const [sourceScope, setSourceScope] = useState<'all' | 'internal' | 'external'>('all');
+  const [retrievalMode, setRetrievalMode] = useState<'hybrid' | 'bm25' | 'vector'>('hybrid');
+  const [pipelineResult, setPipelineResult] = useState<any>(null);
+  const [rawChunkResult, setRawChunkResult] = useState<any>(null);
+  const [busyPipeline, setBusyPipeline] = useState(false);
+  const [busyChunks, setBusyChunks] = useState(false);
+
+  useEffect(() => {
+    setActiveTab(mapInitialTab(initialTab));
+    if (initialTab === 'gdocs') setSourceSubView('gdocs');
+  }, [initialTab]);
+
   const load = async () => {
-    const res = await apiFetch('/rag/overview');
-    setOverview(res);
+    const [ov, pov] = await Promise.all([
+      apiFetch<any>('/rag/overview'),
+      apiFetch<any>('/rag/pipeline/overview'),
+    ]);
+    setOverview(ov);
+    setPipelineOverview(pov);
+    if (pov?.config) {
+      setCfgForm({
+        chunkSizeChars: pov.config.chunk_size_chars,
+        chunkOverlapChars: pov.config.chunk_overlap_chars,
+        retrievalMode: pov.config.retrieval_mode,
+        topKCandidates: pov.config.top_k_candidates,
+        finalTopK: pov.config.final_top_k,
+        minScoreThreshold: pov.config.min_score_threshold,
+        maxContextTokens: pov.config.max_context_tokens,
+        enableQueryExpansion: Boolean(pov.config.enable_query_expansion),
+        enableReranker: Boolean(pov.config.enable_reranker),
+        useGeminiEmbeddings: Boolean(pov.config.use_gemini_embeddings),
+      });
+      setRetrievalMode(pov.config.retrieval_mode);
+    }
   };
 
   useEffect(() => {
     load().catch(() => {});
   }, []);
 
-  const handleRunRetrieval = async (e: React.FormEvent) => {
+  const readFileAsBase64 = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = typeof reader.result === 'string' ? reader.result : '';
+        const commaIdx = result.indexOf(',');
+        resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+      };
+      reader.onerror = () => reject(new Error(`Failed to read file "${file.name}".`));
+      reader.readAsDataURL(file);
+    });
+
+  const handleQueueFiles = (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const incoming = Array.from(fileList);
+    setSelectedFiles((prev) => {
+      const seen = new Set(prev.map((f) => `${f.name}:${f.size}`));
+      const merged = [...prev];
+      for (const f of incoming) {
+        if (!seen.has(`${f.name}:${f.size}`)) merged.push(f);
+      }
+      return merged;
+    });
+  };
+
+  const handleUploadSelectedFiles = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!queryText.trim()) return;
-    setBusy(true);
+    if (selectedFiles.length === 0) return;
+    setBusyUpload(true);
     setBanner(null);
     try {
-      const res = await apiFetch('/rag/query', {
-        method: 'POST',
-        body: JSON.stringify({ query: queryText, sourceScope, limit: 5 }),
-      });
-      setQueryResult(res);
+      let totalChunks = 0;
+      for (const file of selectedFiles) {
+        const contentBase64 = await readFileAsBase64(file);
+        const res = await apiFetch<any>('/rag/upload', {
+          method: 'POST',
+          body: JSON.stringify({
+            fileName: file.name,
+            mimeType: file.type || undefined,
+            contentBase64,
+            sourceType: uploadMeta.sourceType,
+            sourceName: uploadMeta.sourceName.trim() || undefined,
+            category: uploadMeta.category.trim() || undefined,
+            visibility: uploadMeta.visibility,
+          }),
+        });
+        totalChunks += Number(res.chunksCreated || 0);
+      }
+      const count = selectedFiles.length;
+      setSelectedFiles([]);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      setBanner({ type: 'ok', text: `Uploaded and indexed ${count} file(s) into ${totalChunks} chunk(s).` });
       await load();
     } catch (err: any) {
-      setBanner({ type: 'err', text: err?.message || 'RAG retrieval failed' });
+      setBanner({ type: 'err', text: err?.message || 'File upload ingestion failed.' });
     } finally {
-      setBusy(false);
+      setBusyUpload(false);
     }
   };
 
@@ -60,15 +193,15 @@ export const RagKnowledgeModule: React.FC = () => {
     e.preventDefault();
     setBanner(null);
     try {
-      const res = await apiFetch('/rag/documents', {
+      const res = await apiFetch<any>('/rag/documents', {
         method: 'POST',
         body: JSON.stringify({ ...docForm, sourceType: 'internal' }),
       });
       setDocForm({ title: '', category: 'Platform Policy', visibility: 'public', sourceRef: '', content: '' });
-      setBanner({ type: 'ok', text: `Ingested internal document and indexed ${res.chunksCreated} semantic chunk(s).` });
+      setBanner({ type: 'ok', text: `Indexed internal document (${res.chunksCreated} chunks).` });
       await load();
     } catch (err: any) {
-      setBanner({ type: 'err', text: err?.message || 'Document ingestion failed' });
+      setBanner({ type: 'err', text: err?.message || 'Document ingestion failed.' });
     }
   };
 
@@ -76,322 +209,825 @@ export const RagKnowledgeModule: React.FC = () => {
     e.preventDefault();
     setBanner(null);
     try {
-      const res = await apiFetch('/rag/external-sources', {
+      const res = await apiFetch<any>('/rag/external-sources', {
         method: 'POST',
         body: JSON.stringify(extForm),
       });
       setExtForm({ name: '', category: 'External Intelligence', visibility: 'public', endpointUrl: '', inlineContent: '' });
-      setBanner({
-        type: 'ok',
-        text: `Synced external knowledge source (${res.chunksCreated} semantic chunk(s) indexed).`,
-      });
+      setBanner({ type: 'ok', text: `Synced external source (${res.chunksCreated} chunks).` });
       await load();
     } catch (err: any) {
-      setBanner({ type: 'err', text: err?.message || 'External source sync failed' });
+      setBanner({ type: 'err', text: err?.message || 'External source sync failed.' });
     }
   };
 
-  if (!overview) {
-    return <div className="h-72 bg-white border border-[#DCE5EF] rounded-xl animate-pulse" />;
+  const handleDeleteDocument = async (id: string, title: string) => {
+    setBanner(null);
+    try {
+      await apiFetch(`/rag/documents/${id}`, { method: 'DELETE' });
+      setBanner({ type: 'ok', text: `Removed "${title}" and its indexed chunks.` });
+      await load();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || 'Failed to delete document.' });
+    }
+  };
+
+  const handleSaveConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBanner(null);
+    try {
+      await apiFetch('/rag/pipeline/config', {
+        method: 'PUT',
+        body: JSON.stringify(cfgForm),
+      });
+      setBanner({ type: 'ok', text: 'Ingestion and retrieval settings saved.' });
+      await load();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || 'Failed to save configuration.' });
+    }
+  };
+
+  const handleReindexCorpus = async () => {
+    setBusyReindex(true);
+    setBanner(null);
+    try {
+      const res = await apiFetch<any>('/rag/pipeline/reindex', {
+        method: 'POST',
+        body: JSON.stringify({
+          chunkSizeChars: cfgForm.chunkSizeChars,
+          chunkOverlapChars: cfgForm.chunkOverlapChars,
+          useGeminiEmbeddings: cfgForm.useGeminiEmbeddings,
+        }),
+      });
+      setBanner({
+        type: 'ok',
+        text: `Re-indexed ${res.documentsProcessed} document(s) into ${res.totalChunks} chunk(s).`,
+      });
+      await load();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || 'Re-indexing failed.' });
+    } finally {
+      setBusyReindex(false);
+    }
+  };
+
+  const handleRunPipeline = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!queryText.trim()) return;
+    setBusyPipeline(true);
+    setBanner(null);
+    setRawChunkResult(null);
+    try {
+      const res = await apiFetch('/rag/pipeline/run', {
+        method: 'POST',
+        body: JSON.stringify({ query: queryText, sourceScope, retrievalMode }),
+      });
+      setPipelineResult(res);
+      await load();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || 'Pipeline execution failed.' });
+    } finally {
+      setBusyPipeline(false);
+    }
+  };
+
+  const handleInspectChunks = async () => {
+    if (!queryText.trim()) return;
+    setBusyChunks(true);
+    setBanner(null);
+    try {
+      const res = await apiFetch('/rag/query', {
+        method: 'POST',
+        body: JSON.stringify({ query: queryText, sourceScope, limit: 6 }),
+      });
+      setRawChunkResult(res);
+      await load();
+    } catch (err: any) {
+      setBanner({ type: 'err', text: err?.message || 'Search failed.' });
+    } finally {
+      setBusyChunks(false);
+    }
+  };
+
+  if (!overview || !pipelineOverview) {
+    return (
+      <div className="h-64 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg animate-pulse" />
+    );
   }
 
+  const embStats = pipelineOverview.embeddingStats || {};
+  const runMetrics = pipelineOverview.metrics || {};
+
   return (
-    <div className="space-y-6">
-      {/* KPI Summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white border border-[#DCE5EF] rounded-xl p-4">
-          <p className="text-xs text-slate-500">Indexed Semantic Chunks</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
-            {overview.stats?.total_chunks || 0}
+    <div className="space-y-3">
+      {/* Compact 4-KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg px-3.5 py-2.5">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">Indexed Documents</p>
+          <p className="text-lg font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
+            {(overview.documents || []).length}
           </p>
-          <p className="mt-1 text-xs text-slate-500">BM25 + phrase relevance</p>
-        </div>
-        <div className="bg-white border border-[#DCE5EF] rounded-xl p-4">
-          <p className="text-xs text-slate-500">Internal Knowledge Chunks</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-[#0B2545]">
-            {overview.stats?.internal_chunks || 0}
+          <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+            {(overview.sources || []).length} connected source(s)
           </p>
-          <p className="mt-1 text-xs text-slate-500">Runbooks, billing, SLA docs</p>
         </div>
-        <div className="bg-white border border-[#DCE5EF] rounded-xl p-4">
-          <p className="text-xs text-slate-500">External Knowledge Chunks</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-[#0068B7]">
-            {overview.stats?.external_chunks || 0}
+        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg px-3.5 py-2.5">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">Embedded Chunks</p>
+          <p className="text-lg font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
+            {embStats.embedded_chunks ?? overview.stats?.total_chunks ?? 0}
+            <span className="text-xs font-normal text-slate-400">/{overview.stats?.total_chunks || 0}</span>
           </p>
-          <p className="mt-1 text-xs text-slate-500">SSRF-validated HTTPS &amp; feeds</p>
-        </div>
-        <div className="bg-white border border-[#DCE5EF] rounded-xl p-4">
-          <p className="text-xs text-slate-500">Connected Sources</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
-            {(overview.sources || []).length}
+          <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+            Internal {overview.stats?.internal_chunks || 0} · External {overview.stats?.external_chunks || 0}
           </p>
-          <p className="mt-1 text-xs text-blue-700 font-medium">Tenant visibility enforced</p>
         </div>
+        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg px-3.5 py-2.5">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">RAG Groundedness</p>
+          <p className="text-lg font-bold tabular-nums text-[#2563EB] dark:text-[#60A5FA] mt-0.5">
+            {runMetrics.total_runs > 0 ? `${runMetrics.avg_groundedness_pct}%` : 'Ready'}
+          </p>
+          <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+            {runMetrics.total_runs || 0} pipeline run(s)
+          </p>
+        </div>
+        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg px-3.5 py-2.5">
+          <p className="text-[11px] text-slate-500 dark:text-slate-400">Retrieval Strategy</p>
+          <p className="text-lg font-bold uppercase text-slate-900 dark:text-white mt-0.5">
+            {pipelineOverview.config?.retrieval_mode || 'hybrid'}
+          </p>
+          <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
+            Avg latency {runMetrics.avg_latency_ms || 0}ms
+          </p>
+        </div>
+      </div>
+
+      {/* Strictly 3 Main Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg px-2.5 py-2">
+        <div className="flex flex-wrap gap-1">
+          {(
+            [
+              { id: 'sources', label: 'Knowledge Sources', icon: Database },
+              { id: 'ingestion', label: 'Ingestion & Processing', icon: Settings2 },
+              { id: 'retrieval', label: 'Retrieval & Monitoring', icon: Activity },
+            ] as Array<{ id: RagTab; label: string; icon: any }>
+          ).map((t) => {
+            const Icon = t.icon;
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-[#2563EB] text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#123263]'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={() => load().catch(() => {})}
+          className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] text-[11px] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+        >
+          <RefreshCw className="w-3 h-3" />
+          Refresh
+        </button>
       </div>
 
       {banner && (
         <div
-          className={`p-3.5 rounded-xl border text-xs font-medium flex justify-between ${
+          className={`px-3.5 py-2 rounded-lg border text-xs flex items-center justify-between gap-2 ${
             banner.type === 'ok'
-              ? 'bg-blue-50 border-blue-200 text-blue-800'
-              : 'bg-red-50 border-red-200 text-red-700'
+              ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/60 text-blue-800 dark:text-blue-200'
+              : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800/60 text-red-700 dark:text-red-300'
           }`}
         >
           <span>{banner.text}</span>
-          <button onClick={() => setBanner(null)} className="underline">
+          <button onClick={() => setBanner(null)} className="underline text-[11px]">
             Dismiss
           </button>
         </div>
       )}
 
-      {/* Interactive RAG Retrieval Workbench */}
-      <div className="bg-white border border-[#DCE5EF] rounded-xl p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h3 className="text-sm font-semibold text-slate-900">
-              RAG Retrieval Pipeline Tester (Internal &amp; External Sources)
-            </h3>
-            <p className="text-xs text-slate-500">
-              Inspect exact semantic chunks, provenance tags, BM25 scores, and visibility filtering used by all AI agents
-            </p>
+      {/* TAB 1: KNOWLEDGE SOURCES */}
+      {activeTab === 'sources' && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { id: 'files', label: 'Upload Documents', icon: Upload },
+              { id: 'external', label: 'Connect External Source', icon: Globe },
+              { id: 'gdocs', label: 'Google Docs Integration', icon: FileText },
+            ].map((s) => {
+              const Icon = s.icon;
+              const active = sourceSubView === s.id;
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setSourceSubView(s.id as any)}
+                  className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-md border text-xs font-medium transition-colors ${
+                    active
+                      ? 'bg-[#EFF6FF] dark:bg-[#123263] border-[#2563EB] text-[#2563EB] dark:text-[#60A5FA]'
+                      : 'bg-white dark:bg-[#0D254C] border-[#D4D8E0] dark:border-[#1B417D] text-slate-700 dark:text-slate-300 hover:border-[#2563EB]/60'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {s.label}
+                </button>
+              );
+            })}
           </div>
-          <button
-            onClick={load}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#DCE5EF] rounded-lg text-xs text-slate-700 hover:bg-slate-50"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Refresh Index
-          </button>
-        </div>
 
-        <form onSubmit={handleRunRetrieval} className="flex flex-wrap gap-2 text-xs">
-          <select
-            value={sourceScope}
-            onChange={(e) => setSourceScope(e.target.value as any)}
-            className="px-3 py-2 border border-[#CBD7E6] rounded-lg bg-slate-50"
-          >
-            <option value="all">All Sources (Internal + External)</option>
-            <option value="internal">Internal Sources Only</option>
-            <option value="external">External Sources Only</option>
-          </select>
-          <input
-            value={queryText}
-            onChange={(e) => setQueryText(e.target.value)}
-            placeholder="Enter a knowledge retrieval query..."
-            className="flex-1 min-w-64 px-3.5 py-2 border border-[#CBD7E6] rounded-lg"
-          />
-          <button
-            type="submit"
-            disabled={busy}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0068B7] text-white font-medium rounded-lg hover:bg-[#005291]"
-          >
-            <Search className="w-3.5 h-3.5" />
-            {busy ? 'Retrieving...' : 'Retrieve Chunks'}
-          </button>
-        </form>
-
-        {queryResult && (
-          <div className="space-y-2.5 pt-2">
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 font-mono">
-              <span>Retrieved: {queryResult.chunks.length} chunks</span>
-              <span>·</span>
-              <span>Internal Hits: {queryResult.internalHits}</span>
-              <span>·</span>
-              <span>External Hits: {queryResult.externalHits}</span>
-              <span>·</span>
-              <span>Latency: {queryResult.retrievalLatencyMs}ms</span>
-            </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {queryResult.chunks.map((c: any) => (
-                <div key={c.chunkId} className="p-3.5 bg-slate-50 border border-[#DCE5EF] rounded-lg text-xs space-y-1.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-semibold text-[#0068B7]">
-                      {c.citationTag} · {c.sourceType.toUpperCase()} ({c.visibility})
-                    </span>
-                    <span className="font-mono text-slate-500">Score: {c.score}</span>
-                  </div>
-                  <p className="font-semibold text-slate-900">{c.title}</p>
-                  <p className="text-slate-700 leading-relaxed">{c.content}</p>
-                  <p className="font-mono text-[11px] text-slate-500">
-                    {c.sourceName} · {c.sourceRef}
-                  </p>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Ingestion Forms */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white border border-[#DCE5EF] rounded-xl p-5 space-y-3">
-          <div className="flex items-center gap-2">
-            <Database className="w-4 h-4 text-[#0B2545]" />
-            <h3 className="text-sm font-semibold text-slate-900">Ingest Internal Knowledge Document</h3>
-          </div>
-          <form onSubmit={handleIngestInternalDoc} className="space-y-3 text-xs">
-            <input
-              required
-              value={docForm.title}
-              onChange={(e) => setDocForm({ ...docForm, title: e.target.value })}
-              placeholder="Document title (e.g. Dedicated H200 Failover SLA)"
-              className="w-full px-3 py-2 border border-[#CBD7E6] rounded-lg"
-            />
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                value={docForm.category}
-                onChange={(e) => setDocForm({ ...docForm, category: e.target.value })}
-                placeholder="Category"
-                className="px-3 py-2 border border-[#CBD7E6] rounded-lg"
-              />
-              <select
-                value={docForm.visibility}
-                onChange={(e) => setDocForm({ ...docForm, visibility: e.target.value })}
-                className="px-3 py-2 border border-[#CBD7E6] rounded-lg"
-              >
-                <option value="public">Public (Customers + Staff)</option>
-                <option value="internal">Internal (Staff Only)</option>
-              </select>
-              <input
-                value={docForm.sourceRef}
-                onChange={(e) => setDocForm({ ...docForm, sourceRef: e.target.value })}
-                placeholder="docs/ref.md"
-                className="px-3 py-2 border border-[#CBD7E6] rounded-lg font-mono"
-              />
-            </div>
-            <textarea
-              required
-              rows={3}
-              value={docForm.content}
-              onChange={(e) => setDocForm({ ...docForm, content: e.target.value })}
-              placeholder="Paste internal documentation or policy text (automatically chunked & hashed)..."
-              className="w-full px-3 py-2 border border-[#CBD7E6] rounded-lg"
-            />
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0B2545] text-white font-medium rounded-lg hover:bg-[#133660]"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Chunk &amp; Index Internal Doc
-            </button>
-          </form>
-        </div>
-
-        <div className="bg-white border border-[#DCE5EF] rounded-xl p-5 space-y-3">
-          <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4 text-[#0068B7]" />
-            <h3 className="text-sm font-semibold text-slate-900">Connect External Knowledge Source</h3>
-          </div>
-          <form onSubmit={handleSyncExternal} className="space-y-3 text-xs">
-            <input
-              required
-              value={extForm.name}
-              onChange={(e) => setExtForm({ ...extForm, name: e.target.value })}
-              placeholder="External source name (e.g. NIST AI RMF Advisory)"
-              className="w-full px-3 py-2 border border-[#CBD7E6] rounded-lg"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                value={extForm.category}
-                onChange={(e) => setExtForm({ ...extForm, category: e.target.value })}
-                placeholder="Category"
-                className="px-3 py-2 border border-[#CBD7E6] rounded-lg"
-              />
-              <select
-                value={extForm.visibility}
-                onChange={(e) => setExtForm({ ...extForm, visibility: e.target.value })}
-                className="px-3 py-2 border border-[#CBD7E6] rounded-lg"
-              >
-                <option value="public">Public (Customers + Staff)</option>
-                <option value="internal">Internal (Staff Only)</option>
-              </select>
-            </div>
-            <input
-              value={extForm.endpointUrl}
-              onChange={(e) => setExtForm({ ...extForm, endpointUrl: e.target.value })}
-              placeholder="Optional HTTPS endpoint URL (SSRF-protected)"
-              className="w-full px-3 py-2 border border-[#CBD7E6] rounded-lg font-mono"
-            />
-            <textarea
-              rows={2}
-              value={extForm.inlineContent}
-              onChange={(e) => setExtForm({ ...extForm, inlineContent: e.target.value })}
-              placeholder="Or paste external advisory / benchmark content directly..."
-              className="w-full px-3 py-2 border border-[#CBD7E6] rounded-lg"
-            />
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0068B7] text-white font-medium rounded-lg hover:bg-[#005291]"
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              Validate &amp; Sync External Source
-            </button>
-          </form>
-        </div>
-      </div>
-
-      {/* Sources & Indexed Documents */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 bg-white border border-[#DCE5EF] rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#DCE5EF] flex items-center gap-2">
-            <BookOpen className="w-4 h-4 text-[#0068B7]" />
-            <h4 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Knowledge Sources</h4>
-          </div>
-          <div className="divide-y divide-slate-100 text-xs">
-            {(overview.sources || []).map((s: any) => (
-              <div key={s.id} className="p-4 space-y-1">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-900">{s.name}</span>
-                  <span
-                    className={`px-2 py-0.5 rounded font-mono text-[11px] ${
-                      s.source_type === 'external'
-                        ? 'bg-blue-50 text-[#0068B7]'
-                        : 'bg-sky-50 text-[#0B2545]'
+          {sourceSubView === 'files' && (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+              <div className="lg:col-span-6 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3.5 space-y-3">
+                <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
+                  Upload Files (.md, .txt, .csv, .json, .pdf)
+                </h3>
+                <form onSubmit={handleUploadSelectedFiles} className="space-y-2.5 text-xs">
+                  <div
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setIsDraggingFiles(true);
+                    }}
+                    onDragLeave={() => setIsDraggingFiles(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setIsDraggingFiles(false);
+                      handleQueueFiles(e.dataTransfer.files);
+                    }}
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`cursor-pointer border border-dashed rounded-md p-5 text-center transition-colors ${
+                      isDraggingFiles
+                        ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/40'
+                        : 'border-[#C4CAD4] dark:border-[#204D94] bg-slate-50 dark:bg-[#071836] hover:border-[#2563EB]'
                     }`}
                   >
-                    {s.source_type} · {s.visibility}
-                  </span>
-                </div>
-                <p className="text-slate-600">{s.description}</p>
-                {s.endpoint_url && <p className="font-mono text-[11px] text-slate-400 truncate">{s.endpoint_url}</p>}
-              </div>
-            ))}
-          </div>
-        </div>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      multiple
+                      accept=".txt,.md,.markdown,.csv,.tsv,.json,.html,.htm,.xml,.log,.yaml,.yml,.pdf"
+                      onChange={(e) => handleQueueFiles(e.target.files)}
+                      className="hidden"
+                    />
+                    <Upload className="w-5 h-5 mx-auto mb-1.5 text-[#2563EB] dark:text-[#60A5FA]" />
+                    <p className="font-medium text-slate-900 dark:text-white">
+                      Drop files here or click to browse
+                    </p>
+                    <p className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5">
+                      Up to 2 MB per file · Automatically extracted, chunked, and embedded
+                    </p>
+                  </div>
 
-        <div className="lg:col-span-7 bg-white border border-[#DCE5EF] rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#DCE5EF]">
-            <h4 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
-              Indexed Documents &amp; Recent RAG Retrievals
-            </h4>
-          </div>
-          <div className="overflow-x-auto max-h-96 overflow-y-auto">
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-[#DCE5EF] bg-slate-50 text-slate-500">
-                  <th className="py-2 px-4 font-medium">Title</th>
-                  <th className="py-2 px-4 font-medium">Source</th>
-                  <th className="py-2 px-4 font-medium">Visibility</th>
-                  <th className="py-2 px-4 font-medium text-right">Chunks</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {(overview.documents || []).map((d: any) => (
-                  <tr key={d.id}>
-                    <td className="py-2.5 px-4">
-                      <p className="font-medium text-slate-900">{d.title}</p>
-                      <p className="font-mono text-[11px] text-slate-500">{d.source_ref}</p>
-                    </td>
-                    <td className="py-2.5 px-4 font-mono text-slate-700">{d.source_type}</td>
-                    <td className="py-2.5 px-4 font-mono text-slate-600">{d.visibility}</td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums">{d.chunk_count}</td>
+                  {selectedFiles.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {selectedFiles.map((f, idx) => (
+                        <span
+                          key={`${f.name}-${idx}`}
+                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-100 dark:bg-[#081C3D] text-[11px] font-mono"
+                        >
+                          {f.name}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedFiles((prev) => prev.filter((_, i) => i !== idx))}
+                            className="text-slate-400 hover:text-red-500"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={uploadMeta.sourceType}
+                      onChange={(e) => setUploadMeta({ ...uploadMeta, sourceType: e.target.value as any })}
+                      className="h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                    >
+                      <option value="external">External Source</option>
+                      <option value="internal">Internal Document</option>
+                    </select>
+                    <select
+                      value={uploadMeta.visibility}
+                      onChange={(e) => setUploadMeta({ ...uploadMeta, visibility: e.target.value as any })}
+                      className="h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                    >
+                      <option value="public">Public (Customers + Staff)</option>
+                      <option value="internal">Internal (Staff Only)</option>
+                    </select>
+                  </div>
+
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={busyUpload || selectedFiles.length === 0}
+                      className="h-8 px-4 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium disabled:opacity-50"
+                    >
+                      {busyUpload ? 'Uploading...' : 'Upload & Index'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              <div className="lg:col-span-6 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3.5 space-y-2.5">
+                <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
+                  Paste Internal Policy / Document
+                </h3>
+                <form onSubmit={handleIngestInternalDoc} className="space-y-2 text-xs">
+                  <input
+                    required
+                    value={docForm.title}
+                    onChange={(e) => setDocForm({ ...docForm, title: e.target.value })}
+                    placeholder="Document title"
+                    className="w-full h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                  />
+                  <div className="grid grid-cols-2 gap-2">
+                    <select
+                      value={docForm.visibility}
+                      onChange={(e) => setDocForm({ ...docForm, visibility: e.target.value })}
+                      className="h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                    >
+                      <option value="public">Public (Customers + Staff)</option>
+                      <option value="internal">Internal (Staff Only)</option>
+                    </select>
+                    <input
+                      value={docForm.sourceRef}
+                      onChange={(e) => setDocForm({ ...docForm, sourceRef: e.target.value })}
+                      placeholder="docs/ref.md"
+                      className="h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] font-mono"
+                    />
+                  </div>
+                  <textarea
+                    required
+                    rows={4}
+                    value={docForm.content}
+                    onChange={(e) => setDocForm({ ...docForm, content: e.target.value })}
+                    placeholder="Paste documentation or policy content..."
+                    className="w-full p-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                  />
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      className="h-8 inline-flex items-center gap-1 px-4 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Index Document
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {sourceSubView === 'external' && (
+            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3.5 space-y-2.5">
+              <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
+                Connect External Knowledge Source
+              </h3>
+              <form onSubmit={handleSyncExternal} className="space-y-2.5 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <input
+                    required
+                    value={extForm.name}
+                    onChange={(e) => setExtForm({ ...extForm, name: e.target.value })}
+                    placeholder="Source name"
+                    className="h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                  />
+                  <input
+                    value={extForm.endpointUrl}
+                    onChange={(e) => setExtForm({ ...extForm, endpointUrl: e.target.value })}
+                    placeholder="https://example.com/docs"
+                    className="h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] font-mono"
+                  />
+                  <select
+                    value={extForm.visibility}
+                    onChange={(e) => setExtForm({ ...extForm, visibility: e.target.value })}
+                    className="h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                  >
+                    <option value="public">Public (Customers + Staff)</option>
+                    <option value="internal">Internal (Staff Only)</option>
+                  </select>
+                </div>
+                <textarea
+                  rows={3}
+                  value={extForm.inlineContent}
+                  onChange={(e) => setExtForm({ ...extForm, inlineContent: e.target.value })}
+                  placeholder="Optional inline content to index immediately..."
+                  className="w-full p-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    className="h-8 px-4 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium"
+                  >
+                    Validate &amp; Sync Source
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {sourceSubView === 'gdocs' && (
+            <GoogleDocsWorkspace compact onImportedToRag={() => load().catch(() => {})} />
+          )}
+
+          {/* Indexed Documents & Permissions Table */}
+          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex items-center justify-between">
+              <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
+                Indexed Documents &amp; Access Permissions
+              </h3>
+              <span className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                {(overview.documents || []).length} total
+              </span>
+            </div>
+            <div className="overflow-x-auto max-h-80 overflow-y-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/70 dark:bg-[#081C3D] text-[11px] text-slate-500 dark:text-slate-400">
+                    <th className="py-2 px-3 font-medium">Document</th>
+                    <th className="py-2 px-3 font-medium">Source</th>
+                    <th className="py-2 px-3 font-medium">Access</th>
+                    <th className="py-2 px-3 font-medium text-right">Chunks</th>
+                    <th className="py-2 px-3 font-medium text-right">Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
+                  {(overview.documents || []).map((d: any) => (
+                    <tr key={d.id}>
+                      <td className="py-2 px-3">
+                        <p className="font-medium text-slate-900 dark:text-white">{d.title}</p>
+                        <p className="font-mono text-[10.5px] text-slate-500 dark:text-slate-400">{d.source_ref}</p>
+                      </td>
+                      <td className="py-2 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                        {d.source_type}
+                      </td>
+                      <td className="py-2 px-3 text-[11px] text-slate-600 dark:text-slate-300">
+                        {d.visibility === 'internal' ? 'Staff Only' : 'Public'}
+                      </td>
+                      <td className="py-2 px-3 text-right font-mono tabular-nums">{d.chunk_count}</td>
+                      <td className="py-2 px-3 text-right">
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteDocument(d.id, d.title)}
+                          title="Delete document"
+                          className="p-1 text-slate-400 hover:text-red-600 dark:hover:text-red-400 rounded"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
-      </div>
+      )}
+
+      {/* TAB 2: INGESTION & PROCESSING (Secondary settings tucked inside expandable Advanced Settings) */}
+      {activeTab === 'ingestion' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+          <div className="lg:col-span-8 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3.5 space-y-3">
+            <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
+              Chunking, Embedding &amp; Vector Indexing
+            </h3>
+            <form onSubmit={handleSaveConfig} className="space-y-3 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-300 mb-1">Chunk Size (chars)</label>
+                  <input
+                    type="number"
+                    min={180}
+                    max={2000}
+                    value={cfgForm.chunkSizeChars}
+                    onChange={(e) => setCfgForm({ ...cfgForm, chunkSizeChars: Number(e.target.value) })}
+                    className="w-full h-8 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836] font-mono tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-300 mb-1">Chunk Overlap (chars)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={400}
+                    value={cfgForm.chunkOverlapChars}
+                    onChange={(e) => setCfgForm({ ...cfgForm, chunkOverlapChars: Number(e.target.value) })}
+                    className="w-full h-8 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836] font-mono tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-300 mb-1">Retrieval Mode</label>
+                  <select
+                    value={cfgForm.retrievalMode}
+                    onChange={(e) => setCfgForm({ ...cfgForm, retrievalMode: e.target.value as any })}
+                    className="w-full h-8 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836]"
+                  >
+                    <option value="hybrid">Hybrid (BM25 + Vector)</option>
+                    <option value="bm25">BM25 Lexical Only</option>
+                    <option value="vector">Dense Vector Only</option>
+                  </select>
+                </div>
+              </div>
+
+              {/* Expandable Advanced Settings */}
+              <div className="border border-[#D4D8E0] dark:border-[#1B417D] rounded-md overflow-hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvanced((prev) => !prev)}
+                  className="w-full px-3 py-2 flex items-center justify-between text-[11.5px] font-medium text-slate-700 dark:text-slate-200 bg-slate-50/70 dark:bg-[#081C3D]"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    {showAdvanced ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                    Advanced Settings
+                  </span>
+                  <span className="text-[10.5px] text-slate-400">Top-K, thresholds, reranker &amp; embeddings</span>
+                </button>
+                {showAdvanced && (
+                  <div className="p-3 space-y-3 border-t border-[#D4D8E0] dark:border-[#1B417D]">
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div>
+                        <label className="block text-[11px] text-slate-600 dark:text-slate-300 mb-1">Top-K Candidates</label>
+                        <input
+                          type="number"
+                          min={2}
+                          max={30}
+                          value={cfgForm.topKCandidates}
+                          onChange={(e) => setCfgForm({ ...cfgForm, topKCandidates: Number(e.target.value) })}
+                          className="w-full h-8 px-2 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836] font-mono tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-slate-600 dark:text-slate-300 mb-1">Final Top-K</label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={12}
+                          value={cfgForm.finalTopK}
+                          onChange={(e) => setCfgForm({ ...cfgForm, finalTopK: Number(e.target.value) })}
+                          className="w-full h-8 px-2 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836] font-mono tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-slate-600 dark:text-slate-300 mb-1">Min Score</label>
+                        <input
+                          type="number"
+                          step="0.05"
+                          min={0}
+                          max={5}
+                          value={cfgForm.minScoreThreshold}
+                          onChange={(e) => setCfgForm({ ...cfgForm, minScoreThreshold: Number(e.target.value) })}
+                          className="w-full h-8 px-2 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836] font-mono tabular-nums"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-slate-600 dark:text-slate-300 mb-1">Max Tokens</label>
+                        <input
+                          type="number"
+                          step="100"
+                          min={200}
+                          max={8000}
+                          value={cfgForm.maxContextTokens}
+                          onChange={(e) => setCfgForm({ ...cfgForm, maxContextTokens: Number(e.target.value) })}
+                          className="w-full h-8 px-2 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836] font-mono tabular-nums"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-4 text-[11.5px]">
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={cfgForm.enableQueryExpansion}
+                          onChange={(e) => setCfgForm({ ...cfgForm, enableQueryExpansion: e.target.checked })}
+                        />
+                        Query expansion
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={cfgForm.enableReranker}
+                          onChange={(e) => setCfgForm({ ...cfgForm, enableReranker: e.target.checked })}
+                        />
+                        Cross-signal reranker
+                      </label>
+                      <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={cfgForm.useGeminiEmbeddings}
+                          onChange={(e) => setCfgForm({ ...cfgForm, useGeminiEmbeddings: e.target.checked })}
+                        />
+                        Cloud embedding model
+                      </label>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="submit"
+                  className="h-8 px-4 rounded-md bg-[#0B2545] dark:bg-[#2563EB] text-white font-medium hover:bg-[#133660] dark:hover:bg-[#1D4ED8]"
+                >
+                  Save Settings
+                </button>
+                <button
+                  type="button"
+                  disabled={busyReindex}
+                  onClick={handleReindexCorpus}
+                  className="h-8 inline-flex items-center gap-1.5 px-4 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-[#123263] font-medium disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${busyReindex ? 'animate-spin' : ''}`} />
+                  {busyReindex ? 'Re-indexing...' : 'Re-index All Documents'}
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div className="lg:col-span-4 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3.5 space-y-2 text-xs">
+            <h4 className="font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
+              <Cpu className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
+              Ingestion Status
+            </h4>
+            <div className="divide-y divide-slate-100 dark:divide-[#123263]">
+              <div className="flex justify-between py-2">
+                <span className="text-slate-500 dark:text-slate-400">Total Chunks</span>
+                <span className="font-mono tabular-nums font-semibold">{embStats.total_chunks || 0}</span>
+              </div>
+              <div className="flex justify-between py-2">
+                <span className="text-slate-500 dark:text-slate-400">Vector Indexed</span>
+                <span className="font-mono tabular-nums font-semibold">{embStats.embedded_chunks || 0}</span>
+              </div>
+              <div className="flex justify-between py-2">
+                <span className="text-slate-500 dark:text-slate-400">Local Projections</span>
+                <span className="font-mono tabular-nums">{embStats.local_vectors || 0}</span>
+              </div>
+              <div className="flex justify-between py-2">
+                <span className="text-slate-500 dark:text-slate-400">Failover Runs</span>
+                <span className="font-mono tabular-nums">{runMetrics.failover_runs || 0}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: RETRIEVAL & MONITORING */}
+      {activeTab === 'retrieval' && (
+        <div className="space-y-3">
+          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3.5 space-y-3">
+            <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
+              Search Testing, Strategy &amp; Cited Retrieval
+            </h3>
+            <form onSubmit={handleRunPipeline} className="flex flex-wrap gap-2 text-xs">
+              <select
+                value={sourceScope}
+                onChange={(e) => setSourceScope(e.target.value as any)}
+                className="h-8 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836]"
+              >
+                <option value="all">All Sources</option>
+                <option value="internal">Internal Only</option>
+                <option value="external">External Only</option>
+              </select>
+              <select
+                value={retrievalMode}
+                onChange={(e) => setRetrievalMode(e.target.value as any)}
+                className="h-8 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836]"
+              >
+                <option value="hybrid">Hybrid (BM25 + Vector)</option>
+                <option value="bm25">BM25 Only</option>
+                <option value="vector">Vector Only</option>
+              </select>
+              <input
+                value={queryText}
+                onChange={(e) => setQueryText(e.target.value)}
+                placeholder="Enter a test query..."
+                className="flex-1 min-w-[220px] h-8 px-3 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836]"
+              />
+              <button
+                type="button"
+                disabled={busyChunks}
+                onClick={handleInspectChunks}
+                className="h-8 inline-flex items-center gap-1 px-3 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+              >
+                <Search className="w-3.5 h-3.5" />
+                {busyChunks ? 'Searching...' : 'Test Chunks'}
+              </button>
+              <button
+                type="submit"
+                disabled={busyPipeline}
+                className="h-8 inline-flex items-center gap-1 px-3.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium disabled:opacity-50"
+              >
+                <Play className="w-3.5 h-3.5" />
+                {busyPipeline ? 'Running...' : 'Run Pipeline'}
+              </button>
+            </form>
+
+            {pipelineResult && (
+              <div className="p-3 rounded-md bg-slate-50 dark:bg-[#081C3D] border border-[#D4D8E0] dark:border-[#1B417D] space-y-2 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                  <span className="font-semibold text-slate-900 dark:text-white">
+                    Grounded Answer ({pipelineResult.groundednessScore ?? pipelineResult.groundedness_score ?? 0}% accuracy)
+                  </span>
+                  <span className="font-mono tabular-nums">{pipelineResult.totalLatencyMs || 0}ms</span>
+                </div>
+                <p className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+                  {pipelineResult.answer}
+                </p>
+                {(pipelineResult.citations || pipelineResult.retrievedChunks || []).length > 0 && (
+                  <div className="pt-2 border-t border-[#D4D8E0] dark:border-[#1B417D] flex flex-wrap gap-2 text-[10.5px]">
+                    {(pipelineResult.citations || pipelineResult.retrievedChunks || []).map((c: any, idx: number) => (
+                      <span key={idx} className="font-mono text-[#2563EB] dark:text-[#60A5FA]">
+                        [{idx + 1}] {c.title || c.documentTitle || 'Source'}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {rawChunkResult && (
+              <div className="space-y-1.5 text-xs">
+                {(rawChunkResult.chunks || rawChunkResult.results || []).map((ch: any, idx: number) => (
+                  <div
+                    key={idx}
+                    className="p-2.5 rounded-md bg-slate-50 dark:bg-[#081C3D] border border-[#D4D8E0] dark:border-[#1B417D]"
+                  >
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-slate-900 dark:text-white">{ch.title}</span>
+                      <span className="font-mono text-slate-500 dark:text-slate-400">
+                        {ch.sourceType || ch.source_type} · score {Number(ch.score || 0).toFixed(2)}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 line-clamp-2">
+                      {ch.content || ch.snippet}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Pipeline History & Audit Log */}
+          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+              <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
+                Pipeline Execution History &amp; Audit Logs
+              </h3>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/70 dark:bg-[#081C3D] text-[11px] text-slate-500 dark:text-slate-400">
+                    <th className="py-2 px-3 font-medium">Query</th>
+                    <th className="py-2 px-3 font-medium">Strategy</th>
+                    <th className="py-2 px-3 font-medium text-right">Chunks</th>
+                    <th className="py-2 px-3 font-medium text-right">Accuracy</th>
+                    <th className="py-2 px-3 font-medium text-right">Latency</th>
+                    <th className="py-2 px-3 font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
+                  {(pipelineOverview.recentRuns || []).length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-slate-500 dark:text-slate-400">
+                        No pipeline executions logged yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    (pipelineOverview.recentRuns || []).map((r: any) => (
+                      <tr key={r.id}>
+                        <td className="py-2 px-3 max-w-sm truncate font-medium text-slate-900 dark:text-white">
+                          {r.query_text}
+                        </td>
+                        <td className="py-2 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                          {r.retrieval_mode} · {r.source_scope}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums">
+                          {r.reranked_chunks}/{r.candidate_chunks}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-[#2563EB] dark:text-[#60A5FA] font-semibold">
+                          {r.groundedness_score}%
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums">{r.total_latency_ms}ms</td>
+                        <td className="py-2 px-3 font-medium text-emerald-600 dark:text-emerald-400">
+                          {r.failover_triggered ? 'failover' : r.status}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

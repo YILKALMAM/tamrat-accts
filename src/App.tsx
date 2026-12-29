@@ -1,87 +1,82 @@
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  Activity,
-  BarChart3,
-  BookOpen,
   Bot,
-  Boxes,
-  Cpu,
+  Box,
   CreditCard,
-  FileText,
-  KeyRound,
-  LayoutDashboard,
+  Home,
   LifeBuoy,
   LogOut,
   Menu,
-  Package,
-  Repeat,
-  Settings,
-  ShieldAlert,
-  ShieldCheck,
-  TrendingUp,
+  PackageCheck,
+  Server,
+  ShoppingBag,
   Users,
   X,
 } from 'lucide-react';
 import { apiFetch, setSessionToken } from './lib/api';
-import type { AuthStatus, AuthUser, NavSection } from './types/platform';
+import type { AuthStatus, AuthUser } from './types/platform';
 import { AuthGate } from './components/AuthGate';
-import { ExecutiveDashboard } from './components/ExecutiveDashboard';
-import { CustomersModule } from './components/CustomersModule';
-import { ModelsProductsModule } from './components/ModelsProductsModule';
-import { KeysAndBillingModule } from './components/KeysAndBillingModule';
-import { ForecastingPricingModule } from './components/ForecastingPricingModule';
-import { ChurnFraudInfraModule } from './components/ChurnFraudInfraModule';
-import { AgentsSupportReportsAdmin } from './components/AgentsSupportReportsAdmin';
-import { CustomerPortal } from './components/CustomerPortal';
-import { SecurityLayerModule } from './components/SecurityLayerModule';
-import { RagKnowledgeModule } from './components/RagKnowledgeModule';
+import { HwHome } from './components/hw/HwHome';
+import { HwServers } from './components/hw/HwServers';
+import { HwPackages } from './components/hw/HwPackages';
+import { HwOrders } from './components/hw/HwOrders';
+import { HwCustomers } from './components/hw/HwCustomers';
+import { HwBilling } from './components/hw/HwBilling';
+import { HwSupport } from './components/hw/HwSupport';
+import { HwAssistants } from './components/hw/HwAssistants';
 
-const INTERNAL_NAV: Array<{ id: NavSection; label: string; icon: any }> = [
-  { id: 'executive', label: 'Executive Dashboard', icon: LayoutDashboard },
-  { id: 'customers', label: 'Customers', icon: Users },
-  { id: 'models', label: 'AI Models & Providers', icon: Boxes },
-  { id: 'products', label: 'Products & Pricing', icon: Package },
-  { id: 'keys', label: 'Token & API Keys', icon: KeyRound },
-  { id: 'subscriptions', label: 'Subscriptions', icon: Repeat },
-  { id: 'billing', label: 'Billing & Finance', icon: CreditCard },
-  { id: 'forecasting', label: 'Demand Forecasting', icon: TrendingUp },
-  { id: 'pricing', label: 'Dynamic Pricing', icon: BarChart3 },
-  { id: 'intelligence', label: 'Customer Intelligence', icon: Activity },
-  { id: 'fraud', label: 'Fraud & Risk', icon: ShieldAlert },
-  { id: 'infrastructure', label: 'GPU & Cloud Infra', icon: Cpu },
-  { id: 'assistant', label: 'AI Business Assistant', icon: Bot },
-  { id: 'rag', label: 'Knowledge & RAG', icon: BookOpen },
-  { id: 'support', label: 'Support Center', icon: LifeBuoy },
-  { id: 'reports', label: 'Reports', icon: FileText },
-  { id: 'security', label: 'Security Layer', icon: ShieldCheck },
-  { id: 'admin', label: 'Administration', icon: Settings },
+type AdminPage = 'home' | 'servers' | 'packages' | 'orders' | 'customers' | 'billing' | 'support' | 'assistants';
+type CustomerPage = 'home' | 'buy_packages' | 'my_resources' | 'bills' | 'help';
+type ActivePage = AdminPage | CustomerPage;
+
+interface NavItem {
+  key: ActivePage;
+  label: string;
+  icon: React.FC<{ className?: string }>;
+}
+
+const ADMIN_MENU: NavItem[] = [
+  { key: 'home', label: 'Home', icon: Home },
+  { key: 'servers', label: 'Servers', icon: Server },
+  { key: 'packages', label: 'Packages', icon: PackageCheck },
+  { key: 'orders', label: 'Orders', icon: ShoppingBag },
+  { key: 'customers', label: 'Customers', icon: Users },
+  { key: 'billing', label: 'Billing', icon: CreditCard },
+  { key: 'support', label: 'Support', icon: LifeBuoy },
+  { key: 'assistants', label: 'AI Assistants', icon: Bot },
+];
+
+const CUSTOMER_MENU: NavItem[] = [
+  { key: 'home', label: 'Home', icon: Home },
+  { key: 'buy_packages', label: 'Buy Packages', icon: PackageCheck },
+  { key: 'my_resources', label: 'My Resources', icon: Box },
+  { key: 'bills', label: 'Bills', icon: CreditCard },
+  { key: 'help', label: 'Help', icon: LifeBuoy },
 ];
 
 export default function App() {
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [activeNav, setActiveNav] = useState<NavSection>('executive');
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
-  const [previewCustomers, setPreviewCustomers] = useState<Array<{ id: string; organization_name: string }>>([]);
-  const [portalPreviewId, setPortalPreviewId] = useState<string>('cust_meridian');
+  const [page, setPage] = useState<ActivePage>('home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
+    // Enforce clean light mode canvas matching white cards on light grey background
+    document.documentElement.classList.remove('dark');
     apiFetch<AuthStatus>('/auth/status')
       .then(setAuthStatus)
-      .catch(() => setAuthStatus({ adminClaimed: false, envPasscodeConfigured: false, platformName: 'Stratum Cloud' }));
+      .catch(() =>
+        setAuthStatus({
+          adminClaimed: false,
+          envPasscodeConfigured: false,
+          platformName: 'ACCTS',
+        })
+      );
   }, []);
 
   useEffect(() => {
     if (user) {
-      if (user.scope === 'customer') {
-        setActiveNav('portal');
-      } else {
-        setActiveNav('executive');
-        apiFetch('/customers')
-          .then((res) => setPreviewCustomers(res.customers || []))
-          .catch(() => {});
-      }
+      setPage('home');
     }
   }, [user]);
 
@@ -89,192 +84,171 @@ export default function App() {
     try {
       await apiFetch('/auth/logout', { method: 'POST' });
     } catch {
-      // ignore
+      // ignore sign-out network errors
     }
     setSessionToken(null);
     setUser(null);
-    apiFetch<AuthStatus>('/auth/status').then(setAuthStatus).catch(() => {});
+    setMobileMenuOpen(false);
   };
 
   if (!authStatus) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-500">
-        Initializing Stratum Cloud...
+      <div className="min-h-screen bg-[#F3F4F6] flex items-center justify-center p-6">
+        <p className="text-sm font-medium text-slate-600">Loading ACCTS...</p>
       </div>
     );
   }
 
   if (!user) {
-    return <AuthGate authStatus={authStatus} onAuthenticated={setUser} />;
+    return <AuthGate authStatus={authStatus} onAuthenticated={setUser} theme="light" />;
   }
 
-  const currentTitle =
-    activeNav === 'portal'
-      ? 'Customer Portal'
-      : INTERNAL_NAV.find((n) => n.id === activeNav)?.label || 'Executive Dashboard';
+  const isCustomer = user.scope === 'customer';
+  const menu = isCustomer ? CUSTOMER_MENU : ADMIN_MENU;
+
+  const navigate = (next: string) => {
+    setPage(next as ActivePage);
+    setMobileMenuOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const renderPage = () => {
+    if (isCustomer) {
+      switch (page) {
+        case 'buy_packages':
+          return <HwPackages role="customer" onOrderCreated={() => navigate('my_resources')} />;
+        case 'my_resources':
+          return <HwOrders role="customer" onGoToPackages={() => navigate('buy_packages')} />;
+        case 'bills':
+          return <HwBilling role="customer" onGoToOrders={() => navigate('my_resources')} />;
+        case 'help':
+          return <HwSupport role="customer" />;
+        default:
+          return <HwHome role="customer" onNavigate={navigate} />;
+      }
+    }
+
+    switch (page) {
+      case 'servers':
+        return <HwServers />;
+      case 'packages':
+        return <HwPackages role="admin" onOrderCreated={() => navigate('orders')} />;
+      case 'orders':
+        return <HwOrders role="admin" onGoToPackages={() => navigate('packages')} />;
+      case 'customers':
+        return <HwCustomers onGoToOrders={() => navigate('orders')} />;
+      case 'billing':
+        return <HwBilling role="admin" onGoToOrders={() => navigate('orders')} />;
+      case 'support':
+        return <HwSupport role="admin" />;
+      case 'assistants':
+        return <HwAssistants />;
+      default:
+        return <HwHome role="admin" onNavigate={navigate} />;
+    }
+  };
+
+  const sidebarContent = (
+    <div className="flex flex-col h-full">
+      <div className="px-5 py-6 flex items-center justify-between border-b border-slate-200">
+        <button
+          onClick={() => navigate('home')}
+          className="flex items-center gap-3 text-left"
+          aria-label="Go to Home"
+        >
+          <img
+            src="/assets/aistudio/image_2b3d0558.png"
+            alt="ACCTS"
+            referrerPolicy="no-referrer"
+            className="h-8 w-auto object-contain"
+          />
+          <div>
+            <p className="text-base font-bold text-slate-900 leading-tight">ACCTS</p>
+            <p className="text-xs text-slate-500">{isCustomer ? 'Customer' : 'Admin'}</p>
+          </div>
+        </button>
+        <button
+          onClick={() => setMobileMenuOpen(false)}
+          className="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100"
+          aria-label="Close menu"
+        >
+          <X className="w-5 h-5" />
+        </button>
+      </div>
+
+      <nav className="flex-1 px-3 py-5 space-y-1 overflow-y-auto" aria-label="Main navigation">
+        {menu.map((item) => {
+          const Icon = item.icon;
+          const active = page === item.key;
+          return (
+            <button
+              key={item.key}
+              onClick={() => navigate(item.key)}
+              className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-semibold transition-colors ${
+                active
+                  ? 'bg-[#0F172A] text-white'
+                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+              }`}
+              aria-current={active ? 'page' : undefined}
+            >
+              <Icon className="w-5 h-5 shrink-0" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="p-4 border-t border-slate-200 space-y-3">
+        <div className="px-2">
+          <p className="text-sm font-semibold text-slate-900 truncate">{user.fullName}</p>
+          <p className="text-xs text-slate-500 truncate">{user.email}</p>
+        </div>
+        <button
+          onClick={handleLogout}
+          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700"
+        >
+          <LogOut className="w-4 h-4" />
+          Sign out
+        </button>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="min-h-screen bg-[#F4F7FA] flex">
-      {/* Deep Enterprise Navy Blue Sidebar */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#0B2545] text-blue-50 flex flex-col transition-transform lg:translate-x-0 ${
-          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
-      >
-        <div className="p-3 border-b border-[#163A66] flex items-center justify-between gap-2">
-          <div className="bg-white rounded-lg px-2.5 py-1.5 flex items-center justify-center flex-1 overflow-hidden">
-            <img
-              src="/assets/aistudio/image_2b3d0558.png"
-              alt="AACTS — Alta-Africom Cloud Technology Service"
-              referrerPolicy="no-referrer"
-              className="h-8 w-auto object-contain"
-            />
-          </div>
-          <button onClick={() => setMobileMenuOpen(false)} className="lg:hidden text-blue-100/80 hover:text-white p-1">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-0.5">
-          {user.scope === 'internal' ? (
-            <>
-              {INTERNAL_NAV.map((item) => {
-                const Icon = item.icon;
-                const active = activeNav === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => {
-                      setActiveNav(item.id);
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                      active
-                        ? 'bg-[#0068B7] text-white shadow-sm'
-                        : 'text-blue-50/85 hover:text-white hover:bg-[#133660]'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                );
-              })}
-              <div className="pt-3 mt-3 border-t border-[#163A66]">
-                <button
-                  onClick={() => {
-                    setActiveNav('portal');
-                    setMobileMenuOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
-                    activeNav === 'portal'
-                      ? 'bg-[#0284C7] text-white'
-                      : 'text-[#93C5FD] hover:text-white hover:bg-[#133660]'
-                  }`}
-                >
-                  <Users className="w-4 h-4 shrink-0" />
-                  <span className="truncate">Customer Portal Preview</span>
-                </button>
-              </div>
-            </>
-          ) : (
-            <button
-              onClick={() => setActiveNav('portal')}
-              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium bg-[#0068B7] text-white"
-            >
-              <LayoutDashboard className="w-4 h-4 shrink-0" />
-              <span>Customer Portal</span>
-            </button>
-          )}
-        </nav>
-
-        <div className="p-4 border-t border-[#163A66] text-xs">
-          <p className="font-medium text-white truncate">{user.fullName}</p>
-          <p className="text-blue-100/80 truncate mt-0.5">{user.roleName}</p>
-          <button
-            onClick={handleLogout}
-            className="mt-3 w-full inline-flex items-center justify-center gap-1.5 py-1.5 px-3 bg-[#133660] text-blue-50 rounded-lg hover:bg-[#1D4B80] transition-colors"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            Sign Out
-          </button>
-        </div>
+    <div className="min-h-screen bg-[#F3F4F6] text-slate-900 flex">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:flex-col w-64 shrink-0 bg-white border-r border-slate-200 sticky top-0 h-screen">
+        {sidebarContent}
       </aside>
 
-      {/* Main Content Area */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 bg-white border-b border-[#DCE5EF] px-6 py-3.5 flex items-center justify-between gap-8">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-1.5 text-slate-600 hover:text-slate-900"
-              aria-label="Open menu"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <div className="flex items-center gap-2 text-sm truncate">
-              <span className="text-[#0068B7] font-medium whitespace-nowrap">AACTS Cloud</span>
-              <span className="text-slate-300">/</span>
-              <h1 className="font-semibold text-[#0A1929] truncate">{currentTitle}</h1>
-            </div>
-          </div>
+      {/* Mobile Drawer */}
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="fixed inset-0 bg-slate-900/40" onClick={() => setMobileMenuOpen(false)} />
+          <aside className="relative w-72 max-w-[85vw] bg-white h-full shadow-xl z-10">
+            {sidebarContent}
+          </aside>
+        </div>
+      )}
 
-          <div className="flex items-center gap-4 text-xs shrink-0">
-            <span className="hidden sm:inline text-slate-500">
-              {user.email} · {user.roleName}
-            </span>
-            {user.scope === 'internal' && (
-              <button
-                onClick={() => setActiveNav('assistant')}
-                className="px-3.5 py-1.5 bg-[#0068B7] text-white font-medium rounded-lg hover:bg-[#005291] transition-colors whitespace-nowrap shrink-0"
-              >
-                Ask AI Ops Agent
-              </button>
-            )}
-          </div>
+      {/* Main Content */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Mobile Header */}
+        <header className="lg:hidden sticky top-0 z-30 bg-white border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+          <button
+            onClick={() => setMobileMenuOpen(true)}
+            className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 text-sm font-semibold text-slate-800"
+            aria-label="Open menu"
+          >
+            <Menu className="w-5 h-5" />
+            Menu
+          </button>
+          <span className="text-base font-bold text-slate-900">ACCTS</span>
+          <span className="text-xs font-medium text-slate-500">{isCustomer ? 'Customer' : 'Admin'}</span>
         </header>
 
-        <main className="flex-1 p-6 max-w-[1440px] w-full mx-auto">
-          {activeNav === 'executive' && (
-            <ExecutiveDashboard
-              onSelectCustomer={(id) => {
-                setSelectedCustomerId(id);
-                setActiveNav('customers');
-              }}
-            />
-          )}
-          {activeNav === 'customers' && (
-            <CustomersModule
-              initialCustomerId={selectedCustomerId}
-              onOpenPortalPreview={(id) => {
-                setPortalPreviewId(id);
-                setActiveNav('portal');
-              }}
-            />
-          )}
-          {activeNav === 'models' && <ModelsProductsModule mode="models" />}
-          {activeNav === 'products' && <ModelsProductsModule mode="products" />}
-          {activeNav === 'keys' && <KeysAndBillingModule mode="keys" />}
-          {activeNav === 'subscriptions' && <KeysAndBillingModule mode="subscriptions" />}
-          {activeNav === 'billing' && <KeysAndBillingModule mode="billing" />}
-          {activeNav === 'forecasting' && <ForecastingPricingModule mode="forecasting" />}
-          {activeNav === 'pricing' && <ForecastingPricingModule mode="pricing" />}
-          {activeNav === 'intelligence' && <ChurnFraudInfraModule mode="intelligence" />}
-          {activeNav === 'fraud' && <ChurnFraudInfraModule mode="fraud" />}
-          {activeNav === 'infrastructure' && <ChurnFraudInfraModule mode="infrastructure" />}
-          {activeNav === 'assistant' && <AgentsSupportReportsAdmin mode="assistant" />}
-          {activeNav === 'rag' && <RagKnowledgeModule />}
-          {activeNav === 'support' && <AgentsSupportReportsAdmin mode="support" />}
-          {activeNav === 'reports' && <AgentsSupportReportsAdmin mode="reports" />}
-          {activeNav === 'security' && <SecurityLayerModule />}
-          {activeNav === 'admin' && <AgentsSupportReportsAdmin mode="admin" />}
-          {activeNav === 'portal' && (
-            <CustomerPortal
-              customerId={user.scope === 'customer' ? user.customerId : portalPreviewId}
-              isInternalPreview={user.scope === 'internal'}
-              availableCustomers={previewCustomers}
-              onChangePreviewCustomer={setPortalPreviewId}
-            />
-          )}
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10">
+          {renderPage()}
         </main>
       </div>
     </div>

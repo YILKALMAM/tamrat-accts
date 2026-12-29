@@ -1,5 +1,6 @@
 import dns from 'dns/promises';
 import net from 'net';
+import path from 'path';
 import type Database from 'better-sqlite3';
 import { createId, sha256Hex } from '../security/crypto';
 import { recordAuditEvent } from './audit';
@@ -77,6 +78,85 @@ function extractKeywords(text: string): string[] {
     .map(([w]) => w);
 }
 
+export function computeLocalSemanticVector(text: string, dims = 64): number[] {
+  const vec = new Array<number>(dims).fill(0);
+  const normalized = text.toLowerCase().replace(/[^a-z0-9\s_-]/g, ' ');
+  const words = normalized.split(/\s+/).filter((w) => w.length >= 2 && !STOP_WORDS.has(w));
+
+  const addFeature = (feature: string, weight: number) => {
+    // Dual FNV-1a hashes for index + sign projection
+    let h1 = 2166136261;
+    let h2 = 2166136261;
+    for (let i = 0; i < feature.length; i++) {
+      const ch = feature.charCodeAt(i);
+      h1 ^= ch;
+      h1 = Math.imul(h1, 16777619);
+      h2 ^= ch + (i * 13);
+      h2 = Math.imul(h2, 16777619);
+    }
+    const idx = Math.abs(h1) % dims;
+    const sign = (h2 & 1) === 0 ? 1 : -1;
+    vec[idx] += sign * weight;
+  };
+
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i];
+    addFeature(`w:${w}`, 1.4);
+    // Character 3-grams capture stemming/morphology (e.g. caching <-> cached, failover <-> fail)
+    if (w.length >= 4) {
+      for (let j = 0; j <= w.length - 3; j++) {
+        addFeature(`tri:${w.slice(j, j + 3)}`, 0.45);
+      }
+    }
+    if (i < words.length - 1) {
+      addFeature(`bi:${w}_${words[i + 1]}`, 1.1);
+    }
+  }
+
+  let normSq = 0;
+  for (let i = 0; i < dims; i++) normSq += vec[i] * vec[i];
+  const norm = Math.sqrt(normSq) || 1;
+  return vec.map((v) => Number((v / norm).toFixed(5)));
+}
+
+export function cosineSimilarity(a: number[], b: number[]): number {
+  const len = Math.min(a.length, b.length);
+  if (len === 0) return 0;
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < len; i++) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  const denom = Math.sqrt(normA) * Math.sqrt(normB);
+  if (!denom) return 0;
+  return Math.max(0, dot / denom);
+}
+
+function getActiveChunkingSettings(db: Database.Database): { chunkSizeChars: number; chunkOverlapChars: number } {
+  try {
+    const hasCfg = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'rag_pipeline_configs'")
+      .get();
+    if (hasCfg) {
+      const cfg = db
+        .prepare("SELECT chunk_size_chars, chunk_overlap_chars FROM rag_pipeline_configs WHERE id = 'default'")
+        .get() as { chunk_size_chars: number; chunk_overlap_chars: number } | undefined;
+      if (cfg) {
+        return {
+          chunkSizeChars: Math.max(180, Math.min(2000, cfg.chunk_size_chars)),
+          chunkOverlapChars: Math.max(0, Math.min(400, cfg.chunk_overlap_chars)),
+        };
+      }
+    }
+  } catch {
+    // fallback defaults
+  }
+  return { chunkSizeChars: 480, chunkOverlapChars: 80 };
+}
+
 export function indexDocumentChunks(
   db: Database.Database,
   params: {
@@ -88,9 +168,14 @@ export function indexDocumentChunks(
     category: string;
     sourceRef: string;
     content: string;
+    chunkSizeChars?: number;
+    chunkOverlapChars?: number;
   }
 ): number {
-  const chunks = chunkTextContent(params.content);
+  const defaults = getActiveChunkingSettings(db);
+  const maxChars = params.chunkSizeChars ?? defaults.chunkSizeChars;
+  const overlapChars = Math.min(Math.floor(maxChars * 0.4), params.chunkOverlapChars ?? defaults.chunkOverlapChars);
+  const chunks = chunkTextContent(params.content, maxChars, overlapChars);
   db.prepare('DELETE FROM knowledge_chunks WHERE document_id = ?').run(params.documentId);
 
   const insertChunk = db.prepare(
@@ -100,11 +185,23 @@ export function indexDocumentChunks(
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
 
+  const hasEmbTable = Boolean(
+    db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_chunk_embeddings'").get()
+  );
+  const insertEmb = hasEmbTable
+    ? db.prepare(
+        `INSERT OR REPLACE INTO knowledge_chunk_embeddings (
+          chunk_id, embedding_model, dimensions, vector_json, updated_at
+        ) VALUES (?, 'local-semantic-projection-v1', 64, ?, datetime('now'))`
+      )
+    : null;
+
   chunks.forEach((chunkText, idx) => {
+    const chunkId = createId('chk');
     const keywords = extractKeywords(`${params.title} ${params.category} ${chunkText}`);
     const tokenCount = Math.max(12, Math.round(chunkText.length / 4));
     insertChunk.run(
-      createId('chk'),
+      chunkId,
       params.documentId,
       params.sourceId,
       params.sourceType,
@@ -118,6 +215,10 @@ export function indexDocumentChunks(
       tokenCount,
       sha256Hex(chunkText)
     );
+    if (insertEmb) {
+      const vector = computeLocalSemanticVector(`${params.title} ${params.category} ${chunkText}`, 64);
+      insertEmb.run(chunkId, JSON.stringify(vector));
+    }
   });
 
   return chunks.length;
@@ -132,39 +233,39 @@ export function seedRagLayerDefaults(db: Database.Database): void {
   const sources: Array<[string, string, 'internal' | 'external', string, string | null, 'public' | 'internal', string]> = [
     [
       'src_internal_docs',
-      'Stratum Internal Engineering & Policy KB',
+      'ACCTS Public Help Center',
       'internal',
       'manual_doc',
       null,
       'public',
-      'Core API authentication, billing rules, rate limits, and SLA guarantees.',
+      'Simple guides covering hardware packages, server uptime, billing in ETB, and basic troubleshooting.',
     ],
     [
       'src_internal_ops',
-      'Stratum Confidential Runbooks & Commercial Playbooks',
+      'ACCTS Internal Operations Runbooks',
       'internal',
       'platform_db',
       null,
       'internal',
-      'Internal security governance, retention playbooks, and margin pricing guidelines.',
+      'Staff runbooks for CPU, RAM, storage, network maintenance, and customer support.',
     ],
     [
       'src_ext_provider_advisory',
-      'Foundation Model Provider Release & Pricing Feed',
+      'ACCTS Hardware & Network Standards',
       'external',
       'provider_advisory',
-      'https://status.stratum-partners.example/model-advisories',
+      'https://status.accts.et/hardware-standards',
       'public',
-      'External benchmark advisories covering Gemini, Claude, GPT-5, and Llama 405B caching & throughput.',
+      'Reference uptime targets, link speeds, and capacity guidelines for Ethiopian data centers.',
     ],
     [
       'src_ext_threat_intel',
-      'Global AI Threat & Regulatory Compliance Feed',
+      'ACCTS Security & Compliance Guides',
       'external',
       'https_feed',
-      'https://intel.stratum-partners.example/ai-security-standards',
+      'https://intel.accts.et/security-standards',
       'internal',
-      'External OWASP LLM Top 10 prompt-injection indicators, EU AI Act Art. 15, and SOC2/ISO27001 controls.',
+      'Internal account safety, access rules, and incident response guides.',
     ],
   ];
 
@@ -248,6 +349,43 @@ export function seedRagLayerDefaults(db: Database.Database): void {
         sourceRef: doc.source_ref,
         content: doc.content,
       });
+    }
+  }
+
+  // Ensure RAG pipeline config & chunk vector embeddings exist for all chunks
+  const hasCfgTable = db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'rag_pipeline_configs'")
+    .get();
+  if (hasCfgTable) {
+    db.prepare(
+      `INSERT OR IGNORE INTO rag_pipeline_configs (
+        id, name, chunk_size_chars, chunk_overlap_chars, retrieval_mode,
+        top_k_candidates, final_top_k, min_score_threshold, max_context_tokens,
+        enable_query_expansion, enable_reranker, use_gemini_embeddings
+      ) VALUES ('default', 'Enterprise Hybrid RAG Pipeline', 480, 80, 'hybrid', 10, 4, 0.15, 1600, 1, 1, 0)`
+    ).run();
+  }
+
+  const hasEmbTable = db
+    .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'knowledge_chunk_embeddings'")
+    .get();
+  if (hasEmbTable) {
+    const missingEmb = db
+      .prepare(
+        `SELECT kc.id, kc.title, kc.category, kc.content
+         FROM knowledge_chunks kc
+         LEFT JOIN knowledge_chunk_embeddings kce ON kce.chunk_id = kc.id
+         WHERE kce.chunk_id IS NULL`
+      )
+      .all() as Array<{ id: string; title: string; category: string; content: string }>;
+    const insertEmb = db.prepare(
+      `INSERT OR IGNORE INTO knowledge_chunk_embeddings (
+        chunk_id, embedding_model, dimensions, vector_json
+      ) VALUES (?, 'local-semantic-projection-v1', 64, ?)`
+    );
+    for (const c of missingEmb) {
+      const vec = computeLocalSemanticVector(`${c.title} ${c.category} ${c.content}`, 64);
+      insertEmb.run(c.id, JSON.stringify(vec));
     }
   }
 }
@@ -396,21 +534,32 @@ export async function syncExternalKnowledgeSource(
     try {
       const resp = await fetch(safeUrl.toString(), {
         method: 'GET',
-        headers: { 'User-Agent': 'StratumCloud-RAG-Connector/1.0', Accept: 'text/plain, text/markdown, application/json, text/html' },
+        headers: { 'User-Agent': 'ACCTS-HelpCenter-Sync/1.0', Accept: 'text/plain, text/markdown, application/json, text/html' },
         signal: controller.signal,
       });
       if (!resp.ok) {
         throw new Error(`External endpoint returned HTTP ${resp.status}.`);
       }
       const rawBody = await resp.text();
-      // Safely strip HTML tags if HTML was returned
-      extractedText = rawBody
-        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .slice(0, 24000);
+      const trimmedBody = rawBody.trim();
+      const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+      if (contentType.includes('application/json') || trimmedBody.startsWith('{') || trimmedBody.startsWith('[')) {
+        try {
+          extractedText = JSON.stringify(JSON.parse(trimmedBody), null, 2).slice(0, 48000);
+        } catch {
+          extractedText = trimmedBody.slice(0, 48000);
+        }
+      } else if (/<[a-z][\s\S]*>/i.test(trimmedBody)) {
+        extractedText = trimmedBody
+          .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+          .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .slice(0, 48000);
+      } else {
+        extractedText = trimmedBody.slice(0, 48000);
+      }
       sourceRef = safeUrl.toString();
     } finally {
       clearTimeout(timer);
@@ -448,6 +597,276 @@ export async function syncExternalKnowledgeSource(
 
   return {
     ...ingested,
+  };
+}
+
+const ALLOWED_RAG_UPLOAD_EXTENSIONS = new Set([
+  '.txt',
+  '.md',
+  '.markdown',
+  '.csv',
+  '.tsv',
+  '.json',
+  '.html',
+  '.htm',
+  '.xml',
+  '.log',
+  '.yaml',
+  '.yml',
+  '.pdf',
+]);
+
+const MAX_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB
+
+function parseCsvLine(line: string, delimiter: string): string[] {
+  const cells: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i++;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === delimiter && !inQuotes) {
+      cells.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  cells.push(current.trim());
+  return cells;
+}
+
+function formatDelimitedTableForRag(rawText: string, delimiter: string): string {
+  const lines = rawText
+    .replace(/\r\n/g, '\n')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length === 0) return '';
+  if (lines.length === 1) return lines[0];
+
+  const headers = parseCsvLine(lines[0], delimiter);
+  const formattedRows: string[] = [];
+  for (let i = 1; i < Math.min(lines.length, 2500); i++) {
+    const row = parseCsvLine(lines[i], delimiter);
+    const pairs = headers
+      .map((h, idx) => {
+        const val = row[idx] ?? '';
+        return val ? `${h || `col_${idx + 1}`}: ${val}` : '';
+      })
+      .filter(Boolean);
+    if (pairs.length > 0) {
+      formattedRows.push(`Record ${i}: ${pairs.join(' | ')}`);
+    }
+  }
+  return formattedRows.length > 0 ? formattedRows.join('\n') : rawText;
+}
+
+function extractPrintablePdfText(buffer: Buffer): string {
+  const latin1 = buffer.toString('latin1');
+  const extractedParts: string[] = [];
+  // Match parenthesized PDF literal text strings inside content streams
+  const literalRegex = /\(([^()\\]*(?:\\.[^()\\]*)*)\)/g;
+  let match: RegExpExecArray | null;
+  while ((match = literalRegex.exec(latin1)) !== null) {
+    const unescaped = match[1]
+      .replace(/\\n/g, '\n')
+      .replace(/\\r/g, ' ')
+      .replace(/\\t/g, ' ')
+      .replace(/\\([()\\])/g, '$1')
+      .replace(/[^\x20-\x7E\n]/g, ' ')
+      .trim();
+    if (unescaped.length >= 3 && /[a-zA-Z0-9]{2,}/.test(unescaped)) {
+      extractedParts.push(unescaped);
+    }
+    if (extractedParts.length > 8000) break;
+  }
+  return extractedParts.join(' ').replace(/\s+/g, ' ').trim();
+}
+
+export function extractTextFromUploadedFile(params: {
+  fileName: string;
+  mimeType?: string;
+  contentText?: string;
+  contentBase64?: string;
+}): { safeFileName: string; ext: string; text: string; byteLength: number } {
+  const rawName = path.basename(String(params.fileName || '').trim());
+  const safeFileName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 140);
+  if (!safeFileName) {
+    throw new Error('A valid file name is required.');
+  }
+
+  const ext = path.extname(safeFileName).toLowerCase();
+  if (!ALLOWED_RAG_UPLOAD_EXTENSIONS.has(ext)) {
+    throw new Error(
+      `Unsupported file extension '${ext || 'none'}'. Allowed formats: .txt, .md, .csv, .tsv, .json, .html, .xml, .log, .yaml, .yml, .pdf.`
+    );
+  }
+
+  let buffer: Buffer;
+  if (params.contentBase64 && String(params.contentBase64).trim().length > 0) {
+    const cleanedB64 = String(params.contentBase64).replace(/^data:[^;]+;base64,/i, '').trim();
+    buffer = Buffer.from(cleanedB64, 'base64');
+  } else if (typeof params.contentText === 'string' && params.contentText.length > 0) {
+    buffer = Buffer.from(params.contentText, 'utf8');
+  } else {
+    throw new Error('Uploaded file content is empty.');
+  }
+
+  if (buffer.length === 0) {
+    throw new Error('Uploaded file is empty (0 bytes).');
+  }
+  if (buffer.length > MAX_UPLOAD_BYTES) {
+    throw new Error(`File '${safeFileName}' exceeds the 2 MB RAG upload limit.`);
+  }
+
+  let extracted = '';
+  if (ext === '.pdf') {
+    extracted = extractPrintablePdfText(buffer);
+    if (extracted.length < 20) {
+      throw new Error(
+        `Could not extract readable plain text from compressed/scanned PDF '${safeFileName}'. Export as .txt, .md, .csv, or .json for RAG indexing.`
+      );
+    }
+  } else {
+    // Reject obvious binary payloads masquerading as text extensions
+    const sample = buffer.subarray(0, Math.min(buffer.length, 4096));
+    let nulCount = 0;
+    for (let i = 0; i < sample.length; i++) {
+      if (sample[i] === 0) nulCount++;
+    }
+    if (nulCount > 4) {
+      throw new Error(`File '${safeFileName}' appears to contain binary data rather than UTF-8 text.`);
+    }
+
+    const utf8 = buffer.toString('utf8').replace(/\0/g, '').trim();
+    if (ext === '.json') {
+      try {
+        const parsed = JSON.parse(utf8);
+        extracted = JSON.stringify(parsed, null, 2);
+      } catch {
+        throw new Error(`Invalid JSON syntax in uploaded file '${safeFileName}'.`);
+      }
+    } else if (ext === '.csv') {
+      extracted = formatDelimitedTableForRag(utf8, ',');
+    } else if (ext === '.tsv') {
+      extracted = formatDelimitedTableForRag(utf8, '\t');
+    } else if (ext === '.html' || ext === '.htm' || ext === '.xml') {
+      extracted = utf8
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    } else {
+      extracted = utf8;
+    }
+  }
+
+  const finalText = extracted.replace(/\r\n/g, '\n').trim().slice(0, 120_000);
+  if (finalText.length < 5) {
+    throw new Error(`No indexable text found in '${safeFileName}'.`);
+  }
+
+  return {
+    safeFileName,
+    ext,
+    text: finalText,
+    byteLength: buffer.length,
+  };
+}
+
+export function ingestUploadedKnowledgeFile(
+  db: Database.Database,
+  params: {
+    fileName: string;
+    mimeType?: string;
+    contentText?: string;
+    contentBase64?: string;
+    title?: string;
+    sourceName?: string;
+    sourceType?: 'external' | 'internal';
+    category?: string;
+    visibility?: 'public' | 'internal';
+    sourceRef?: string;
+    actor: { userId: string; email: string; roleName: string };
+  }
+) {
+  const parsed = extractTextFromUploadedFile({
+    fileName: params.fileName,
+    mimeType: params.mimeType,
+    contentText: params.contentText,
+    contentBase64: params.contentBase64,
+  });
+
+  const sourceType: 'external' | 'internal' = params.sourceType === 'internal' ? 'internal' : 'external';
+  const visibility: 'public' | 'internal' = params.visibility === 'internal' ? 'internal' : 'public';
+  const category = (params.category || (sourceType === 'external' ? 'External File Upload' : 'Internal Knowledge Upload')).trim();
+  const baseTitle = parsed.safeFileName.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+  const docTitle = (params.title || baseTitle || parsed.safeFileName).trim();
+  const resolvedSourceName = (
+    params.sourceName ||
+    (sourceType === 'external' ? `External File: ${parsed.safeFileName}` : 'ACCTS Uploaded Internal Docs')
+  ).trim();
+  const sourceRef = (
+    params.sourceRef?.trim() ||
+    `${sourceType === 'external' ? 'external-upload' : 'internal-upload'}://${parsed.safeFileName}`
+  ).trim();
+
+  let sourceId: string;
+  if (sourceType === 'external') {
+    const existingSource = db
+      .prepare("SELECT id FROM knowledge_sources WHERE name = ? AND source_type = 'external' LIMIT 1")
+      .get(resolvedSourceName) as { id: string } | undefined;
+    if (existingSource) {
+      sourceId = existingSource.id;
+      db.prepare("UPDATE knowledge_sources SET sync_status = 'synced', last_synced_at = datetime('now') WHERE id = ?").run(sourceId);
+    } else {
+      sourceId = createId('src');
+      const connectorKind = /^https?:\/\//i.test(params.sourceRef?.trim() || '') ? 'https_feed' : 'provider_advisory';
+      db.prepare(
+        `INSERT INTO knowledge_sources (
+          id, name, source_type, connector_kind, endpoint_url, visibility, sync_status, description
+        ) VALUES (?, ?, 'external', ?, ?, ?, 'synced', ?)`
+      ).run(
+        sourceId,
+        resolvedSourceName,
+        connectorKind,
+        params.sourceRef?.trim() || null,
+        visibility,
+        `Uploaded external ${parsed.ext.toUpperCase()} knowledge file (${category})`
+      );
+    }
+  } else {
+    sourceId = visibility === 'internal' ? 'src_internal_ops' : 'src_internal_docs';
+  }
+
+  const ingested = ingestKnowledgeDocument(db, {
+    title: docTitle,
+    category,
+    visibility,
+    sourceType,
+    sourceId,
+    sourceRef,
+    content: parsed.text,
+    actor: params.actor,
+  });
+
+  return {
+    ...ingested,
+    fileName: parsed.safeFileName,
+    format: parsed.ext,
+    byteLength: parsed.byteLength,
+    extractedChars: parsed.text.length,
+    sourceType,
+    sourceName: resolvedSourceName,
+    visibility,
   };
 }
 

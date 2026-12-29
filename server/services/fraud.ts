@@ -126,7 +126,7 @@ export function evaluateUsageAnomaly(
     input.sourceIp,
     estimatedExposureUsd,
     recommendedAction,
-    `Isolation & Z-score baseline flagged ${scenario}. Estimated financial exposure $${estimatedExposureUsd.toFixed(2)}.`
+    `Isolation & Z-score baseline flagged ${scenario}. Estimated financial exposure ETB ${estimatedExposureUsd.toFixed(2)}.`
   );
 
   // Create approval workflow for disruptive responses
@@ -138,7 +138,7 @@ export function evaluateUsageAnomaly(
       createId('apv'),
       alertId,
       `Authorize ${riskScore >= 88 ? 'Key Suspension' : 'Rate Throttle'} for Alert ${alertId}`,
-      `${scenario} · Exposure $${estimatedExposureUsd.toFixed(2)}`,
+      `${scenario} · Exposure ETB ${estimatedExposureUsd.toFixed(2)}`,
     );
   }
 

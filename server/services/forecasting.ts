@@ -266,15 +266,15 @@ function ensureCapacityRecommendations(db: Database.Database, peakDailyTokens: n
     'Gemini 4 Hydrogen / On-Prem A100 Pool',
     'medium',
     14200,
-    'On-Premises Frankfurt A100 cluster is at 54.1% utilization. Shifting async RAG embedding & reranking batches off Azure L40S reduces hourly infra cost by $0.46/GPU-hr.'
+    'On-Premises Frankfurt A100 cluster is at 54.1% utilization. Shifting async RAG embedding & reranking batches off Azure L40S reduces hourly infra cost by ETB 0.46/GPU-hr.'
   );
   insert.run(
     createId('cap'),
     'Offer Reserved-Capacity Contract',
-    'Polaris Robotics Inc. & Meridian FinTech',
+    'Awash Robotics & CBE Digital',
     'high',
     42000,
-    'Both enterprise accounts exhibit >1.5%/wk steady growth and >88% quota consistency. Offering 12-month committed token blocks locks in $42k ARR uplift with predictable capacity planning.'
+    'Both enterprise accounts exhibit >1.5%/wk steady growth and >88% quota consistency. Offering 12-month committed token blocks locks in ETB 42k ARR uplift with predictable capacity planning.'
   );
   insert.run(
     createId('cap'),

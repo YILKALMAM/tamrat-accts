@@ -2,6 +2,8 @@ import type Database from 'better-sqlite3';
 import { createId, hashApiKey } from '../security/crypto';
 import { seedSecurityLayerDefaults } from '../services/agentSecurityLayer';
 import { seedRagLayerDefaults } from '../services/ragLayer';
+import { seedMultiAgentDefaults } from '../services/multiAgentOrchestrator';
+import { seedHardwarePlatformDefaults } from '../services/hardwarePlatform';
 
 export function seedDatabaseIfEmpty(db: Database.Database): void {
   const orgCount = db.prepare('SELECT COUNT(*) as cnt FROM organizations').get() as { cnt: number };
@@ -14,7 +16,7 @@ export function seedDatabaseIfEmpty(db: Database.Database): void {
     db.prepare(
       `INSERT INTO organizations (id, name, slug, type, country, currency)
        VALUES (?, ?, ?, ?, ?, ?)`
-    ).run('org_stratum', 'Stratum Cloud Operations', 'stratum-cloud', 'platform', 'United States', 'USD');
+    ).run('org_stratum', 'ACCTS Operations Ethiopia', 'stratum-cloud', 'platform', 'Ethiopia', 'ETB');
 
     // 2. 13 Enterprise RBAC Roles
     const roles: Array<[string, string, 'internal' | 'customer', string]> = [
@@ -109,7 +111,7 @@ export function seedDatabaseIfEmpty(db: Database.Database): void {
       `INSERT INTO pricing_versions (
         id, model_id, version_number, currency, customer_category, strategy,
         retail_input_per_1m, retail_output_per_1m, min_margin_pct, status, effective_at, created_by, approved_by, notes
-      ) VALUES (?, ?, 1, 'USD', 'All', 'Standard Pay-As-You-Go', ?, ?, 25.0, 'published', datetime('now', '-30 days'), 'system@stratum.cloud', 'cfo@stratum.cloud', 'Initial commercial baseline tariff')`
+      ) VALUES (?, ?, 1, 'ETB', 'All', 'Standard Pay-As-You-Go', ?, ?, 25.0, 'published', datetime('now', '-30 days'), 'system@stratum.cloud', 'cfo@stratum.cloud', 'Initial commercial baseline tariff')`
     );
     for (const m of models) {
       insertPricingVersion.run(createId('pv'), m[0], m[9], m[10]);
@@ -133,14 +135,14 @@ export function seedDatabaseIfEmpty(db: Database.Database): void {
 
     // 5. 8 Realistic Multi-Segment Customers (clearly marked is_demo = 1)
     const customers = [
-      ['cust_meridian', 'org_stratum', 'Meridian FinTech Holdings', 'Enterprise', 'Financial Services', 'United States', 'Elena Vance', 'elena.vance@meridianfin.example', 'Marcus Thorne', 'active', 'USD', 8.25, 196000, 4200, 91, 4.8, 92, 'Healthy', 0.04, 1, '2025-04-12'],
-      ['cust_kestrel', 'org_stratum', 'Kestrel BioLabs AG', 'Institutional', 'Biotechnology', 'Germany', 'Dr. Lukas Weber', 'l.weber@kestrelbio.example', 'Sarah Lindqvist', 'active', 'EUR', 19.0, 148000, 3800, 86, 4.6, 87, 'Healthy', 0.07, 1, '2025-06-03'],
-      ['cust_halcyon', 'org_stratum', 'Halcyon Legal Intelligence', 'Enterprise', 'Legal Tech', 'United Kingdom', 'Claire Ashworth', 'c.ashworth@halcyonlegal.example', 'Marcus Thorne', 'at_risk', 'GBP', 20.0, 102000, 3100, 52, 3.3, 48, 'High risk', 0.64, 1, '2025-02-19'],
-      ['cust_cobalt', 'org_stratum', 'Cobalt Logistics Cloud', 'SME', 'Supply Chain', 'United States', 'Devon Brooks', 'devon@cobaltlogistics.example', 'Priya Patel', 'active', 'USD', 6.5, 42000, 1450, 79, 4.5, 81, 'Low risk', 0.12, 1, '2025-09-14'],
-      ['cust_veridian', 'org_stratum', 'Veridian Media Studio', 'SME', 'Digital Media', 'Canada', 'Noah Tremblay', 'noah@veridianstudio.example', 'Priya Patel', 'at_risk', 'USD', 5.0, 28500, 1200, 41, 2.9, 36, 'Critical risk', 0.78, 1, '2025-07-22'],
-      ['cust_polaris', 'org_stratum', 'Polaris Robotics Inc.', 'Enterprise', 'Autonomous Systems', 'United States', 'Kenji Takahashi', 'kenji@polarisrobotics.example', 'Sarah Lindqvist', 'active', 'USD', 8.25, 224000, 4500, 94, 4.9, 95, 'Healthy', 0.03, 1, '2025-01-30'],
-      ['cust_nordic', 'org_stratum', 'NordicGrid Energy AI', 'Institutional', 'Energy & Utilities', 'Norway', 'Astrid Solberg', 'astrid@nordicgrid.example', 'Sarah Lindqvist', 'active', 'EUR', 0.0, 84000, 2600, 74, 4.3, 76, 'Low risk', 0.14, 1, '2025-10-08'],
-      ['cust_atelier', 'org_stratum', 'Atelier Dev Collective', 'Developer', 'Developer Tools', 'Singapore', 'Wei Chen', 'wei@atelierdev.example', 'Priya Patel', 'onboarding', 'USD', 9.0, 9600, 620, 68, 4.4, 73, 'Medium risk', 0.27, 1, '2026-11-18'],
+      ['cust_meridian', 'org_stratum', 'Commercial Bank of Ethiopia Digital', 'Enterprise', 'Financial Services', 'Ethiopia', 'Selamawit Tesfaye', 'selamawit.t@cbedigital.example', 'Abebe Bikila', 'active', 'ETB', 15.0, 196000, 4200, 91, 4.8, 92, 'Healthy', 0.04, 1, '2025-04-12'],
+      ['cust_kestrel', 'org_stratum', 'Addis BioHealth Diagnostics', 'Institutional', 'Biotechnology', 'Ethiopia', 'Dr. Dawit Bekele', 'd.bekele@addisbiohealth.example', 'Tigist Hailu', 'active', 'ETB', 15.0, 148000, 3800, 86, 4.6, 87, 'Healthy', 0.07, 1, '2025-06-03'],
+      ['cust_halcyon', 'org_stratum', 'Abyssinia Legal & Advisory PLC', 'Enterprise', 'Legal Tech', 'Ethiopia', 'Hana Mekonnen', 'h.mekonnen@abyssinialegal.example', 'Abebe Bikila', 'at_risk', 'ETB', 15.0, 102000, 3100, 52, 3.3, 48, 'High risk', 0.64, 1, '2025-02-19'],
+      ['cust_cobalt', 'org_stratum', 'Sheger Logistics & Freight Tech', 'SME', 'Supply Chain', 'Ethiopia', 'Yohannes Alemu', 'yohannes@shegerlogistics.example', 'Mekdes Assefa', 'active', 'ETB', 15.0, 42000, 1450, 79, 4.5, 81, 'Low risk', 0.12, 1, '2025-09-14'],
+      ['cust_veridian', 'org_stratum', 'Zema Digital Media Studio', 'SME', 'Digital Media', 'Ethiopia', 'Betelhem Girma', 'betelhem@zemamedia.example', 'Mekdes Assefa', 'at_risk', 'ETB', 15.0, 28500, 1200, 41, 2.9, 36, 'Critical risk', 0.78, 1, '2025-07-22'],
+      ['cust_polaris', 'org_stratum', 'Awash Robotics & Automation', 'Enterprise', 'Autonomous Systems', 'Ethiopia', 'Tewodros Kassahun', 'tewodros@awashrobotics.example', 'Tigist Hailu', 'active', 'ETB', 15.0, 224000, 4500, 94, 4.9, 95, 'Healthy', 0.03, 1, '2025-01-30'],
+      ['cust_nordic', 'org_stratum', 'Abay Energy & Grid Analytics', 'Institutional', 'Energy & Utilities', 'Ethiopia', 'Meron Tadesse', 'meron@abayenergy.example', 'Tigist Hailu', 'active', 'ETB', 15.0, 84000, 2600, 74, 4.3, 76, 'Low risk', 0.14, 1, '2025-10-08'],
+      ['cust_atelier', 'org_stratum', 'Kality Dev Collective PLC', 'Developer', 'Developer Tools', 'Ethiopia', 'Natnael Desta', 'natnael@kalitydev.example', 'Mekdes Assefa', 'onboarding', 'ETB', 15.0, 9600, 620, 68, 4.4, 73, 'Medium risk', 0.27, 1, '2026-11-18'],
     ];
 
     const insertCustomer = db.prepare(
@@ -206,14 +208,14 @@ export function seedDatabaseIfEmpty(db: Database.Database): void {
 
     // API Keys (Only hash + prefix stored — never raw secrets)
     const demoKeys = [
-      ['key_meridian_prod', 'cust_meridian', 'Meridian Core Gateway', 'sk_strat_mer1...', hashApiKey('demo_seed_meridian_prod'), '["mod_claude_sonnet","mod_gemini_hydrogen","mod_embed_v4"]', '["10.42.0.0/16"]', 2400, 2500000, 400000000, 18000, 'active'],
-      ['key_kestrel_rag', 'cust_kestrel', 'Kestrel Bio-RAG Pipeline', 'sk_strat_kes2...', hashApiKey('demo_seed_kestrel_rag'), '["mod_gemini_neon","mod_embed_v4","mod_rerank_pro"]', '[]', 1200, 1200000, 250000000, 12000, 'active'],
-      ['key_halcyon_draft', 'cust_halcyon', 'Halcyon Clause Analyzer', 'sk_strat_hal3...', hashApiKey('demo_seed_halcyon_draft'), '["mod_claude_opus","mod_claude_sonnet"]', '[]', 600, 500000, 120000000, 7500, 'active'],
-      ['key_cobalt_ops', 'cust_cobalt', 'Cobalt Dispatch Agent', 'sk_strat_cob4...', hashApiKey('demo_seed_cobalt_ops'), '["mod_gemini_hydrogen","mod_gpt_5"]', '[]', 800, 900000, 90000000, 3500, 'active'],
-      ['key_veridian_gen', 'cust_veridian', 'Veridian Media Studio', 'sk_strat_ver5...', hashApiKey('demo_seed_veridian_gen'), '["mod_imagen_studio","mod_speech_live"]', '[]', 300, 300000, 40000000, 2000, 'throttled'],
-      ['key_polaris_fleet', 'cust_polaris', 'Polaris Inference Cluster', 'sk_strat_pol6...', hashApiKey('demo_seed_polaris_fleet'), '["*"]', '["172.18.4.0/24"]', 5000, 6000000, 900000000, 35000, 'active'],
-      ['key_nordic_grid', 'cust_nordic', 'Nordic Load Forecaster', 'sk_strat_nor7...', hashApiKey('demo_seed_nordic_grid'), '["mod_gemini_neon","mod_llama_405b"]', '[]', 1000, 1000000, 180000000, 9000, 'active'],
-      ['key_atelier_dev', 'cust_atelier', 'Atelier Sandbox Key', 'sk_strat_ate8...', hashApiKey('demo_seed_atelier_dev'), '["mod_gemini_hydrogen","mod_embed_v4"]', '[]', 240, 250000, 25000000, 1200, 'active'],
+      ['key_meridian_prod', 'cust_meridian', 'CBE Digital Core Gateway', 'sk_strat_mer1...', hashApiKey('demo_seed_meridian_prod'), '["mod_claude_sonnet","mod_gemini_hydrogen","mod_embed_v4"]', '["10.42.0.0/16"]', 2400, 2500000, 400000000, 18000, 'active'],
+      ['key_kestrel_rag', 'cust_kestrel', 'Addis BioHealth RAG Pipeline', 'sk_strat_kes2...', hashApiKey('demo_seed_kestrel_rag'), '["mod_gemini_neon","mod_embed_v4","mod_rerank_pro"]', '[]', 1200, 1200000, 250000000, 12000, 'active'],
+      ['key_halcyon_draft', 'cust_halcyon', 'Abyssinia Legal Analyzer', 'sk_strat_hal3...', hashApiKey('demo_seed_halcyon_draft'), '["mod_claude_opus","mod_claude_sonnet"]', '[]', 600, 500000, 120000000, 7500, 'active'],
+      ['key_cobalt_ops', 'cust_cobalt', 'Sheger Dispatch Agent', 'sk_strat_cob4...', hashApiKey('demo_seed_cobalt_ops'), '["mod_gemini_hydrogen","mod_gpt_5"]', '[]', 800, 900000, 90000000, 3500, 'active'],
+      ['key_veridian_gen', 'cust_veridian', 'Zema Media Studio', 'sk_strat_ver5...', hashApiKey('demo_seed_veridian_gen'), '["mod_imagen_studio","mod_speech_live"]', '[]', 300, 300000, 40000000, 2000, 'throttled'],
+      ['key_polaris_fleet', 'cust_polaris', 'Awash Inference Cluster', 'sk_strat_pol6...', hashApiKey('demo_seed_polaris_fleet'), '["*"]', '["172.18.4.0/24"]', 5000, 6000000, 900000000, 35000, 'active'],
+      ['key_nordic_grid', 'cust_nordic', 'Abay Load Forecaster', 'sk_strat_nor7...', hashApiKey('demo_seed_nordic_grid'), '["mod_gemini_neon","mod_llama_405b"]', '[]', 1000, 1000000, 180000000, 9000, 'active'],
+      ['key_atelier_dev', 'cust_atelier', 'Kality Sandbox Key', 'sk_strat_ate8...', hashApiKey('demo_seed_atelier_dev'), '["mod_gemini_hydrogen","mod_embed_v4"]', '[]', 240, 250000, 25000000, 1200, 'active'],
     ];
     const insertKey = db.prepare(
       `INSERT INTO api_keys (
@@ -317,12 +319,12 @@ export function seedDatabaseIfEmpty(db: Database.Database): void {
 
     // 8. Invoices, Line Items, and Payments
     const invoicesData = [
-      ['inv_meridian_nov', 'INV-2026-1101', 'cust_meridian', '2026-11-01', '2026-11-30', 'USD', 16240.0, 1400.0, 1224.3, 2000.0, 14064.3, 14064.3, 'paid', '2026-12-10'],
-      ['inv_kestrel_nov', 'INV-2026-1102', 'cust_kestrel', '2026-11-01', '2026-11-30', 'EUR', 12950.0, 850.0, 2299.0, 0.0, 14399.0, 14399.0, 'paid', '2026-12-10'],
-      ['inv_halcyon_nov', 'INV-2026-1103', 'cust_halcyon', '2026-11-01', '2026-11-30', 'GBP', 11420.0, 0.0, 2284.0, 0.0, 13704.0, 0.0, 'overdue', '2026-12-05'],
-      ['inv_polaris_nov', 'INV-2026-1104', 'cust_polaris', '2026-11-01', '2026-11-30', 'USD', 23880.0, 2100.0, 1796.85, 4000.0, 19576.85, 19576.85, 'paid', '2026-12-12'],
-      ['inv_veridian_nov', 'INV-2026-1105', 'cust_veridian', '2026-11-01', '2026-11-30', 'USD', 2980.0, 0.0, 149.0, 0.0, 3129.0, 0.0, 'overdue', '2026-12-03'],
-      ['inv_cobalt_nov', 'INV-2026-1106', 'cust_cobalt', '2026-11-01', '2026-11-30', 'USD', 4410.0, 150.0, 276.9, 500.0, 4036.9, 4036.9, 'paid', '2026-12-10'],
+      ['inv_meridian_nov', 'INV-2026-1101', 'cust_meridian', '2026-11-01', '2026-11-30', 'ETB', 16240.0, 1400.0, 1224.3, 2000.0, 14064.3, 14064.3, 'paid', '2026-12-10'],
+      ['inv_kestrel_nov', 'INV-2026-1102', 'cust_kestrel', '2026-11-01', '2026-11-30', 'ETB', 12950.0, 850.0, 2299.0, 0.0, 14399.0, 14399.0, 'paid', '2026-12-10'],
+      ['inv_halcyon_nov', 'INV-2026-1103', 'cust_halcyon', '2026-11-01', '2026-11-30', 'ETB', 11420.0, 0.0, 2284.0, 0.0, 13704.0, 0.0, 'overdue', '2026-12-05'],
+      ['inv_polaris_nov', 'INV-2026-1104', 'cust_polaris', '2026-11-01', '2026-11-30', 'ETB', 23880.0, 2100.0, 1796.85, 4000.0, 19576.85, 19576.85, 'paid', '2026-12-12'],
+      ['inv_veridian_nov', 'INV-2026-1105', 'cust_veridian', '2026-11-01', '2026-11-30', 'ETB', 2980.0, 0.0, 149.0, 0.0, 3129.0, 0.0, 'overdue', '2026-12-03'],
+      ['inv_cobalt_nov', 'INV-2026-1106', 'cust_cobalt', '2026-11-01', '2026-11-30', 'ETB', 4410.0, 150.0, 276.9, 500.0, 4036.9, 4036.9, 'paid', '2026-12-10'],
     ];
     const insertInv = db.prepare(
       `INSERT INTO invoices (
@@ -351,9 +353,9 @@ export function seedDatabaseIfEmpty(db: Database.Database): void {
 
     // 9. Pricing Recommendations (AI Drafts requiring Governance Approval)
     const pricingRecs = [
-      ['prec_sonnet_margin', 'mod_claude_sonnet', 3.60, 16.50, 3.85, 17.80, 18450, 4.2, 'Low elasticity (-0.28) among enterprise agent workloads; <2% churn sensitivity.', 'High demand concentration across Meridian and Halcyon workflows supports +7% output tier lift while keeping gross margin above 34%.', 'Low risk — protected enterprise contracts remain price-locked until Q2 2027.', 'pending_approval'],
+      ['prec_sonnet_margin', 'mod_claude_sonnet', 3.60, 16.50, 3.85, 17.80, 18450, 4.2, 'Low elasticity (-0.28) among enterprise agent workloads; <2% churn sensitivity.', 'High demand concentration across Commercial Bank of Ethiopia Digital and Abyssinia Legal workflows supports +7% output tier lift while keeping gross margin above 34%.', 'Low risk — protected enterprise contracts remain price-locked until Q2 2027.', 'pending_approval'],
       ['prec_hydrogen_volume', 'mod_gemini_hydrogen', 0.40, 1.50, 0.36, 1.35, 12900, 1.8, 'Strong positive volume elasticity (+1.65) expected to attract +34% developer throughput.', 'Wholesale cost efficiency on Gemini 4 Hydrogen allows a 10% retail price reduction to capture high-volume SME migration from competitors.', 'Low risk — maintains 44% gross margin above the 25% floor.', 'pending_approval'],
-      ['prec_h100_peak', 'mod_llama_405b', 1.75, 2.65, 2.05, 3.10, 24600, 6.4, 'Moderate elasticity (-0.45); reserved-capacity clients unaffected.', 'CoreWeave H200/H100 pool utilization exceeds 91%. Dynamic peak pricing encourages off-peak batching and expands compute margin.', 'Medium risk — notify Polaris Robotics and offer 1-year reserved discount alternative.', 'pending_approval'],
+      ['prec_h100_peak', 'mod_llama_405b', 1.75, 2.65, 2.05, 3.10, 24600, 6.4, 'Moderate elasticity (-0.45); reserved-capacity clients unaffected.', 'CoreWeave H200/H100 pool utilization exceeds 91%. Dynamic peak pricing encourages off-peak batching and expands compute margin.', 'Medium risk — notify Awash Robotics and offer 1-year reserved discount alternative.', 'pending_approval'],
     ];
     const insertPrec = db.prepare(
       `INSERT INTO pricing_recommendations (
@@ -392,15 +394,15 @@ export function seedDatabaseIfEmpty(db: Database.Database): void {
       '185.220.101.44',
       1420.50,
       'Temporarily throttle API key and request customer verification',
-      'Isolation anomaly score (0.89) triggered: 4.1x baseline image generation rate from AS-exit node IP outside registered Canadian subnet.',
+      'Isolation anomaly score (0.89) triggered: 4.1x baseline image generation rate from AS-exit node IP outside registered Addis Ababa corporate subnet.',
       'open'
     );
 
     // 11. Support Tickets & Knowledge Documents for RAG
     const tickets = [
-      ['tkt_101', 'cust_halcyon', '429 Rate Limit Errors on Claude Opus 4 Batch Job', 'API & Quotas', 'high', 'open', 'Our legal clause extraction batch hit 429 throttling at 09:30 UTC despite remaining monthly quota.', 'Marcus Thorne', null],
+      ['tkt_101', 'cust_halcyon', '429 Rate Limit Errors on Claude Opus 4 Batch Job', 'API & Quotas', 'high', 'open', 'Our legal clause extraction batch hit 429 throttling at 09:30 UTC despite remaining monthly quota.', 'Abebe Bikila', null],
       ['tkt_102', 'cust_veridian', 'Invoice INV-2026-1105 Payment Method Retry', 'Billing', 'urgent', 'escalated', 'Corporate Visa expired; requesting 7-day grace window while treasury updates card.', 'Finance Team', 3],
-      ['tkt_103', 'cust_cobalt', 'Requesting IP Allowlist Expansion for EU Failover', 'Security', 'medium', 'resolved', 'Added 18.192.44.0/24 to Cobalt Dispatch Agent key configuration.', 'Support Ops', 5],
+      ['tkt_103', 'cust_cobalt', 'Requesting IP Allowlist Expansion for EU Failover', 'Security', 'medium', 'resolved', 'Added 18.192.44.0/24 to Sheger Dispatch Agent key configuration.', 'Support Ops', 5],
     ];
     const insertTicket = db.prepare(
       `INSERT INTO support_tickets (id, customer_id, subject, category, priority, status, description, assigned_to, csat_rating)
@@ -423,17 +425,17 @@ export function seedDatabaseIfEmpty(db: Database.Database): void {
     // 12. Initial Approval Workflows & Notifications & Audit Trail
     db.prepare(
       `INSERT INTO approval_workflows (id, entity_type, entity_id, title, summary, requested_by, required_role, status)
-       VALUES (?, 'pricing_recommendation', 'prec_sonnet_margin', 'Publish +7% Output Price Adjustment for Claude Sonnet 4', 'Estimated +$18,450 monthly revenue and +4.2% margin expansion while preserving locked enterprise contracts.', 'Dynamic Pricing Engine', 'Chief Financial Officer', 'pending')`
+       VALUES (?, 'pricing_recommendation', 'prec_sonnet_margin', 'Publish +7% Output Price Adjustment for Claude Sonnet 4', 'Estimated +ETB 18,450 monthly revenue and +4.2% margin expansion while preserving locked enterprise contracts.', 'Dynamic Pricing Engine', 'Chief Financial Officer', 'pending')`
     ).run('apv_prec_1');
 
     db.prepare(
       `INSERT INTO approval_workflows (id, entity_type, entity_id, title, summary, requested_by, required_role, status)
-       VALUES (?, 'fraud_response', 'frd_veridian_spike', 'Enforce Temporary Rate Throttle on Veridian Media Key', 'Risk score 84/100 due to 4.1x off-hours image API burst from unverified exit node.', 'Fraud Detection Engine', 'Security Administrator', 'pending')`
+       VALUES (?, 'fraud_response', 'frd_veridian_spike', 'Enforce Temporary Rate Throttle on Zema Media Key', 'Risk score 84/100 due to 4.1x off-hours image API burst from unverified exit node.', 'Fraud Detection Engine', 'Security Administrator', 'pending')`
     ).run('apv_frd_1');
 
     const notifs = [
-      ['ntf_1', 'cust_veridian', 'fraud_anomaly', 'critical', 'High-Risk API Burst Detected (Veridian Media)', 'Risk score 84/100 on key sk_strat_ver5... ($1,420.50 exposure). Awaiting security review.', 'in_app', 0],
-      ['ntf_2', 'cust_halcyon', 'churn_risk', 'warning', 'Overdue Invoice & Usage Drop (Halcyon Legal)', 'Health score dropped to 48/100; consumption fell 22% with invoice INV-2026-1103 overdue.', 'in_app', 0],
+      ['ntf_1', 'cust_veridian', 'fraud_anomaly', 'critical', 'High-Risk API Burst Detected (Zema Media)', 'Risk score 84/100 on key sk_strat_ver5... (ETB 1,420.50 exposure). Awaiting security review.', 'in_app', 0],
+      ['ntf_2', 'cust_halcyon', 'churn_risk', 'warning', 'Overdue Invoice & Usage Drop (Abyssinia Legal)', 'Health score dropped to 48/100; consumption fell 22% with invoice INV-2026-1103 overdue.', 'in_app', 0],
       ['ntf_3', null, 'gpu_capacity', 'warning', 'CoreWeave H200 Cluster Approaching Saturation', 'GPU utilization at 91.5% (3 of 32 GPUs free). Capacity engine recommends reserving 16 additional H200s.', 'in_app', 0],
     ];
     const insertNotif = db.prepare(
@@ -450,4 +452,6 @@ export function seedDatabaseIfEmpty(db: Database.Database): void {
   insertAll();
   seedSecurityLayerDefaults(db);
   seedRagLayerDefaults(db);
+  seedMultiAgentDefaults(db);
+  seedHardwarePlatformDefaults(db);
 }

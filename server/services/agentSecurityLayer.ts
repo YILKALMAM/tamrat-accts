@@ -15,7 +15,19 @@ export type AgentType =
   | 'customer_support'
   | 'retention'
   | 'fraud_investigation'
-  | 'gateway_playground';
+  | 'gateway_playground'
+  | 'executive_bi'
+  | 'demand_capacity'
+  | 'dynamic_pricing'
+  | 'customer_intelligence'
+  | 'security_fraud'
+  | 'billing_financial'
+  | 'orchestrator'
+  | 'business_intelligence'
+  | 'commercial_optimization'
+  | 'ai_infrastructure'
+  | 'hardware_orchestration'
+  | 'customer_support_rag';
 
 export interface AgentSecurityPolicy {
   agent_type: AgentType;
@@ -140,6 +152,174 @@ export function seedSecurityLayerDefaults(db: Database.Database): void {
       JSON.stringify(['gemini-2.5-flash', 'deterministic-telemetry-fallback']),
       16000,
       120,
+      JSON.stringify(['SOC2', 'ISO27001', 'GDPR']),
+    ],
+    [
+      'executive_bi',
+      'Executive Business Intelligence Agent (CBIO)',
+      'internal',
+      'agent:commercial_ops',
+      0,
+      0,
+      0,
+      'gemini-4-hydrogen',
+      JSON.stringify(['gemini-2.5-flash', 'deterministic-telemetry-fallback']),
+      16000,
+      60,
+      JSON.stringify(['SOC2', 'ISO27001', 'GDPR']),
+    ],
+    [
+      'demand_capacity',
+      'Demand Forecasting & Cloud Capacity Agent',
+      'internal',
+      'agent:commercial_ops',
+      0,
+      0,
+      0,
+      'gemini-4-hydrogen',
+      JSON.stringify(['gemini-2.5-flash', 'deterministic-telemetry-fallback']),
+      12000,
+      60,
+      JSON.stringify(['SOC2', 'ISO27001']),
+    ],
+    [
+      'dynamic_pricing',
+      'Dynamic Pricing & Revenue Optimization Agent',
+      'internal',
+      'agent:commercial_ops',
+      0,
+      0,
+      0,
+      'gemini-4-hydrogen',
+      JSON.stringify(['gemini-2.5-flash', 'deterministic-telemetry-fallback']),
+      12000,
+      60,
+      JSON.stringify(['SOC2', 'ISO27001']),
+    ],
+    [
+      'customer_intelligence',
+      'Customer Intelligence & Support Agent',
+      'any',
+      'agent:support',
+      0,
+      0,
+      0,
+      'gemini-4-hydrogen',
+      JSON.stringify(['gemini-2.5-flash', 'deterministic-telemetry-fallback']),
+      12000,
+      90,
+      JSON.stringify(['SOC2', 'ISO27001', 'GDPR']),
+    ],
+    [
+      'security_fraud',
+      'Security, Fraud & API Governance Agent',
+      'internal',
+      'agent:fraud',
+      0,
+      0,
+      0,
+      'gemini-4-hydrogen',
+      JSON.stringify(['gemini-2.5-flash', 'deterministic-telemetry-fallback']),
+      12000,
+      60,
+      JSON.stringify(['SOC2', 'ISO27001', 'EU AI Act']),
+    ],
+    [
+      'billing_financial',
+      'Billing & Financial Intelligence Agent (Legacy Alias)',
+      'internal',
+      'agent:commercial_ops',
+      0,
+      0,
+      0,
+      'gemini-4-hydrogen',
+      JSON.stringify(['gemini-helium', 'deterministic-telemetry-fallback']),
+      12000,
+      60,
+      JSON.stringify(['SOC2', 'ISO27001', 'GDPR']),
+    ],
+    [
+      'orchestrator',
+      'Central Orchestrator Agent',
+      'any',
+      'agent:commercial_ops',
+      0,
+      0,
+      0,
+      'gemini-4-hydrogen',
+      JSON.stringify(['gemini-helium', 'deterministic-telemetry-fallback']),
+      12000,
+      90,
+      JSON.stringify(['SOC2', 'ISO27001', 'GDPR']),
+    ],
+    [
+      'business_intelligence',
+      'Business Intelligence Agent',
+      'internal',
+      'agent:commercial_ops',
+      0,
+      0,
+      0,
+      'gemini-4-hydrogen',
+      JSON.stringify(['gemini-helium', 'deterministic-telemetry-fallback']),
+      16000,
+      60,
+      JSON.stringify(['SOC2', 'ISO27001', 'GDPR']),
+    ],
+    [
+      'commercial_optimization',
+      'Commercial Optimization Agent',
+      'internal',
+      'agent:commercial_ops',
+      0,
+      0,
+      0,
+      'gemini-4-hydrogen',
+      JSON.stringify(['gemini-helium', 'deterministic-telemetry-fallback']),
+      12000,
+      60,
+      JSON.stringify(['SOC2', 'ISO27001']),
+    ],
+    [
+      'ai_infrastructure',
+      'AI Infrastructure Agent',
+      'internal',
+      'agent:commercial_ops',
+      0,
+      0,
+      0,
+      'gemini-4-hydrogen',
+      JSON.stringify(['gemini-helium', 'deterministic-telemetry-fallback']),
+      12000,
+      60,
+      JSON.stringify(['SOC2', 'ISO27001']),
+    ],
+    [
+      'hardware_orchestration',
+      'Hardware Orchestration Agent',
+      'internal',
+      'agent:commercial_ops',
+      0,
+      0,
+      0,
+      'gemini-4-hydrogen',
+      JSON.stringify(['gemini-helium', 'deterministic-telemetry-fallback']),
+      12000,
+      60,
+      JSON.stringify(['SOC2', 'ISO27001']),
+    ],
+    [
+      'customer_support_rag',
+      'Customer Support & RAG Agent',
+      'any',
+      'agent:support',
+      0,
+      0,
+      0,
+      'gemini-4-hydrogen',
+      JSON.stringify(['gemini-helium', 'deterministic-telemetry-fallback']),
+      12000,
+      90,
       JSON.stringify(['SOC2', 'ISO27001', 'GDPR']),
     ],
   ];
@@ -361,7 +541,7 @@ export function verifyApiKeyForAgent(
         keyId: keyRow.id,
         keyPrefix: keyRow.key_prefix,
         mode: 'explicit_raw_key',
-        reason: `Monthly spend cap ($${keyRow.monthly_spend_limit_usd}) reached for key ${keyRow.key_prefix}.`,
+        reason: `Monthly spend cap (ETB ${keyRow.monthly_spend_limit_usd}) reached for key ${keyRow.key_prefix}.`,
       };
     }
 
@@ -860,9 +1040,9 @@ export async function executeSecuredAgent(
   // 9. FAILOVER CONTROL & CIRCUIT BREAKER EXECUTION
   const fallbackModels = (() => {
     try {
-      return JSON.parse(policy.fallback_models_json || '["gemini-2.5-flash","deterministic-telemetry-fallback"]') as string[];
+      return JSON.parse(policy.fallback_models_json || '["gemini-helium","deterministic-telemetry-fallback"]') as string[];
     } catch {
-      return ['gemini-2.5-flash', 'deterministic-telemetry-fallback'];
+      return ['gemini-helium', 'deterministic-telemetry-fallback'];
     }
   })();
 

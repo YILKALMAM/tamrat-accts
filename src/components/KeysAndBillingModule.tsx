@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Copy, KeyRound, Plus, RotateCw, ShieldOff, X, Zap } from 'lucide-react';
+import { Copy, FileText, KeyRound, Mail, Plus, RotateCw, ShieldOff, X, Zap } from 'lucide-react';
 import { apiFetch, formatCurrency, formatCurrencyExact, formatTokens } from '../lib/api';
+import { InvoiceReceiptModal, InvoiceReceiptPayload } from './InvoiceReceiptModal';
 
 interface KeysAndBillingModuleProps {
   mode: 'keys' | 'subscriptions' | 'billing';
+  subView?: string;
 }
 
 export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode }) => {
@@ -22,7 +24,6 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
     monthlySpendLimitUsd: '8000',
   });
 
-  // Idempotent Usage Simulator
   const [simForm, setSimForm] = useState({
     customerId: 'cust_meridian',
     modelId: 'mod_claude_sonnet',
@@ -33,11 +34,13 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
   });
   const [simResult, setSimResult] = useState<any>(null);
 
-  // Invoice & Credits
   const [invCustomerId, setInvCustomerId] = useState('cust_meridian');
   const [applyCredits, setApplyCredits] = useState(true);
   const [creditAmount, setCreditAmount] = useState('2500');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [generatingInvoice, setGeneratingInvoice] = useState(false);
+  const [activeReceipt, setActiveReceipt] = useState<InvoiceReceiptPayload | null>(null);
+  const [openEmailByDefault, setOpenEmailByDefault] = useState(false);
 
   const load = async () => {
     const [kRes, cRes, mRes, bRes] = await Promise.all([
@@ -93,13 +96,34 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
     load();
   };
 
+  const openInvoiceReceipt = async (invoiceId: string, showEmail = false) => {
+    const res = await apiFetch(`/billing/invoices/${invoiceId}`);
+    if (res?.receipt) {
+      setOpenEmailByDefault(showEmail);
+      setActiveReceipt(res.receipt);
+    }
+  };
+
   const handleGenerateInvoice = async () => {
-    const res = await apiFetch('/billing/invoices/generate', {
-      method: 'POST',
-      body: JSON.stringify({ customerId: invCustomerId, applyAvailableCredits: applyCredits }),
-    });
-    setStatusMsg(`Generated invoice ${res.invoice.invoice_number} for ${formatCurrencyExact(res.invoice.total_usd)}`);
-    load();
+    setGeneratingInvoice(true);
+    try {
+      const res = await apiFetch('/billing/invoices/generate', {
+        method: 'POST',
+        body: JSON.stringify({ customerId: invCustomerId, applyAvailableCredits: applyCredits }),
+      });
+      setStatusMsg(`Generated invoice ${res.invoice.invoice_number} for ${formatCurrencyExact(res.invoice.total_usd)}`);
+      if (res.receipt) {
+        setOpenEmailByDefault(false);
+        setActiveReceipt(res.receipt);
+      } else if (res.invoice?.id) {
+        await openInvoiceReceipt(res.invoice.id, false);
+      }
+      load();
+    } catch (err: any) {
+      setStatusMsg(`Failed to generate invoice: ${err?.message || 'Unexpected error'}`);
+    } finally {
+      setGeneratingInvoice(false);
+    }
   };
 
   const handlePayInvoice = async (invoiceId: string) => {
@@ -121,7 +145,7 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
     return (
       <div className="space-y-6">
         {revealedSecret && (
-          <div className="bg-[#0B2545] text-white rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="bg-[#0B2545] dark:bg-[#123263] text-white rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 border border-[#1E3A5F]">
             <div>
               <p className="text-xs font-semibold text-amber-300">
                 One-Time Secret Display — Copy Now (Never Stored in Plaintext)
@@ -144,22 +168,24 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
         )}
 
         {/* Usage Ingestion Tester */}
-        <div className="bg-white border border-[#DCE5EF] rounded-xl p-5">
+        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5">
           <div className="flex items-center justify-between mb-3">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">Idempotent API Usage Metering Tester</h3>
-              <p className="text-xs text-slate-500">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Idempotent API Usage Metering Tester
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Record token consumption with idempotency keys to verify deterministic pricing, wallet deduction, and duplicate protection
               </p>
             </div>
           </div>
           <form onSubmit={handleIngestUsage} className="grid grid-cols-1 md:grid-cols-6 gap-3 items-end text-xs">
             <div>
-              <label className="block text-slate-600 mb-1">Customer</label>
+              <label className="block text-slate-600 dark:text-slate-400 mb-1">Customer</label>
               <select
                 value={simForm.customerId}
                 onChange={(e) => setSimForm({ ...simForm, customerId: e.target.value })}
-                className="w-full px-2.5 py-2 border border-[#DCE5EF] rounded-lg"
+                className="w-full px-2.5 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#D4D8E0] dark:border-[#204D94] rounded-lg"
               >
                 {customers.map((c) => (
                   <option key={c.id} value={c.id}>
@@ -169,11 +195,11 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
               </select>
             </div>
             <div>
-              <label className="block text-slate-600 mb-1">AI Model</label>
+              <label className="block text-slate-600 dark:text-slate-400 mb-1">AI Model</label>
               <select
                 value={simForm.modelId}
                 onChange={(e) => setSimForm({ ...simForm, modelId: e.target.value })}
-                className="w-full px-2.5 py-2 border border-[#DCE5EF] rounded-lg"
+                className="w-full px-2.5 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#D4D8E0] dark:border-[#204D94] rounded-lg"
               >
                 {models.map((m) => (
                   <option key={m.id} value={m.id}>
@@ -183,35 +209,35 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
               </select>
             </div>
             <div>
-              <label className="block text-slate-600 mb-1">Input Tokens</label>
+              <label className="block text-slate-600 dark:text-slate-400 mb-1">Input Tokens</label>
               <input
                 type="number"
                 value={simForm.inputTokens}
                 onChange={(e) => setSimForm({ ...simForm, inputTokens: e.target.value })}
-                className="w-full px-2.5 py-2 border border-[#DCE5EF] rounded-lg font-mono"
+                className="w-full px-2.5 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#D4D8E0] dark:border-[#204D94] rounded-lg font-mono"
               />
             </div>
             <div>
-              <label className="block text-slate-600 mb-1">Output Tokens</label>
+              <label className="block text-slate-600 dark:text-slate-400 mb-1">Output Tokens</label>
               <input
                 type="number"
                 value={simForm.outputTokens}
                 onChange={(e) => setSimForm({ ...simForm, outputTokens: e.target.value })}
-                className="w-full px-2.5 py-2 border border-[#DCE5EF] rounded-lg font-mono"
+                className="w-full px-2.5 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#D4D8E0] dark:border-[#204D94] rounded-lg font-mono"
               />
             </div>
             <div>
-              <label className="block text-slate-600 mb-1">Idempotency Key</label>
+              <label className="block text-slate-600 dark:text-slate-400 mb-1">Idempotency Key</label>
               <input
                 value={simForm.idempotencyKey}
                 onChange={(e) => setSimForm({ ...simForm, idempotencyKey: e.target.value })}
-                className="w-full px-2.5 py-2 border border-[#DCE5EF] rounded-lg font-mono"
+                className="w-full px-2.5 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#D4D8E0] dark:border-[#204D94] rounded-lg font-mono"
               />
             </div>
             <div className="flex gap-2">
               <button
                 type="submit"
-                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-[#0068B7] text-white rounded-lg font-medium hover:bg-[#005291] whitespace-nowrap"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-[#2563EB] text-white rounded-lg font-medium hover:bg-[#1D4ED8] whitespace-nowrap"
               >
                 <Zap className="w-3.5 h-3.5" />
                 Ingest Event
@@ -219,13 +245,13 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
             </div>
           </form>
           {simResult && (
-            <div className="mt-3 p-3 bg-slate-50 border border-[#DCE5EF] rounded-lg text-xs flex flex-wrap items-center justify-between gap-3">
+            <div className="mt-3 p-3 bg-slate-50 dark:bg-[#123263] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg text-xs flex flex-wrap items-center justify-between gap-3">
               <div>
-                <span className="font-semibold text-slate-900">
+                <span className="font-semibold text-slate-900 dark:text-white">
                   {simResult.duplicate ? 'Duplicate Idempotency Key Prevented' : 'Usage Recorded & Billed'}
                 </span>
                 <span className="text-slate-400 mx-2">·</span>
-                <span className="font-mono tabular-nums">
+                <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
                   Billed: {formatCurrencyExact(simResult.billedAmountUsd)} · Cost:{' '}
                   {formatCurrencyExact(simResult.wholesaleCostUsd)} · Margin:{' '}
                   {formatCurrencyExact(simResult.marginUsd)} · Wallet After:{' '}
@@ -235,7 +261,7 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
               <button
                 type="button"
                 onClick={() => setSimForm({ ...simForm, idempotencyKey: `idem_${Date.now()}` })}
-                className="text-slate-700 underline font-medium"
+                className="text-[#2563EB] dark:text-[#60A5FA] underline font-medium"
               >
                 New Idempotency Key
               </button>
@@ -244,15 +270,19 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
         </div>
 
         {/* API Keys Table */}
-        <div className="bg-white border border-[#DCE5EF] rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#DCE5EF] flex items-center justify-between">
+        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#D4D8E0] dark:border-[#1B417D] flex items-center justify-between gap-4">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">API Keys &amp; Per-Key Profitability</h3>
-              <p className="text-xs text-slate-500">SHA-256 hashed secrets, RPM/TPM rate limits, quotas, and real-time profit</p>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                API Keys &amp; Per-Key Profitability
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                SHA-256 hashed secrets, RPM/TPM rate limits, quotas, and real-time profit
+              </p>
             </div>
             <button
               onClick={() => setShowNewKey(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#0068B7] rounded-lg hover:bg-[#005291]"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#2563EB] rounded-lg hover:bg-[#1D4ED8] shrink-0"
             >
               <Plus className="w-3.5 h-3.5" />
               Generate API Key
@@ -261,7 +291,7 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#DCE5EF] bg-slate-50/60 text-slate-500">
+                <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/60 dark:bg-[#123263] text-slate-500 dark:text-slate-400">
                   <th className="py-3 px-4 font-medium">Key Name · Prefix</th>
                   <th className="py-3 px-4 font-medium">Customer</th>
                   <th className="py-3 px-4 font-medium">Limits</th>
@@ -271,36 +301,36 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
                   <th className="py-3 px-4 font-medium text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
                 {keys.map((k) => (
-                  <tr key={k.id} className="hover:bg-slate-50">
+                  <tr key={k.id} className="hover:bg-slate-50 dark:hover:bg-[#123263]">
                     <td className="py-3 px-4">
-                      <p className="font-semibold text-slate-900 flex items-center gap-1.5">
+                      <p className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
                         <KeyRound className="w-3.5 h-3.5 text-slate-400" />
                         {k.name}
                       </p>
-                      <p className="font-mono text-slate-500 mt-0.5">{k.key_prefix}</p>
+                      <p className="font-mono text-slate-500 dark:text-slate-400 mt-0.5">{k.key_prefix}</p>
                     </td>
-                    <td className="py-3 px-4 text-slate-700">{k.organization_name}</td>
-                    <td className="py-3 px-4 font-mono tabular-nums text-slate-600">
+                    <td className="py-3 px-4 text-slate-700 dark:text-slate-200">{k.organization_name}</td>
+                    <td className="py-3 px-4 font-mono tabular-nums text-slate-600 dark:text-slate-300">
                       {k.rpm_limit} RPM · {formatTokens(k.monthly_token_quota)}/mo
                     </td>
-                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-800">
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                       {formatTokens(k.tokens_used)}
                     </td>
                     <td className="py-3 px-4 text-right font-mono tabular-nums">
-                      <span className="text-slate-900">{formatCurrency(k.revenue_usd)}</span>
+                      <span className="text-slate-900 dark:text-white">{formatCurrency(k.revenue_usd)}</span>
                       <span className="text-slate-400 mx-1">/</span>
-                      <span className="text-blue-700">{formatCurrency(k.profit_usd)}</span>
+                      <span className="text-[#2563EB] dark:text-[#60A5FA]">{formatCurrency(k.profit_usd)}</span>
                     </td>
                     <td className="py-3 px-4">
                       <span
                         className={
                           k.status === 'active'
-                            ? 'text-blue-700 font-medium'
+                            ? 'text-[#2563EB] dark:text-[#60A5FA] font-medium'
                             : k.status === 'throttled'
-                              ? 'text-amber-700 font-medium'
-                              : 'text-red-700 font-medium'
+                              ? 'text-amber-600 dark:text-amber-400 font-medium'
+                              : 'text-red-600 dark:text-red-400 font-medium'
                         }
                       >
                         {k.status}
@@ -309,7 +339,7 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
                     <td className="py-3 px-4 text-right space-x-2 whitespace-nowrap">
                       <button
                         onClick={() => handleRotateKey(k.id)}
-                        className="inline-flex items-center gap-1 text-slate-700 hover:text-slate-900 font-medium"
+                        className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white font-medium"
                       >
                         <RotateCw className="w-3 h-3" />
                         Rotate
@@ -317,7 +347,7 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
                       {k.status !== 'revoked' && (
                         <button
                           onClick={() => handleRevokeKey(k.id)}
-                          className="inline-flex items-center gap-1 text-red-600 hover:text-red-800 font-medium"
+                          className="inline-flex items-center gap-1 text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 font-medium"
                         >
                           <ShieldOff className="w-3 h-3" />
                           Revoke
@@ -332,21 +362,21 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
         </div>
 
         {showNewKey && (
-          <div className="fixed inset-0 bg-[#0B2545]/50 z-50 flex items-center justify-center p-4">
-            <div className="bg-white border border-[#DCE5EF] rounded-xl max-w-md w-full p-6">
-              <div className="flex items-center justify-between pb-3 border-b border-[#DCE5EF]">
-                <h3 className="text-base font-semibold text-slate-900">Generate Scoped API Key</h3>
-                <button onClick={() => setShowNewKey(false)} className="text-slate-400 hover:text-slate-700">
+          <div className="fixed inset-0 bg-[#041028]/70 z-50 flex items-center justify-center p-4">
+            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl max-w-md w-full p-6">
+              <div className="flex items-center justify-between pb-3 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">Generate Scoped API Key</h3>
+                <button onClick={() => setShowNewKey(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
                   <X className="w-4 h-4" />
                 </button>
               </div>
               <form onSubmit={handleCreateKey} className="mt-4 space-y-3 text-xs">
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">Customer Organization</label>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Customer Organization</label>
                   <select
                     value={keyForm.customerId}
                     onChange={(e) => setKeyForm({ ...keyForm, customerId: e.target.value })}
-                    className="w-full px-3 py-2 border border-[#CBD7E6] rounded-lg"
+                    className="w-full px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#204D94] rounded-lg"
                   >
                     {customers.map((c) => (
                       <option key={c.id} value={c.id}>
@@ -356,32 +386,32 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
                   </select>
                 </div>
                 <div>
-                  <label className="block font-medium text-slate-700 mb-1">Key Label</label>
+                  <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Key Label</label>
                   <input
                     required
                     value={keyForm.name}
                     onChange={(e) => setKeyForm({ ...keyForm, name: e.target.value })}
                     placeholder="Production Inference Cluster"
-                    className="w-full px-3 py-2 border border-[#CBD7E6] rounded-lg"
+                    className="w-full px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#204D94] rounded-lg"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-medium text-slate-700 mb-1">RPM Limit</label>
+                    <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">RPM Limit</label>
                     <input
                       type="number"
                       value={keyForm.rpmLimit}
                       onChange={(e) => setKeyForm({ ...keyForm, rpmLimit: e.target.value })}
-                      className="w-full px-3 py-2 border border-[#CBD7E6] rounded-lg font-mono"
+                      className="w-full px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#204D94] rounded-lg font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block font-medium text-slate-700 mb-1">Monthly Spend Cap ($)</label>
+                    <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Monthly Spend Cap (ETB)</label>
                     <input
                       type="number"
                       value={keyForm.monthlySpendLimitUsd}
                       onChange={(e) => setKeyForm({ ...keyForm, monthlySpendLimitUsd: e.target.value })}
-                      className="w-full px-3 py-2 border border-[#CBD7E6] rounded-lg font-mono"
+                      className="w-full px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#204D94] rounded-lg font-mono"
                     />
                   </div>
                 </div>
@@ -389,11 +419,11 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
                   <button
                     type="button"
                     onClick={() => setShowNewKey(false)}
-                    className="px-4 py-2 border border-[#CBD7E6] rounded-lg text-slate-700"
+                    className="px-4 py-2 border border-[#C4CAD4] dark:border-[#204D94] rounded-lg text-slate-700 dark:text-slate-200"
                   >
                     Cancel
                   </button>
-                  <button type="submit" className="px-4 py-2 bg-[#0068B7] text-white rounded-lg">
+                  <button type="submit" className="px-4 py-2 bg-[#2563EB] text-white rounded-lg hover:bg-[#1D4ED8]">
                     Create Secret Key
                   </button>
                 </div>
@@ -407,15 +437,19 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
 
   if (mode === 'subscriptions') {
     return (
-      <div className="bg-white border border-[#DCE5EF] rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#DCE5EF]">
-          <h3 className="text-sm font-semibold text-slate-900">Active Customer Subscriptions &amp; Commitments</h3>
-          <p className="text-xs text-slate-500">Recurring monthly/annual plans, token allocations, and renewal dates</p>
+      <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+            Active Customer Subscriptions &amp; Commitments
+          </h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Recurring monthly/annual plans, token allocations, and renewal dates
+          </p>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-[#DCE5EF] bg-slate-50/60 text-slate-500">
+              <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/60 dark:bg-[#123263] text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-4 font-medium">Organization</th>
                 <th className="py-3 px-4 font-medium">Subscription Package</th>
                 <th className="py-3 px-4 font-medium">Cycle</th>
@@ -425,21 +459,27 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
                 <th className="py-3 px-4 font-medium">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
               {(billingData?.subscriptions || []).map((s: any) => (
-                <tr key={s.id} className="hover:bg-slate-50">
-                  <td className="py-3 px-4 font-semibold text-slate-900">{s.organization_name}</td>
-                  <td className="py-3 px-4 text-slate-700">{s.product_name}</td>
-                  <td className="py-3 px-4 text-slate-600">{s.billing_cycle}</td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700">
+                <tr key={s.id} className="hover:bg-slate-50 dark:hover:bg-[#123263]">
+                  <td className="py-3 px-4 font-semibold text-slate-900 dark:text-white">{s.organization_name}</td>
+                  <td className="py-3 px-4 text-slate-700 dark:text-slate-200">{s.product_name}</td>
+                  <td className="py-3 px-4 text-slate-600 dark:text-slate-300">{s.billing_cycle}</td>
+                  <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
                     {s.committed_tokens > 0 ? formatTokens(s.committed_tokens) : `${s.committed_gpu_hours} GPU hrs`}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
+                  <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
                     {formatCurrency(s.monthly_recurring_usd)}
                   </td>
-                  <td className="py-3 px-4 font-mono tabular-nums text-slate-600">{s.renews_at}</td>
+                  <td className="py-3 px-4 font-mono tabular-nums text-slate-600 dark:text-slate-300">{s.renews_at}</td>
                   <td className="py-3 px-4">
-                    <span className={s.status === 'active' ? 'text-blue-700 font-medium' : 'text-red-700 font-semibold'}>
+                    <span
+                      className={
+                        s.status === 'active'
+                          ? 'text-[#2563EB] dark:text-[#60A5FA] font-medium'
+                          : 'text-red-600 dark:text-red-400 font-semibold'
+                      }
+                    >
                       {s.status}
                     </span>
                   </td>
@@ -456,24 +496,24 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
   return (
     <div className="space-y-6">
       {statusMsg && (
-        <div className="p-3.5 bg-blue-50 border border-blue-200 rounded-xl text-xs text-blue-800 font-medium flex justify-between">
+        <div className="p-3.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 rounded-xl text-xs text-blue-800 dark:text-blue-200 font-medium flex justify-between">
           <span>{statusMsg}</span>
           <button onClick={() => setStatusMsg(null)}>Dismiss</button>
         </div>
       )}
 
       {/* Deterministic Billing Action Bar */}
-      <div className="bg-white border border-[#DCE5EF] rounded-xl p-5 grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">Deterministic Invoice Generator</h3>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Deterministic Invoice Generator</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Aggregates metered usage, contract discounts, taxes, and prepaid credits deterministically
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
             <select
               value={invCustomerId}
               onChange={(e) => setInvCustomerId(e.target.value)}
-              className="px-3 py-2 border border-[#DCE5EF] rounded-lg"
+              className="px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#D4D8E0] dark:border-[#204D94] rounded-lg"
             >
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -481,37 +521,40 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
                 </option>
               ))}
             </select>
-            <label className="inline-flex items-center gap-1.5 text-slate-700">
+            <label className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
               <input
                 type="checkbox"
                 checked={applyCredits}
                 onChange={(e) => setApplyCredits(e.target.checked)}
-                className="rounded border-[#CBD7E6]"
+                className="rounded border-[#C4CAD4]"
               />
               Auto-apply prepaid credits
             </label>
             <button
               onClick={handleGenerateInvoice}
-              className="px-4 py-2 bg-[#0068B7] text-white font-medium rounded-lg hover:bg-[#005291]"
+              disabled={generatingInvoice}
+              className="px-4 py-2 bg-[#2563EB] text-white font-medium rounded-lg hover:bg-[#1D4ED8] disabled:opacity-60"
             >
-              Generate Invoice
+              {generatingInvoice ? 'Generating...' : 'Generate Invoice'}
             </button>
           </div>
         </div>
 
-        <div className="lg:border-l lg:border-[#DCE5EF] lg:pl-6">
-          <h3 className="text-sm font-semibold text-slate-900">Allocate Prepaid Token Credits</h3>
-          <p className="text-xs text-slate-500 mt-0.5">Post prepaid balance top-up to selected customer wallet</p>
+        <div className="lg:border-l lg:border-[#D4D8E0] dark:lg:border-[#1B417D] lg:pl-6">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Allocate Prepaid Token Credits</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Post prepaid balance top-up to selected customer wallet
+          </p>
           <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
             <input
               type="number"
               value={creditAmount}
               onChange={(e) => setCreditAmount(e.target.value)}
-              className="w-36 px-3 py-2 border border-[#DCE5EF] rounded-lg font-mono"
+              className="w-36 px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#D4D8E0] dark:border-[#204D94] rounded-lg font-mono"
             />
             <button
               onClick={handleBuyCredits}
-              className="px-4 py-2 border border-[#CBD7E6] text-slate-800 font-medium rounded-lg hover:bg-slate-50"
+              className="px-4 py-2 border border-[#C4CAD4] dark:border-[#204D94] text-slate-800 dark:text-slate-200 font-medium rounded-lg hover:bg-slate-50 dark:hover:bg-[#123263]"
             >
               Credit Customer Wallet
             </button>
@@ -520,14 +563,16 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
       </div>
 
       {/* Invoices Table */}
-      <div className="bg-white border border-[#DCE5EF] rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#DCE5EF]">
-          <h3 className="text-sm font-semibold text-slate-900">Customer Invoices &amp; Reconciliation Ledger</h3>
+      <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+            Customer Invoices &amp; Reconciliation Ledger
+          </h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-[#DCE5EF] bg-slate-50/60 text-slate-500">
+              <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/60 dark:bg-[#123263] text-slate-500 dark:text-slate-400">
                 <th className="py-3 px-4 font-medium">Invoice #</th>
                 <th className="py-3 px-4 font-medium">Customer</th>
                 <th className="py-3 px-4 font-medium text-right">Subtotal</th>
@@ -538,45 +583,73 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
                 <th className="py-3 px-4 font-medium text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
               {(billingData?.invoices || []).map((inv: any) => (
-                <tr key={inv.id} className="hover:bg-slate-50">
-                  <td className="py-3 px-4 font-mono font-semibold text-slate-900">{inv.invoice_number}</td>
-                  <td className="py-3 px-4 text-slate-700">{inv.organization_name}</td>
+                <tr key={inv.id} className="hover:bg-slate-50 dark:hover:bg-[#123263]">
+                  <td className="py-3 px-4">
+                    <button
+                      type="button"
+                      onClick={() => openInvoiceReceipt(inv.id, false)}
+                      className="font-mono font-semibold text-[#2563EB] dark:text-[#60A5FA] hover:underline"
+                    >
+                      {inv.invoice_number}
+                    </button>
+                  </td>
+                  <td className="py-3 px-4 text-slate-700 dark:text-slate-200">{inv.organization_name}</td>
                   <td className="py-3 px-4 text-right font-mono tabular-nums">{formatCurrencyExact(inv.subtotal_usd)}</td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600">
+                  <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
                     -{formatCurrencyExact(inv.discount_usd)} / +{formatCurrencyExact(inv.tax_usd)}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums text-blue-700">
+                  <td className="py-3 px-4 text-right font-mono tabular-nums text-[#2563EB] dark:text-[#60A5FA]">
                     {formatCurrencyExact(inv.credits_applied_usd)}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
+                  <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
                     {formatCurrencyExact(inv.total_usd)}
                   </td>
                   <td className="py-3 px-4">
                     <span
                       className={
                         inv.status === 'paid'
-                          ? 'text-blue-700 font-medium'
+                          ? 'text-[#2563EB] dark:text-[#60A5FA] font-medium'
                           : inv.status === 'overdue'
-                            ? 'text-red-700 font-semibold'
-                            : 'text-amber-700 font-medium'
+                            ? 'text-red-600 dark:text-red-400 font-semibold'
+                            : 'text-amber-600 dark:text-amber-400 font-medium'
                       }
                     >
                       {inv.status}
                     </span>
                   </td>
-                  <td className="py-3 px-4 text-right">
-                    {inv.status !== 'paid' ? (
+                  <td className="py-3 px-4 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center gap-1.5">
                       <button
-                        onClick={() => handlePayInvoice(inv.id)}
-                        className="px-2.5 py-1 bg-[#0068B7] text-white rounded font-medium hover:bg-[#005291]"
+                        type="button"
+                        onClick={() => openInvoiceReceipt(inv.id, false)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#C4CAD4] dark:border-[#204D94] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#123263]"
+                        title="View printable receipt"
                       >
-                        Mark Paid
+                        <FileText className="w-3 h-3" />
+                        Receipt
                       </button>
-                    ) : (
-                      <span className="text-slate-400">Settled</span>
-                    )}
+                      <button
+                        type="button"
+                        onClick={() => openInvoiceReceipt(inv.id, true)}
+                        className="inline-flex items-center justify-center p-1 rounded border border-[#C4CAD4] dark:border-[#204D94] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#123263]"
+                        title="Email invoice receipt"
+                      >
+                        <Mail className="w-3 h-3" />
+                      </button>
+                      {inv.status !== 'paid' ? (
+                        <button
+                          type="button"
+                          onClick={() => handlePayInvoice(inv.id)}
+                          className="px-2.5 py-1 bg-[#2563EB] text-white rounded font-medium hover:bg-[#1D4ED8]"
+                        >
+                          Mark Paid
+                        </button>
+                      ) : (
+                        <span className="text-slate-400 px-1">Settled</span>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -587,15 +660,17 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
 
       {/* Wallets & Recent Ledger Transactions */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <div className="bg-white border border-[#DCE5EF] rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#DCE5EF]">
-            <h4 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Customer Prepaid Wallets</h4>
+        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+            <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
+              Customer Prepaid Wallets
+            </h4>
           </div>
-          <div className="divide-y divide-slate-100 text-xs">
+          <div className="divide-y divide-slate-100 dark:divide-[#123263] text-xs">
             {(billingData?.wallets || []).map((w: any) => (
               <div key={w.customer_id} className="px-5 py-3 flex items-center justify-between">
-                <span className="font-medium text-slate-800">{w.organization_name}</span>
-                <span className="font-mono tabular-nums font-semibold text-slate-900">
+                <span className="font-medium text-slate-800 dark:text-slate-200">{w.organization_name}</span>
+                <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
                   {formatCurrencyExact(w.prepaid_balance_usd)}
                 </span>
               </div>
@@ -603,20 +678,22 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
           </div>
         </div>
 
-        <div className="bg-white border border-[#DCE5EF] rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#DCE5EF]">
-            <h4 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Recent Credit Ledger Entries</h4>
+        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+            <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
+              Recent Credit Ledger Entries
+            </h4>
           </div>
-          <div className="divide-y divide-slate-100 text-xs max-h-80 overflow-y-auto">
+          <div className="divide-y divide-slate-100 dark:divide-[#123263] text-xs max-h-80 overflow-y-auto">
             {(billingData?.transactions || []).slice(0, 12).map((t: any) => (
               <div key={t.id} className="px-5 py-2.5 flex items-center justify-between gap-2">
                 <div>
-                  <p className="font-medium text-slate-800">{t.organization_name}</p>
-                  <p className="text-slate-500">{t.description}</p>
+                  <p className="font-medium text-slate-800 dark:text-slate-200">{t.organization_name}</p>
+                  <p className="text-slate-500 dark:text-slate-400">{t.description}</p>
                 </div>
                 <span
                   className={`font-mono tabular-nums font-medium ${
-                    t.amount_usd >= 0 ? 'text-blue-700' : 'text-slate-700'
+                    t.amount_usd >= 0 ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-slate-700 dark:text-slate-300'
                   }`}
                 >
                   {t.amount_usd >= 0 ? '+' : ''}
@@ -627,6 +704,14 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
           </div>
         </div>
       </div>
+
+      <InvoiceReceiptModal
+        receipt={activeReceipt}
+        initialShowEmail={openEmailByDefault}
+        onClose={() => setActiveReceipt(null)}
+        onReceiptUpdated={(updated) => setActiveReceipt(updated)}
+        onMarkPaid={handlePayInvoice}
+      />
     </div>
   );
 };

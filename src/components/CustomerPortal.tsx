@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Copy, KeyRound, Lock, Play, Plus, Send, ShieldCheck } from 'lucide-react';
+import { Copy, FileText, KeyRound, Lock, Play, Plus, Send, ShieldCheck } from 'lucide-react';
 import { apiFetch, formatCurrencyExact, formatTokens } from '../lib/api';
+import { InvoiceReceiptModal, InvoiceReceiptPayload } from './InvoiceReceiptModal';
 
 interface CustomerPortalProps {
   customerId?: string | null;
   isInternalPreview?: boolean;
   availableCustomers?: Array<{ id: string; organization_name: string }>;
   onChangePreviewCustomer?: (id: string) => void;
+  initialTab?: 'overview' | 'models' | 'keys' | 'playground' | 'billing' | 'support' | 'security';
 }
 
 export const CustomerPortal: React.FC<CustomerPortalProps> = ({
@@ -15,12 +17,18 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   isInternalPreview,
   availableCustomers,
   onChangePreviewCustomer,
+  initialTab = 'overview',
 }) => {
-  const [tab, setTab] = useState<'overview' | 'models' | 'keys' | 'playground' | 'billing' | 'support' | 'security'>('overview');
+  const [tab, setTab] = useState<'overview' | 'models' | 'keys' | 'playground' | 'billing' | 'support' | 'security'>(initialTab);
   const [data, setData] = useState<any>(null);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
   const [newKeyName, setNewKeyName] = useState('');
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
   const [topUpUsd, setTopUpUsd] = useState('500');
+  const [activeReceipt, setActiveReceipt] = useState<InvoiceReceiptPayload | null>(null);
 
   // Playground
   const [pgModelId, setPgModelId] = useState('mod_gemini_hydrogen');
@@ -28,7 +36,6 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   const [pgUseRag, setPgUseRag] = useState(true);
   const [pgSourceScope, setPgSourceScope] = useState<'all' | 'internal' | 'external'>('all');
   const [pgApiKey, setPgApiKey] = useState('');
-  const [pgSimulateFailover, setPgSimulateFailover] = useState(false);
   const [pgOutput, setPgOutput] = useState<any>(null);
   const [pgBusy, setPgBusy] = useState(false);
   const [pgError, setPgError] = useState<string | null>(null);
@@ -69,12 +76,14 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   }, [customerId]);
 
   if (!data) {
-    return <div className="h-72 bg-white border border-[#DCE5EF] rounded-xl animate-pulse" />;
+    return (
+      <div className="h-72 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl animate-pulse" />
+    );
   }
 
   const handleCreateKey = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await apiFetch('/keys', {
+    const res = await apiFetch<any>('/keys', {
       method: 'POST',
       body: JSON.stringify({ customerId: data.customer.id, name: newKeyName || 'Portal Key' }),
     });
@@ -104,6 +113,11 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     load();
   };
 
+  const handleOpenReceipt = async (invoiceId: string) => {
+    const res = await apiFetch(`/billing/invoices/${invoiceId}`);
+    if (res?.receipt) setActiveReceipt(res.receipt);
+  };
+
   const handleRunPlayground = async (e: React.FormEvent) => {
     e.preventDefault();
     setPgBusy(true);
@@ -120,7 +134,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           prompt: pgPrompt,
           useRag: pgUseRag,
           sourceScope: pgSourceScope,
-          simulatePrimaryFailure: pgSimulateFailover,
+          simulatePrimaryFailure: false,
         }),
       });
       setPgOutput(res);
@@ -140,7 +154,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     setSupQuestion('');
     setSupBusy(true);
     try {
-      const res = await apiFetch('/agents/support', {
+      const res = await apiFetch<any>('/agents/support', {
         method: 'POST',
         body: JSON.stringify({ customerId: data.customer.id, question: q }),
       });
@@ -180,7 +194,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
   const handlePortalMfaEnroll = async () => {
     setSecNotice(null);
-    const res = await apiFetch('/auth/mfa/enroll', { method: 'POST' });
+    const res = await apiFetch<any>('/auth/mfa/enroll', { method: 'POST' });
     setMfaEnroll(res);
     setMfaCode('');
   };
@@ -216,13 +230,13 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   return (
     <div className="space-y-6">
       {/* Tenant Context & Navigation Bar */}
-      <div className="bg-white border border-[#DCE5EF] rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             {isInternalPreview ? 'Staff Customer Portal Preview' : 'Self-Service Customer Portal'} ·{' '}
             {data.customer.category} · {data.customer.currency}
           </p>
-          <h2 className="text-base font-semibold text-slate-900">{data.customer.organization_name}</h2>
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white">{data.customer.organization_name}</h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -230,7 +244,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             <select
               value={data.customer.id}
               onChange={(e) => onChangePreviewCustomer(e.target.value)}
-              className="px-3 py-1.5 text-xs border border-[#DCE5EF] rounded-lg bg-slate-50"
+              className="px-3 py-1.5 text-xs border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-slate-50 dark:bg-[#071836] text-slate-900 dark:text-slate-100"
             >
               {availableCustomers.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -240,13 +254,15 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             </select>
           )}
 
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-[#EFF4F9] rounded-lg">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#071836] rounded-lg">
             {(['overview', 'models', 'keys', 'playground', 'billing', 'support', 'security'] as const).map((t) => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md capitalize transition-colors ${
-                  tab === t ? 'bg-white text-[#0068B7] shadow-sm' : 'text-slate-600 hover:text-[#005291]'
+                  tab === t
+                    ? 'bg-white dark:bg-[#2563EB] text-[#0068B7] dark:text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-[#005291] dark:hover:text-white'
                 }`}
               >
                 {t}
@@ -259,44 +275,69 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       {tab === 'overview' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="bg-white border border-[#DCE5EF] rounded-xl p-5">
-              <p className="text-xs text-slate-500">Available Prepaid Credits</p>
-              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-slate-900">
+            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Available Prepaid Credits</p>
+              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
                 {formatCurrencyExact(data.wallet?.prepaid_balance_usd)}
               </p>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 Credit Limit {formatCurrencyExact(data.wallet?.credit_limit_usd)}
               </p>
             </div>
-            <div className="bg-white border border-[#DCE5EF] rounded-xl p-5">
-              <p className="text-xs text-slate-500">Active Subscription Plan</p>
-              <p className="mt-1.5 text-lg font-semibold text-slate-900">
+            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Active Subscription Plan</p>
+              <p className="mt-1.5 text-lg font-semibold text-slate-900 dark:text-white">
                 {data.subscription?.product_name || 'Pay-As-You-Go'}
               </p>
-              <p className="mt-1 text-xs text-slate-500 tabular-nums">
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                 {formatCurrencyExact(data.subscription?.monthly_recurring_usd)}/mo · Renews {data.subscription?.renews_at}
               </p>
             </div>
-            <div className="bg-white border border-[#DCE5EF] rounded-xl p-5">
-              <p className="text-xs text-slate-500">Active API Keys</p>
-              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-slate-900">
+            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5">
+              <p className="text-xs text-slate-500 dark:text-slate-400">Active API Keys</p>
+              <p className="mt-1.5 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
                 {data.apiKeys.filter((k: any) => k.status === 'active').length}
               </p>
-              <p className="mt-1 text-xs text-slate-500">Tenant-isolated credentials</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Tenant-isolated credentials</p>
             </div>
           </div>
 
-          <div className="bg-white border border-[#DCE5EF] rounded-xl p-5">
-            <h3 className="text-sm font-semibold text-slate-900 mb-4">Daily Token Consumption &amp; Spend</h3>
+          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-4">
+              Daily Token Consumption &amp; Spend
+            </h3>
             <div className="h-64">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={data.usageSeries}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#64748b' }} tickFormatter={(v) => v.slice(5)} />
-                  <YAxis tick={{ fontSize: 11, fill: '#64748b' }} tickFormatter={(v) => formatTokens(v)} />
-                  <Tooltip formatter={(v: any) => [formatTokens(Number(v)), '']} />
-                  <Area type="monotone" dataKey="input_tokens" name="Input Tokens" stroke="#0068B7" fill="#93C5FD" fillOpacity={0.35} />
-                  <Area type="monotone" dataKey="output_tokens" name="Output Tokens" stroke="#0284C7" fill="#BAE6FD" fillOpacity={0.4} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" strokeOpacity={0.22} />
+                  <XAxis dataKey="day" tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={(v) => v.slice(5)} />
+                  <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} tickFormatter={(v) => formatTokens(v)} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: '#071836',
+                      borderColor: '#1B417D',
+                      borderRadius: '8px',
+                      color: '#F8FAFC',
+                      fontSize: '12px',
+                    }}
+                    formatter={(v: any) => [formatTokens(Number(v)), '']}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="input_tokens"
+                    name="Input Tokens"
+                    stroke="#2563EB"
+                    fill="#3B82F6"
+                    fillOpacity={0.3}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="output_tokens"
+                    name="Output Tokens"
+                    stroke="#60A5FA"
+                    fill="#93C5FD"
+                    fillOpacity={0.25}
+                  />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -306,13 +347,15 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
       {tab === 'models' && (
         <div className="space-y-6">
-          <div className="bg-white border border-[#DCE5EF] rounded-xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#DCE5EF]">
-              <h3 className="text-sm font-semibold text-slate-900">Available AI Models &amp; Published Pricing</h3>
+          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                Available AI Models &amp; Published Pricing
+              </h3>
             </div>
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#DCE5EF] bg-slate-50 text-slate-500">
+                <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#071836] text-slate-500 dark:text-slate-400">
                   <th className="py-2.5 px-4 font-medium">Model · Provider</th>
                   <th className="py-2.5 px-4 font-medium">Category</th>
                   <th className="py-2.5 px-4 font-medium text-right">Input / 1M</th>
@@ -320,16 +363,19 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   <th className="py-2.5 px-4 font-medium text-right">Latency</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-[#183B73] text-slate-700 dark:text-slate-300">
                 {data.models.map((m: any) => (
                   <tr key={m.id}>
-                    <td className="py-2.5 px-4 font-semibold text-slate-900">
-                      {m.name} <span className="font-normal text-slate-500">· {m.provider_name}</span>
+                    <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-white">
+                      {m.name}{' '}
+                      <span className="font-normal text-slate-500 dark:text-slate-400">· {m.provider_name}</span>
                     </td>
-                    <td className="py-2.5 px-4 text-slate-600">{m.service_category}</td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums">${m.retail_input_per_1m.toFixed(2)}</td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums">${m.retail_output_per_1m.toFixed(2)}</td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600">{m.avg_latency_ms}ms</td>
+                    <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">{m.service_category}</td>
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums">ETB {m.retail_input_per_1m.toFixed(2)}</td>
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums">ETB {m.retail_output_per_1m.toFixed(2)}</td>
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                      {m.avg_latency_ms}ms
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -338,15 +384,20 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {data.products.map((p: any) => (
-              <div key={p.id} className="bg-white border border-[#DCE5EF] rounded-xl p-5 flex flex-col justify-between">
+              <div
+                key={p.id}
+                className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 flex flex-col justify-between"
+              >
                 <div>
-                  <h4 className="text-sm font-semibold text-slate-900">{p.name}</h4>
-                  <p className="mt-1 text-xl font-semibold tabular-nums">{formatCurrencyExact(p.monthly_fee_usd)}/mo</p>
-                  <p className="mt-2 text-xs text-slate-600">{p.description}</p>
+                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white">{p.name}</h4>
+                  <p className="mt-1 text-xl font-semibold tabular-nums text-slate-900 dark:text-white">
+                    {formatCurrencyExact(p.monthly_fee_usd)}/mo
+                  </p>
+                  <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">{p.description}</p>
                 </div>
                 <button
                   onClick={() => handleSubscribe(p.id)}
-                  className="mt-4 w-full py-2 px-3 text-xs font-medium bg-[#0068B7] text-white rounded-lg hover:bg-[#005291]"
+                  className="mt-4 w-full py-2 px-3 text-xs font-medium bg-[#2563EB] text-white rounded-lg hover:bg-[#1D4ED8]"
                 >
                   {data.subscription?.product_id === p.id ? 'Current Active Plan' : 'Switch to Plan'}
                 </button>
@@ -359,7 +410,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       {tab === 'keys' && (
         <div className="space-y-4">
           {revealedKey && (
-            <div className="bg-[#0B2545] text-white rounded-xl p-4 flex items-center justify-between text-xs">
+            <div className="bg-[#0B2545] dark:bg-[#081C3D] border border-transparent dark:border-[#1B417D] text-white rounded-xl p-4 flex items-center justify-between text-xs">
               <div>
                 <p className="text-amber-300 font-semibold">New API Key (Shown Once)</p>
                 <p className="font-mono mt-1">{revealedKey}</p>
@@ -374,17 +425,17 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             </div>
           )}
 
-          <div className="bg-white border border-[#DCE5EF] rounded-xl p-5">
+          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5">
             <form onSubmit={handleCreateKey} className="flex flex-wrap gap-3 items-center text-xs mb-4">
               <input
                 value={newKeyName}
                 onChange={(e) => setNewKeyName(e.target.value)}
                 placeholder="New API key label (e.g. Staging Backend)"
-                className="flex-1 min-w-60 px-3 py-2 border border-[#DCE5EF] rounded-lg"
+                className="flex-1 min-w-60 px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100"
               />
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0068B7] text-white font-medium rounded-lg hover:bg-[#005291]"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white font-medium rounded-lg hover:bg-[#1D4ED8]"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Generate Key
@@ -393,20 +444,20 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#DCE5EF] text-slate-500">
+                <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] text-slate-500 dark:text-slate-400">
                   <th className="py-2 font-medium">Name</th>
                   <th className="py-2 font-medium">Prefix</th>
                   <th className="py-2 font-medium">Rate Limit</th>
                   <th className="py-2 font-medium">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-[#183B73] text-slate-700 dark:text-slate-300">
                 {data.apiKeys.map((k: any) => (
                   <tr key={k.id}>
-                    <td className="py-2.5 font-medium text-slate-900">{k.name}</td>
-                    <td className="py-2.5 font-mono text-slate-600">{k.key_prefix}</td>
+                    <td className="py-2.5 font-medium text-slate-900 dark:text-white">{k.name}</td>
+                    <td className="py-2.5 font-mono text-slate-600 dark:text-slate-300">{k.key_prefix}</td>
                     <td className="py-2.5 font-mono tabular-nums">{k.rpm_limit} RPM</td>
-                    <td className="py-2.5 text-blue-700 font-medium">{k.status}</td>
+                    <td className="py-2.5 text-[#2563EB] dark:text-[#60A5FA] font-medium">{k.status}</td>
                   </tr>
                 ))}
               </tbody>
@@ -416,15 +467,17 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       )}
 
       {tab === 'playground' && (
-        <div className="bg-white border border-[#DCE5EF] rounded-xl p-6 space-y-4">
+        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-6 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">API Testing Playground (Secured &amp; RAG-Enabled)</h3>
-              <p className="text-xs text-slate-500">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                API Testing Playground (Secured &amp; RAG-Enabled)
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Protected by API Key verification, threat screening, tenant isolation, token metering, failover control, and public RAG grounding
               </p>
             </div>
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 border border-blue-200 text-blue-800 rounded text-[11px] font-medium">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 text-blue-800 dark:text-blue-200 rounded text-[11px] font-medium">
               <ShieldCheck className="w-3.5 h-3.5" />
               Security Layer Enforced
             </span>
@@ -434,11 +487,11 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               <select
                 value={pgModelId}
                 onChange={(e) => setPgModelId(e.target.value)}
-                className="px-3 py-2 border border-[#DCE5EF] rounded-lg"
+                className="px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100"
               >
                 {data.models.map((m: any) => (
                   <option key={m.id} value={m.id}>
-                    {m.name} (${m.retail_input_per_1m}/${m.retail_output_per_1m} per 1M)
+                    {m.name} (ETB {m.retail_input_per_1m}/ETB {m.retail_output_per_1m} per 1M)
                   </option>
                 ))}
               </select>
@@ -447,9 +500,9 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 value={pgApiKey}
                 onChange={(e) => setPgApiKey(e.target.value)}
                 placeholder="Optional raw key (sk_strat_...)"
-                className="px-3 py-2 border border-[#DCE5EF] rounded-lg font-mono w-56"
+                className="px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100 font-mono w-56"
               />
-              <label className="flex items-center gap-1.5 text-slate-700 cursor-pointer">
+              <label className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300 cursor-pointer">
                 <input type="checkbox" checked={pgUseRag} onChange={(e) => setPgUseRag(e.target.checked)} />
                 <span>Ground with RAG</span>
               </label>
@@ -457,25 +510,17 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 <select
                   value={pgSourceScope}
                   onChange={(e) => setPgSourceScope(e.target.value as any)}
-                  className="px-2.5 py-2 border border-[#DCE5EF] rounded-lg"
+                  className="px-2.5 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100"
                 >
                   <option value="all">Public Internal + External</option>
                   <option value="internal">Public Docs Only</option>
                   <option value="external">External Advisories</option>
                 </select>
               )}
-              <label className="flex items-center gap-1.5 text-slate-700 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={pgSimulateFailover}
-                  onChange={(e) => setPgSimulateFailover(e.target.checked)}
-                />
-                <span>Simulate Failover</span>
-              </label>
               <button
                 type="submit"
                 disabled={pgBusy}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#0068B7] text-white font-medium rounded-lg hover:bg-[#005291] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white font-medium rounded-lg hover:bg-[#1D4ED8] disabled:opacity-50"
               >
                 <Play className="w-3.5 h-3.5" />
                 {pgBusy ? 'Executing...' : 'Run Inference'}
@@ -485,13 +530,17 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               rows={3}
               value={pgPrompt}
               onChange={(e) => setPgPrompt(e.target.value)}
-              className="w-full p-3 border border-[#DCE5EF] rounded-lg font-mono text-xs"
+              className="w-full p-3 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100 font-mono text-xs"
             />
           </form>
-          {pgError && <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-700">{pgError}</div>}
+          {pgError && (
+            <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 rounded-lg text-xs text-red-700 dark:text-red-300">
+              {pgError}
+            </div>
+          )}
           {pgOutput && (
-            <div className="p-4 bg-slate-50 border border-[#DCE5EF] rounded-lg space-y-2 text-xs">
-              <div className="flex flex-wrap justify-between gap-2 text-slate-600 font-mono">
+            <div className="p-4 bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg space-y-2 text-xs">
+              <div className="flex flex-wrap justify-between gap-2 text-slate-600 dark:text-slate-400 font-mono">
                 <span>
                   Latency: {pgOutput.latencyMs}ms · Tokens: {pgOutput.inputTokens} in / {pgOutput.outputTokens} out · Model:{' '}
                   {pgOutput.metering?.executedModel || pgOutput.routedModelId}
@@ -503,24 +552,24 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               </div>
               {pgOutput.securityContext && (
                 <div className="flex flex-wrap gap-2 text-[11px]">
-                  <span className="px-2 py-0.5 bg-blue-50 border border-blue-200 text-blue-800 rounded">
+                  <span className="px-2 py-0.5 bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 text-blue-800 dark:text-blue-200 rounded">
                     Key Mode: {pgOutput.securityContext.apiKeyMode}
                   </span>
-                  <span className="px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-700 rounded">
+                  <span className="px-2 py-0.5 bg-slate-100 dark:bg-[#123263] border border-slate-200 dark:border-[#204D94] text-slate-700 dark:text-slate-300 rounded">
                     Tenant: {pgOutput.securityContext.tenantCustomerId}
                   </span>
                   {pgOutput.metering?.failoverTriggered && (
-                    <span className="px-2 py-0.5 bg-amber-100 text-amber-800 rounded font-medium">
+                    <span className="px-2 py-0.5 bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 rounded font-medium">
                       Failover Recovered
                     </span>
                   )}
                 </div>
               )}
-              <div className="text-slate-800 whitespace-pre-wrap leading-relaxed pt-2 border-t border-[#DCE5EF]">
+              <div className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed pt-2 border-t border-[#D4D8E0] dark:border-[#1B417D]">
                 {pgOutput.output}
               </div>
               {pgOutput.ragSources && pgOutput.ragSources.length > 0 && (
-                <p className="pt-2 border-t border-[#DCE5EF] text-[11px] text-slate-500">
+                <p className="pt-2 border-t border-[#D4D8E0] dark:border-[#1B417D] text-[11px] text-slate-500 dark:text-slate-400">
                   RAG Grounding: {pgOutput.ragSources.join(' · ')}
                 </p>
               )}
@@ -531,34 +580,38 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
       {tab === 'billing' && (
         <div className="space-y-5">
-          <div className="bg-white border border-[#DCE5EF] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
+          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">Purchase Prepaid Token Credits</h3>
-              <p className="text-slate-500">Current Balance: {formatCurrencyExact(data.wallet?.prepaid_balance_usd)}</p>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Purchase Prepaid Token Credits</h3>
+              <p className="text-slate-500 dark:text-slate-400">
+                Current Balance: {formatCurrencyExact(data.wallet?.prepaid_balance_usd)}
+              </p>
             </div>
             <div className="flex items-center gap-2">
               <input
                 type="number"
                 value={topUpUsd}
                 onChange={(e) => setTopUpUsd(e.target.value)}
-                className="w-32 px-3 py-2 border border-[#DCE5EF] rounded-lg font-mono"
+                className="w-32 px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100 font-mono"
               />
               <button
                 onClick={handleTopUp}
-                className="px-4 py-2 bg-[#0068B7] text-white font-medium rounded-lg hover:bg-[#005291]"
+                className="px-4 py-2 bg-[#2563EB] text-white font-medium rounded-lg hover:bg-[#1D4ED8]"
               >
                 Add Credits
               </button>
             </div>
           </div>
 
-          <div className="bg-white border border-[#DCE5EF] rounded-xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#DCE5EF]">
-              <h4 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Organization Invoices</h4>
+          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+              <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
+                Organization Invoices
+              </h4>
             </div>
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#DCE5EF] bg-slate-50 text-slate-500">
+                <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#071836] text-slate-500 dark:text-slate-400">
                   <th className="py-2.5 px-4 font-medium">Invoice #</th>
                   <th className="py-2.5 px-4 font-medium">Due Date</th>
                   <th className="py-2.5 px-4 font-medium text-right">Total</th>
@@ -566,22 +619,32 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   <th className="py-2.5 px-4 font-medium text-right">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-[#183B73] text-slate-700 dark:text-slate-300">
                 {data.invoices.map((inv: any) => (
                   <tr key={inv.id}>
-                    <td className="py-2.5 px-4 font-mono font-medium text-slate-900">{inv.invoice_number}</td>
-                    <td className="py-2.5 px-4 font-mono text-slate-600">{inv.due_at}</td>
+                    <td className="py-2.5 px-4 font-mono font-medium text-slate-900 dark:text-white">{inv.invoice_number}</td>
+                    <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-400">{inv.due_at}</td>
                     <td className="py-2.5 px-4 text-right font-mono tabular-nums">{formatCurrencyExact(inv.total_usd)}</td>
                     <td className="py-2.5 px-4 font-medium">{inv.status}</td>
-                    <td className="py-2.5 px-4 text-right">
-                      {inv.status !== 'paid' && (
+                    <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
                         <button
-                          onClick={() => handlePayInvoice(inv.id)}
-                          className="px-2.5 py-1 bg-[#0068B7] text-white rounded hover:bg-[#005291]"
+                          type="button"
+                          onClick={() => handleOpenReceipt(inv.id)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#C4CAD4] dark:border-[#204D94] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#123263]"
                         >
-                          Pay Now
+                          <FileText className="w-3 h-3" />
+                          Receipt
                         </button>
-                      )}
+                        {inv.status !== 'paid' && (
+                          <button
+                            onClick={() => handlePayInvoice(inv.id)}
+                            className="px-2.5 py-1 bg-[#2563EB] text-white rounded hover:bg-[#1D4ED8]"
+                          >
+                            Pay Now
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -593,52 +656,57 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
       {tab === 'support' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-7 bg-white border border-[#DCE5EF] rounded-xl flex flex-col h-[460px]">
-            <div className="px-5 py-3.5 border-b border-[#DCE5EF]">
-              <h3 className="text-sm font-semibold text-slate-900">AI Support Assistant (Tenant-Isolated)</h3>
-              <p className="text-xs text-slate-500">Answers strictly using your organization billing ledger and public docs</p>
+          <div className="lg:col-span-7 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl flex flex-col h-[460px]">
+            <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                AI Support Assistant (Tenant-Isolated)
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Answers strictly using your organization billing ledger and public docs
+              </p>
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-3 text-xs">
               {supMessages.map((m, i) => (
                 <div
                   key={i}
                   className={`p-3 rounded-lg ${
-                    m.role === 'user' ? 'bg-[#0068B7] text-white ml-8' : 'bg-slate-50 border border-[#DCE5EF] mr-6'
+                    m.role === 'user'
+                      ? 'bg-[#2563EB] text-white ml-8'
+                      : 'bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] text-slate-800 dark:text-slate-200 mr-6'
                   }`}
                 >
                   <div className="whitespace-pre-wrap">{m.text}</div>
-                  {m.metering && (
-                    <p className="mt-1.5 text-[11px] font-mono text-slate-500">
-                      Tokens: {m.metering.inputTokens} in / {m.metering.outputTokens} out · {m.metering.executedModel}
+                  {m.sources && (
+                    <p className={`mt-1 ${m.role === 'user' ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'}`}>
+                      Sources: {m.sources.join(' · ')}
                     </p>
                   )}
-                  {m.sources && <p className="mt-1 text-slate-500">Sources: {m.sources.join(' · ')}</p>}
                 </div>
               ))}
-              {supBusy && <p className="text-xs text-slate-500">Searching knowledge base...</p>}
+              {supBusy && <p className="text-xs text-slate-500 dark:text-slate-400">Searching knowledge base...</p>}
             </div>
-            <form onSubmit={handleAskSupport} className="p-3 border-t border-[#DCE5EF] flex gap-2">
+            <form onSubmit={handleAskSupport} className="p-3 border-t border-[#D4D8E0] dark:border-[#1B417D] flex gap-2">
               <input
                 value={supQuestion}
                 onChange={(e) => setSupQuestion(e.target.value)}
                 placeholder="Ask about your balance, invoices, rate limits, or API setup..."
-                className="flex-1 px-3 py-2 text-xs border border-[#DCE5EF] rounded-lg"
+                className="flex-1 px-3 py-2 text-xs border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100"
               />
-              <button type="submit" className="px-3.5 py-2 bg-[#0068B7] text-white rounded-lg text-xs hover:bg-[#005291]">
+              <button type="submit" className="px-3.5 py-2 bg-[#2563EB] text-white rounded-lg text-xs hover:bg-[#1D4ED8]">
                 <Send className="w-3.5 h-3.5" />
               </button>
             </form>
           </div>
 
-          <div className="lg:col-span-5 bg-white border border-[#DCE5EF] rounded-xl p-5 space-y-4">
-            <h3 className="text-sm font-semibold text-slate-900">Submit Support Ticket</h3>
+          <div className="lg:col-span-5 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-4">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Submit Support Ticket</h3>
             <form onSubmit={handleCreateTicket} className="space-y-3 text-xs">
               <input
                 required
                 value={ticketSubject}
                 onChange={(e) => setTicketSubject(e.target.value)}
                 placeholder="Ticket subject"
-                className="w-full px-3 py-2 border border-[#DCE5EF] rounded-lg"
+                className="w-full px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100"
               />
               <textarea
                 required
@@ -646,17 +714,17 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 value={ticketDesc}
                 onChange={(e) => setTicketDesc(e.target.value)}
                 placeholder="Describe your technical or billing issue..."
-                className="w-full px-3 py-2 border border-[#DCE5EF] rounded-lg"
+                className="w-full px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100"
               />
-              <button type="submit" className="w-full py-2 bg-[#0068B7] text-white rounded-lg font-medium hover:bg-[#005291]">
+              <button type="submit" className="w-full py-2 bg-[#2563EB] text-white rounded-lg font-medium hover:bg-[#1D4ED8]">
                 Submit Ticket
               </button>
             </form>
-            <div className="pt-3 border-t border-[#DCE5EF] space-y-2 text-xs">
+            <div className="pt-3 border-t border-[#D4D8E0] dark:border-[#1B417D] space-y-2 text-xs">
               {data.tickets.map((t: any) => (
                 <div key={t.id} className="flex justify-between">
-                  <span className="text-slate-800 truncate max-w-48">{t.subject}</span>
-                  <span className="text-slate-500">{t.status}</span>
+                  <span className="text-slate-800 dark:text-slate-200 truncate max-w-48">{t.subject}</span>
+                  <span className="text-slate-500 dark:text-slate-400">{t.status}</span>
                 </div>
               ))}
             </div>
@@ -667,30 +735,37 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       {tab === 'security' && (
         <div className="space-y-5">
           {secNotice && (
-            <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-800">
+            <div className="p-3 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 rounded-lg text-xs text-blue-800 dark:text-blue-200">
               {secNotice}
             </div>
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
             {/* Tenant MFA Card */}
-            <div className="bg-white border border-[#DCE5EF] rounded-xl p-5 space-y-4">
+            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Multi-Factor Authentication (TOTP)</h3>
-                  <p className="text-xs text-slate-500">AES-256-GCM encrypted secret &amp; single-use backup codes</p>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Multi-Factor Authentication (TOTP)
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    AES-256-GCM encrypted secret &amp; single-use backup codes
+                  </p>
                 </div>
-                <Lock className="w-4 h-4 text-[#0068B7]" />
+                <Lock className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
               </div>
 
-              <div className="p-3 bg-slate-50 border border-[#DCE5EF] rounded-lg text-xs flex items-center justify-between">
+              <div className="p-3 bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg text-xs flex items-center justify-between text-slate-700 dark:text-slate-300">
                 <span>
-                  Status: <strong className="text-slate-900">{mfaStatus?.mfaEnabled ? 'Enabled' : 'Not Enrolled'}</strong>
+                  Status:{' '}
+                  <strong className="text-slate-900 dark:text-white">
+                    {mfaStatus?.mfaEnabled ? 'Enabled' : 'Not Enrolled'}
+                  </strong>
                 </span>
                 {!mfaStatus?.mfaEnabled && !mfaEnroll && (
                   <button
                     onClick={handlePortalMfaEnroll}
-                    className="px-3 py-1.5 bg-[#0068B7] text-white rounded-md font-medium"
+                    className="px-3 py-1.5 bg-[#2563EB] text-white rounded-md font-medium hover:bg-[#1D4ED8]"
                   >
                     Enroll Authenticator
                   </button>
@@ -698,14 +773,19 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               </div>
 
               {mfaEnroll && (
-                <form onSubmit={handlePortalMfaActivate} className="space-y-3 text-xs border-t border-[#DCE5EF] pt-3">
+                <form
+                  onSubmit={handlePortalMfaActivate}
+                  className="space-y-3 text-xs border-t border-[#D4D8E0] dark:border-[#1B417D] pt-3"
+                >
                   <div>
-                    <p className="font-medium text-slate-700">Authenticator Setup Secret</p>
-                    <p className="font-mono bg-slate-100 p-2 rounded mt-1 break-all">{mfaEnroll.secret}</p>
+                    <p className="font-medium text-slate-700 dark:text-slate-300">Authenticator Setup Secret</p>
+                    <p className="font-mono bg-slate-100 dark:bg-[#071836] text-slate-900 dark:text-slate-100 p-2 rounded mt-1 break-all">
+                      {mfaEnroll.secret}
+                    </p>
                   </div>
                   <div>
-                    <p className="font-medium text-slate-700">One-Time Backup Codes</p>
-                    <p className="font-mono text-[11px] bg-slate-100 p-2 rounded mt-1">
+                    <p className="font-medium text-slate-700 dark:text-slate-300">One-Time Backup Codes</p>
+                    <p className="font-mono text-[11px] bg-slate-100 dark:bg-[#071836] text-slate-900 dark:text-slate-100 p-2 rounded mt-1">
                       {mfaEnroll.backupCodes.join('  ')}
                     </p>
                   </div>
@@ -715,9 +795,12 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                       value={mfaCode}
                       onChange={(e) => setMfaCode(e.target.value)}
                       placeholder="Enter 6-digit TOTP code"
-                      className="flex-1 px-3 py-2 border border-[#DCE5EF] rounded-lg font-mono"
+                      className="flex-1 px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100 font-mono"
                     />
-                    <button type="submit" className="px-4 py-2 bg-[#0068B7] text-white rounded-lg font-medium hover:bg-[#005291]">
+                    <button
+                      type="submit"
+                      className="px-4 py-2 bg-[#2563EB] text-white rounded-lg font-medium hover:bg-[#1D4ED8]"
+                    >
                       Activate
                     </button>
                   </div>
@@ -726,13 +809,17 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             </div>
 
             {/* Tenant API Key Verification Card */}
-            <div className="bg-white border border-[#DCE5EF] rounded-xl p-5 space-y-4">
+            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">API Key Verification &amp; Tenant Guard</h3>
-                  <p className="text-xs text-slate-500">Verify key status, SHA-256 hash match, and tenant boundary</p>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    API Key Verification &amp; Tenant Guard
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Verify key status, SHA-256 hash match, and tenant boundary
+                  </p>
                 </div>
-                <KeyRound className="w-4 h-4 text-[#0068B7]" />
+                <KeyRound className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
               </div>
 
               <form onSubmit={handlePortalVerifyKey} className="flex gap-2 text-xs">
@@ -741,9 +828,9 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   value={verifyKeyInput}
                   onChange={(e) => setVerifyKeyInput(e.target.value)}
                   placeholder="Paste sk_strat_... key to test verification"
-                  className="flex-1 px-3 py-2 border border-[#DCE5EF] rounded-lg font-mono"
+                  className="flex-1 px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100 font-mono"
                 />
-                <button type="submit" className="px-4 py-2 bg-[#0068B7] text-white rounded-lg font-medium">
+                <button type="submit" className="px-4 py-2 bg-[#2563EB] text-white rounded-lg font-medium hover:bg-[#1D4ED8]">
                   Verify Key
                 </button>
               </form>
@@ -752,8 +839,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 <div
                   className={`p-3 rounded-lg text-xs border ${
                     verifyKeyRes.verified
-                      ? 'bg-blue-50 border-blue-200 text-blue-800'
-                      : 'bg-red-50 border-red-200 text-red-700'
+                      ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800/60 text-blue-800 dark:text-blue-200'
+                      : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800/60 text-red-700 dark:text-red-300'
                   }`}
                 >
                   {verifyKeyRes.verified
@@ -765,19 +852,19 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           </div>
 
           {/* Tenant-Isolated Agent Metering Ledger */}
-          <div className="bg-white border border-[#DCE5EF] rounded-xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#DCE5EF] flex items-center justify-between">
-              <h4 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">
+          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex items-center justify-between">
+              <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
                 Tenant Agent Token Metering &amp; Failover History
               </h4>
-              <span className="text-xs text-slate-500 font-mono">
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
                 {formatTokens(secData?.totals?.inputTokens || 0)} in / {formatTokens(secData?.totals?.outputTokens || 0)} out
               </span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#DCE5EF] bg-slate-50 text-slate-500">
+                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#071836] text-slate-500 dark:text-slate-400">
                     <th className="py-2.5 px-4 font-medium">Timestamp</th>
                     <th className="py-2.5 px-4 font-medium">Agent</th>
                     <th className="py-2.5 px-4 font-medium">Executed Model</th>
@@ -785,24 +872,24 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     <th className="py-2.5 px-4 font-medium">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-[#183B73] text-slate-700 dark:text-slate-300">
                   {(secData?.recentMetering || []).map((row: any) => (
                     <tr key={row.id}>
-                      <td className="py-2 px-4 font-mono text-slate-500">{row.created_at}</td>
-                      <td className="py-2 px-4 font-medium text-slate-900">{row.agent_type}</td>
-                      <td className="py-2 px-4 font-mono text-slate-700">
+                      <td className="py-2 px-4 font-mono text-slate-500 dark:text-slate-400">{row.created_at}</td>
+                      <td className="py-2 px-4 font-medium text-slate-900 dark:text-white">{row.agent_type}</td>
+                      <td className="py-2 px-4 font-mono text-slate-700 dark:text-slate-300">
                         {row.executed_model}
                         {row.failover_triggered ? ' (failover)' : ''}
                       </td>
                       <td className="py-2 px-4 text-right font-mono tabular-nums">
                         {row.input_tokens} / {row.output_tokens}
                       </td>
-                      <td className="py-2 px-4 text-blue-700 font-medium">{row.status}</td>
+                      <td className="py-2 px-4 text-[#2563EB] dark:text-[#60A5FA] font-medium">{row.status}</td>
                     </tr>
                   ))}
                   {(!secData?.recentMetering || secData.recentMetering.length === 0) && (
                     <tr>
-                      <td colSpan={5} className="py-6 text-center text-slate-400">
+                      <td colSpan={5} className="py-6 text-center text-slate-400 dark:text-slate-500">
                         Run a Playground or Support Assistant query to record tenant-scoped token metering events.
                       </td>
                     </tr>
@@ -813,6 +900,13 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           </div>
         </div>
       )}
+
+      <InvoiceReceiptModal
+        receipt={activeReceipt}
+        onClose={() => setActiveReceipt(null)}
+        onReceiptUpdated={(updated) => setActiveReceipt(updated)}
+        onMarkPaid={handlePayInvoice}
+      />
     </div>
   );
 };

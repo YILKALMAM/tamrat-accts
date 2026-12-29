@@ -34,23 +34,21 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
   return data as T;
 }
 
-export function formatCurrency(amount: number | undefined | null, currency = 'USD'): string {
+export function formatCurrency(amount: number | undefined | null, currency = 'ETB'): string {
   const val = Number(amount || 0);
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
+  const code = currency && currency !== 'USD' && currency !== 'EUR' && currency !== 'GBP' ? currency : 'ETB';
+  return `${code} ${val.toLocaleString('en-US', {
     maximumFractionDigits: Math.abs(val) < 10 ? 2 : 0,
-  }).format(val);
+  })}`;
 }
 
-export function formatCurrencyExact(amount: number | undefined | null, currency = 'USD'): string {
+export function formatCurrencyExact(amount: number | undefined | null, currency = 'ETB'): string {
   const val = Number(amount || 0);
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency,
+  const code = currency && currency !== 'USD' && currency !== 'EUR' && currency !== 'GBP' ? currency : 'ETB';
+  return `${code} ${val.toLocaleString('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  }).format(val);
+  })}`;
 }
 
 export function formatTokens(tokens: number | undefined | null): string {

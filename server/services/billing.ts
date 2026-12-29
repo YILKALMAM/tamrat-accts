@@ -185,7 +185,7 @@ export function ingestApiUsageEvent(
             alertType: 'low_credit_balance',
             severity: balanceAfter < 50 ? 'critical' : 'warning',
             title: 'Low Prepaid Credit Balance',
-            message: `Customer ${input.customerId} prepaid balance dropped to $${balanceAfter.toFixed(2)}.`,
+            message: `Customer ${input.customerId} prepaid balance dropped to ETB ${balanceAfter.toFixed(2)}.`,
           });
         }
       }
@@ -336,4 +336,363 @@ export function generateCustomerInvoice(
 
   tx();
   return db.prepare('SELECT * FROM invoices WHERE id = ?').get(invoiceId);
+}
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatMoney(value: number, currency = 'ETB'): string {
+  const num = Number(value || 0);
+  const code = currency && currency !== 'USD' && currency !== 'EUR' && currency !== 'GBP' ? currency : 'ETB';
+  return `${code} ${num.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+export interface InvoiceReceiptData {
+  invoice: any;
+  customer: {
+    id: string;
+    organization_name: string;
+    category: string;
+    country: string;
+    contact_name: string;
+    contact_email: string;
+    tax_rate_pct: number;
+    currency: string;
+  } | null;
+  items: any[];
+  payments: any[];
+  emailLogs: any[];
+  emailDeliveryConfigured: boolean;
+}
+
+export function getInvoiceReceipt(db: Database.Database, invoiceId: string): InvoiceReceiptData | null {
+  const invoice = db.prepare('SELECT * FROM invoices WHERE id = ?').get(invoiceId) as any;
+  if (!invoice) return null;
+
+  const customer = (db
+    .prepare(
+      `SELECT id, organization_name, category, country, contact_name, contact_email, tax_rate_pct, currency
+       FROM customers WHERE id = ?`
+    )
+    .get(invoice.customer_id) as InvoiceReceiptData['customer']) || null;
+
+  const items = db
+    .prepare('SELECT * FROM invoice_items WHERE invoice_id = ? ORDER BY rowid ASC')
+    .all(invoiceId) as any[];
+
+  const payments = db
+    .prepare('SELECT * FROM payments WHERE invoice_id = ? ORDER BY paid_at DESC')
+    .all(invoiceId) as any[];
+
+  const emailLogs = db
+    .prepare('SELECT * FROM invoice_email_logs WHERE invoice_id = ? ORDER BY created_at DESC LIMIT 20')
+    .all(invoiceId) as any[];
+
+  return {
+    invoice,
+    customer,
+    items,
+    payments,
+    emailLogs,
+    emailDeliveryConfigured: Boolean(process.env.RESEND_API_KEY?.trim()),
+  };
+}
+
+export function buildInvoiceReceiptText(receipt: InvoiceReceiptData, customMessage?: string): string {
+  const inv = receipt.invoice;
+  const cust = receipt.customer;
+  const balanceDue = Math.max(0, Number((inv.total_usd - inv.amount_paid_usd).toFixed(2)));
+  const lines: string[] = [];
+
+  if (customMessage && customMessage.trim()) {
+    lines.push(customMessage.trim(), '', '----------------------------------------');
+  }
+
+  lines.push(
+    `ACCTS — INVOICE RECEIPT`,
+    `Invoice #: ${inv.invoice_number}`,
+    `Status: ${String(inv.status || '').toUpperCase()}`,
+    `Customer: ${cust?.organization_name || inv.customer_id}`,
+    `Billing Period: ${inv.billing_period_start} to ${inv.billing_period_end}`,
+    `Issued: ${inv.issued_at}`,
+    `Due Date: ${inv.due_at}`,
+    '',
+    'LINE ITEMS:'
+  );
+
+  if (receipt.items.length === 0) {
+    lines.push('  No itemized usage or subscription charges recorded for this period.');
+  } else {
+    for (const item of receipt.items) {
+      lines.push(
+        `  - ${item.description} (${item.category}): ${item.quantity} x ${formatMoney(item.unit_price_usd, inv.currency)} = ${formatMoney(item.amount_usd, inv.currency)}`
+      );
+    }
+  }
+
+  lines.push(
+    '',
+    `Subtotal:        ${formatMoney(inv.subtotal_usd, inv.currency)}`,
+    `Discount:       -${formatMoney(inv.discount_usd, inv.currency)}`,
+    `Tax (${cust?.tax_rate_pct ?? 0}%):       +${formatMoney(inv.tax_usd, inv.currency)}`,
+    `Credits Applied: -${formatMoney(inv.credits_applied_usd, inv.currency)}`,
+    `Total:           ${formatMoney(inv.total_usd, inv.currency)}`,
+    `Amount Paid:     ${formatMoney(inv.amount_paid_usd, inv.currency)}`,
+    `Balance Due:     ${formatMoney(balanceDue, inv.currency)}`
+  );
+
+  if (receipt.payments.length > 0) {
+    lines.push('', 'PAYMENTS:');
+    for (const p of receipt.payments) {
+      lines.push(`  - ${p.reference_code} (${p.method}): ${formatMoney(p.amount_usd, inv.currency)} on ${p.paid_at}`);
+    }
+  }
+
+  return lines.join('\n');
+}
+
+export function buildInvoiceReceiptHtml(receipt: InvoiceReceiptData, customMessage?: string): string {
+  const inv = receipt.invoice;
+  const cust = receipt.customer;
+  const balanceDue = Math.max(0, Number((inv.total_usd - inv.amount_paid_usd).toFixed(2)));
+
+  const itemRows =
+    receipt.items.length === 0
+      ? `<tr><td colspan="4" style="padding:10px 12px;color:#64748b;border-bottom:1px solid #e2e8f0;">No itemized charges recorded for this billing period.</td></tr>`
+      : receipt.items
+          .map(
+            (item) => `
+          <tr>
+            <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#0f172a;">
+              <strong>${escapeHtml(item.description)}</strong><br/>
+              <span style="font-size:12px;color:#64748b;">${escapeHtml(item.category)}</span>
+            </td>
+            <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:right;font-family:monospace;">${escapeHtml(item.quantity)}</td>
+            <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:right;font-family:monospace;">${escapeHtml(formatMoney(item.unit_price_usd, inv.currency))}</td>
+            <td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;text-align:right;font-family:monospace;font-weight:600;">${escapeHtml(formatMoney(item.amount_usd, inv.currency))}</td>
+          </tr>`
+          )
+          .join('');
+
+  const noteBlock =
+    customMessage && customMessage.trim()
+      ? `<div style="margin:0 0 20px;padding:12px 14px;background:#f1f5f9;border-left:3px solid #2563eb;color:#1e293b;font-size:13px;white-space:pre-line;">${escapeHtml(customMessage.trim())}</div>`
+      : '';
+
+  return `<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:24px;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0a1929;">
+  <div style="max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #d4d8e0;border-radius:10px;padding:28px;">
+    ${noteBlock}
+    <div style="display:flex;justify-content:space-between;border-bottom:2px solid #0b2545;padding-bottom:16px;margin-bottom:20px;">
+      <div>
+        <div style="font-size:18px;font-weight:700;color:#0b2545;">ACCTS</div>
+        <div style="font-size:12px;color:#64748b;">Enterprise AI Services &amp; Token Commerce</div>
+      </div>
+      <div style="text-align:right;">
+        <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.08em;color:#64748b;">Invoice Receipt</div>
+        <div style="font-size:18px;font-weight:700;font-family:monospace;color:#0f172a;">${escapeHtml(inv.invoice_number)}</div>
+        <div style="font-size:12px;font-weight:600;color:#2563eb;text-transform:uppercase;">${escapeHtml(inv.status)}</div>
+      </div>
+    </div>
+    <table style="width:100%;font-size:13px;margin-bottom:20px;border-collapse:collapse;">
+      <tr>
+        <td style="vertical-align:top;width:50%;">
+          <div style="font-size:11px;text-transform:uppercase;color:#64748b;margin-bottom:4px;">Billed To</div>
+          <div style="font-weight:600;color:#0f172a;">${escapeHtml(cust?.organization_name || inv.customer_id)}</div>
+          ${cust?.contact_name ? `<div>${escapeHtml(cust.contact_name)}</div>` : ''}
+          ${cust?.contact_email ? `<div style="color:#475569;">${escapeHtml(cust.contact_email)}</div>` : ''}
+          ${cust?.country ? `<div style="color:#475569;">${escapeHtml(cust.country)}</div>` : ''}
+        </td>
+        <td style="vertical-align:top;width:50%;text-align:right;">
+          <div><span style="color:#64748b;">Issued:</span> <strong style="font-family:monospace;">${escapeHtml(inv.issued_at)}</strong></div>
+          <div><span style="color:#64748b;">Due Date:</span> <strong style="font-family:monospace;">${escapeHtml(inv.due_at)}</strong></div>
+          <div><span style="color:#64748b;">Period:</span> <strong style="font-family:monospace;">${escapeHtml(inv.billing_period_start)} – ${escapeHtml(inv.billing_period_end)}</strong></div>
+        </td>
+      </tr>
+    </table>
+    <table style="width:100%;font-size:13px;border-collapse:collapse;margin-bottom:20px;">
+      <thead>
+        <tr style="background:#f8fafc;color:#475569;text-align:left;">
+          <th style="padding:10px 12px;border-bottom:1px solid #cbd5e1;">Description</th>
+          <th style="padding:10px 12px;border-bottom:1px solid #cbd5e1;text-align:right;">Qty</th>
+          <th style="padding:10px 12px;border-bottom:1px solid #cbd5e1;text-align:right;">Unit Price</th>
+          <th style="padding:10px 12px;border-bottom:1px solid #cbd5e1;text-align:right;">Amount</th>
+        </tr>
+      </thead>
+      <tbody>${itemRows}</tbody>
+    </table>
+    <table style="width:280px;margin-left:auto;font-size:13px;border-collapse:collapse;">
+      <tr><td style="padding:4px 0;color:#475569;">Subtotal</td><td style="padding:4px 0;text-align:right;font-family:monospace;">${escapeHtml(formatMoney(inv.subtotal_usd, inv.currency))}</td></tr>
+      <tr><td style="padding:4px 0;color:#475569;">Contract Discount</td><td style="padding:4px 0;text-align:right;font-family:monospace;">-${escapeHtml(formatMoney(inv.discount_usd, inv.currency))}</td></tr>
+      <tr><td style="padding:4px 0;color:#475569;">Tax (${escapeHtml(cust?.tax_rate_pct ?? 0)}%)</td><td style="padding:4px 0;text-align:right;font-family:monospace;">+${escapeHtml(formatMoney(inv.tax_usd, inv.currency))}</td></tr>
+      <tr><td style="padding:4px 0;color:#475569;">Prepaid Credits Applied</td><td style="padding:4px 0;text-align:right;font-family:monospace;color:#2563eb;">-${escapeHtml(formatMoney(inv.credits_applied_usd, inv.currency))}</td></tr>
+      <tr><td style="padding:8px 0;border-top:2px solid #0b2545;font-weight:700;">Total</td><td style="padding:8px 0;border-top:2px solid #0b2545;text-align:right;font-family:monospace;font-weight:700;">${escapeHtml(formatMoney(inv.total_usd, inv.currency))}</td></tr>
+      <tr><td style="padding:3px 0;color:#475569;">Amount Paid</td><td style="padding:3px 0;text-align:right;font-family:monospace;">${escapeHtml(formatMoney(inv.amount_paid_usd, inv.currency))}</td></tr>
+      <tr><td style="padding:3px 0;font-weight:600;color:#0b2545;">Balance Due</td><td style="padding:3px 0;text-align:right;font-family:monospace;font-weight:700;color:#2563eb;">${escapeHtml(formatMoney(balanceDue, inv.currency))}</td></tr>
+    </table>
+    <div style="margin-top:24px;padding-top:12px;border-top:1px solid #e2e8f0;font-size:11px;color:#64748b;text-align:center;">
+      Generated deterministically from metered API usage, active contracts, tax rules, and wallet ledger entries.
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function parseEmailList(raw?: string): string[] {
+  if (!raw || !raw.trim()) return [];
+  return raw
+    .split(/[;,]/)
+    .map((e) => e.trim())
+    .filter(Boolean);
+}
+
+export async function emailInvoiceReceipt(
+  db: Database.Database,
+  params: {
+    invoiceId: string;
+    to: string;
+    cc?: string;
+    subject?: string;
+    message?: string;
+    actorUserId?: string;
+    actorEmail: string;
+    actorRole: string;
+  }
+) {
+  const receipt = getInvoiceReceipt(db, params.invoiceId);
+  if (!receipt) {
+    throw new Error('Invoice not found.');
+  }
+
+  const recipients = parseEmailList(params.to);
+  if (recipients.length === 0 || recipients.some((addr) => !EMAIL_RE.test(addr))) {
+    const err = new Error('Please enter one or more valid recipient email addresses.');
+    (err as any).statusCode = 400;
+    throw err;
+  }
+
+  const ccList = parseEmailList(params.cc);
+  if (ccList.some((addr) => !EMAIL_RE.test(addr))) {
+    const err = new Error('One or more CC email addresses are invalid.');
+    (err as any).statusCode = 400;
+    throw err;
+  }
+
+  const subject =
+    params.subject?.trim() ||
+    `Invoice Receipt ${receipt.invoice.invoice_number} — ${receipt.customer?.organization_name || 'ACCTS'}`;
+  const message = params.message?.trim() || '';
+  const plainText = buildInvoiceReceiptText(receipt, message);
+  const html = buildInvoiceReceiptHtml(receipt, message);
+
+  const mailtoQuery: string[] = [];
+  if (ccList.length > 0) mailtoQuery.push(`cc=${encodeURIComponent(ccList.join(','))}`);
+  mailtoQuery.push(`subject=${encodeURIComponent(subject)}`);
+  mailtoQuery.push(`body=${encodeURIComponent(plainText)}`);
+  const mailtoUrl = `mailto:${recipients.map(encodeURIComponent).join(',')}?${mailtoQuery.join('&')}`;
+
+  const resendKey = process.env.RESEND_API_KEY?.trim();
+  const emailFrom = process.env.EMAIL_FROM?.trim() || 'billing@stratum.cloud';
+  const logId = createId('iem');
+
+  let deliveryMode: 'resend' | 'mailto_handoff' = 'mailto_handoff';
+  let status: 'sent' | 'logged' | 'failed' = 'logged';
+  let providerMessageId: string | null = null;
+  let errorMessage: string | null = null;
+
+  if (resendKey) {
+    deliveryMode = 'resend';
+    try {
+      const response = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: emailFrom,
+          to: recipients,
+          ...(ccList.length > 0 ? { cc: ccList } : {}),
+          subject,
+          html,
+          text: plainText,
+        }),
+      });
+      const body = (await response.json().catch(() => ({}))) as any;
+      if (!response.ok) {
+        status = 'failed';
+        errorMessage = body?.message || `Email provider returned HTTP ${response.status}`;
+      } else {
+        status = 'sent';
+        providerMessageId = body?.id || null;
+      }
+    } catch (err: any) {
+      status = 'failed';
+      errorMessage = err?.message || 'Failed to reach email delivery provider.';
+    }
+  }
+
+  db.prepare(
+    `INSERT INTO invoice_email_logs (
+      id, invoice_id, recipient_email, cc_email, subject, message,
+      delivery_mode, status, provider_message_id, error_message, sent_by
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).run(
+    logId,
+    params.invoiceId,
+    recipients.join(', '),
+    ccList.length > 0 ? ccList.join(', ') : null,
+    subject,
+    message || null,
+    deliveryMode,
+    status,
+    providerMessageId,
+    errorMessage,
+    params.actorEmail
+  );
+
+  recordAuditEvent(db, {
+    actorUserId: params.actorUserId,
+    actorEmail: params.actorEmail,
+    actorRole: params.actorRole,
+    action: status === 'sent' ? 'INVOICE_EMAILED' : 'INVOICE_EMAIL_LOGGED',
+    resourceType: 'invoice',
+    resourceId: params.invoiceId,
+    details: {
+      invoiceNumber: receipt.invoice.invoice_number,
+      to: recipients,
+      cc: ccList,
+      deliveryMode,
+      status,
+      providerMessageId,
+      errorMessage,
+    },
+  });
+
+  const updatedReceipt = getInvoiceReceipt(db, params.invoiceId)!;
+  const log = updatedReceipt.emailLogs.find((l) => l.id === logId) || null;
+
+  return {
+    ok: status !== 'failed',
+    status,
+    deliveryMode,
+    emailDeliveryConfigured: Boolean(resendKey),
+    mailtoUrl,
+    plainText,
+    errorMessage,
+    log,
+    receipt: updatedReceipt,
+  };
 }

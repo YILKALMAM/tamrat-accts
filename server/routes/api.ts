@@ -24,10 +24,20 @@ import {
   resolveScopedCustomerId,
 } from '../middleware/auth';
 import { createNotification, recordAuditEvent } from '../services/audit';
-import { generateCustomerInvoice, ingestApiUsageEvent } from '../services/billing';
+import {
+  emailInvoiceReceipt,
+  generateCustomerInvoice,
+  getInvoiceReceipt,
+  ingestApiUsageEvent,
+} from '../services/billing';
 import { generateDemandForecast } from '../services/forecasting';
 import { recomputeAllChurnAndHealth } from '../services/churn';
 import { applyFraudResponse, evaluateUsageAnomaly } from '../services/fraud';
+import {
+  listHardwareThresholds,
+  updateHardwareThreshold,
+  type HardwareEnvironment,
+} from '../services/hardwareOrchestration';
 import {
   AgentSecurityError,
   type AgentType,
@@ -40,14 +50,43 @@ import {
 import {
   getRagOverview,
   ingestKnowledgeDocument,
+  ingestUploadedKnowledgeFile,
   retrieveRagContext,
   type RagSourceScope,
   syncExternalKnowledgeSource,
 } from '../services/ragLayer';
 import {
+  deleteKnowledgeDocument,
+  getRagPipelineOverview,
+  type RagRetrievalMode,
+  reindexAllDocuments,
+  runRagPipeline,
+  updatePipelineConfig,
+} from '../services/ragPipeline';
+import {
+  generateSyntheticAgentBenchmarkSuite,
+  getMultiAgentOverview,
+  invokeSpecializedAgent,
+  reviewAuthorityApproval,
+  runCentralOrchestrator,
+  updateAgentRuntimeControl,
+  type SpecializedAgentKey,
+} from '../services/multiAgentOrchestrator';
+import {
   buildCommercialOpsContext,
   buildTenantSupportContext,
 } from '../services/llmProvider';
+import {
+  classifyTaskOwnership,
+  computeTaskIdempotencyKey,
+  logAgentTaskExecution,
+} from '../services/agentGovernance';
+import {
+  STANDARDIZED_REPORT_INSTRUCTION,
+  buildStandardizedReport,
+  formatEtb,
+} from '../services/agentReportingFramework';
+import { createHwRouter } from './hwRoutes';
 
 function issueSession(
   db: Database.Database,
@@ -122,37 +161,137 @@ export function createApiRouter(db: Database.Database): Router {
   const requireAuth = createAuthMiddleware(db);
 
   // =========================================================================
-  // 1. AUTHENTICATION & BOOTSTRAP (First-Run Admin Claim + Customer Signup)
+  // 1. AUTHENTICATION & BOOTSTRAP (Passwordless Admin Access + Customer Auth)
   // =========================================================================
   router.get('/auth/status', (_req: Request, res: Response) => {
     const adminExists = db
       .prepare(
-        "SELECT u.id FROM users u JOIN roles r ON r.id = u.role_id WHERE r.name = 'Super Administrator' LIMIT 1"
+        "SELECT u.id, u.email, u.full_name FROM users u JOIN roles r ON r.id = u.role_id WHERE r.name = 'Super Administrator' LIMIT 1"
       )
-      .get();
-    const envPasscodeConfigured = Boolean(
-      process.env.ADMIN_BOOT_PASSCODE && process.env.ADMIN_BOOT_PASSCODE.trim().length >= 8
-    );
+      .get() as { id: string; email: string; full_name: string } | undefined;
 
     res.json({
-      adminClaimed: Boolean(adminExists) || envPasscodeConfigured,
-      envPasscodeConfigured,
-      platformName: 'Stratum Cloud',
+      adminClaimed: Boolean(adminExists),
+      adminEmail: adminExists?.email || 'admin@stratum.cloud',
+      adminFullName: adminExists?.full_name || 'Platform Executive',
+      adminPasswordless: true,
+      envPasscodeConfigured: false,
+      platformName: 'ACCTS',
+    });
+  });
+
+  router.post('/auth/admin-login', (req: Request, res: Response) => {
+    const { email, fullName } = req.body ?? {};
+    let adminRow = db
+      .prepare(
+        `SELECT u.*, r.name as role_name, r.scope
+         FROM users u JOIN roles r ON r.id = u.role_id
+         WHERE r.name = 'Super Administrator'
+         LIMIT 1`
+      )
+      .get() as any;
+
+    if (!adminRow) {
+      const cleanEmail = String(email || 'admin@stratum.cloud').trim().toLowerCase();
+      const cleanName = String(fullName || 'Platform Executive').trim() || 'Platform Executive';
+      const existingEmailUser = db.prepare('SELECT id FROM users WHERE lower(email) = ?').get(cleanEmail);
+      if (existingEmailUser) {
+        res.status(409).json({
+          error: 'An account with this email already exists. Please use a different admin email.',
+        });
+        return;
+      }
+
+      const userId = createId('usr');
+      const placeholderHash = hashPassword(crypto.randomBytes(24).toString('hex'));
+
+      db.prepare(
+        `INSERT INTO users (id, org_id, customer_id, email, full_name, role_id, password_hash, mfa_enabled, status)
+         VALUES (?, 'org_stratum', NULL, ?, ?, 'role_super_admin', ?, 0, 'active')`
+      ).run(userId, cleanEmail, cleanName, placeholderHash);
+
+      recordAuditEvent(db, {
+        actorUserId: userId,
+        actorEmail: cleanEmail,
+        actorRole: 'Super Administrator',
+        action: 'ADMIN_WORKSPACE_CLAIMED',
+        resourceType: 'user',
+        resourceId: userId,
+        ipAddress: getClientIp(req),
+      });
+
+      adminRow = db
+        .prepare(
+          `SELECT u.*, r.name as role_name, r.scope
+           FROM users u JOIN roles r ON r.id = u.role_id
+           WHERE u.id = ?`
+        )
+        .get(userId) as any;
+    }
+
+    if (!adminRow || adminRow.status !== 'active') {
+      res.status(403).json({ error: 'Administrator account is disabled.' });
+      return;
+    }
+
+    const mfaRow = db.prepare('SELECT enabled FROM user_mfa WHERE user_id = ?').get(adminRow.id) as
+      | { enabled: number }
+      | undefined;
+    const mfaEnabled = Boolean(mfaRow?.enabled);
+
+    if (mfaEnabled) {
+      const mfaCode = req.body?.mfaCode ? String(req.body.mfaCode) : '';
+      if (!mfaCode) {
+        const challengeToken = createSignedMfaChallenge(adminRow.id);
+        res.json({
+          mfaRequired: true,
+          mfaChallengeToken: challengeToken,
+          email: adminRow.email,
+        });
+        return;
+      }
+      const mfaCheck = verifyUserMfaCode(db, adminRow.id, mfaCode);
+      if (!mfaCheck.ok) {
+        res.status(401).json({ error: 'Invalid MFA verification code.' });
+        return;
+      }
+    }
+
+    const token = issueSession(db, adminRow.id, {
+      mfaVerified: mfaEnabled,
+      mfaMethod: mfaEnabled ? 'totp' : null,
+      ipAddress: getClientIp(req),
+      userAgent: req.headers['user-agent'],
+    });
+    recordAuditEvent(db, {
+      actorUserId: adminRow.id,
+      actorEmail: adminRow.email,
+      actorRole: adminRow.role_name,
+      action: 'ADMIN_PASSWORDLESS_LOGIN',
+      resourceType: 'session',
+      resourceId: adminRow.id,
+      ipAddress: getClientIp(req),
+    });
+
+    res.json({
+      token,
+      user: {
+        userId: adminRow.id,
+        email: adminRow.email,
+        fullName: adminRow.full_name,
+        roleName: adminRow.role_name,
+        scope: adminRow.scope,
+        customerId: adminRow.customer_id,
+        mfaEnabled,
+        mfaVerified: mfaEnabled,
+      },
     });
   });
 
   router.post('/auth/claim-admin', (req: Request, res: Response) => {
     const { email, fullName, password } = req.body ?? {};
-    if (!email || !fullName || !password || String(password).length < 8) {
-      res.status(400).json({ error: 'Valid email, full name, and password (min 8 chars) are required.' });
-      return;
-    }
-
-    const envPasscode = process.env.ADMIN_BOOT_PASSCODE?.trim();
-    if (envPasscode && envPasscode.length >= 8) {
-      res.status(403).json({
-        error: 'Workspace admin is managed by ADMIN_BOOT_PASSCODE. Please sign in directly.',
-      });
+    if (!email || !fullName) {
+      res.status(400).json({ error: 'Valid email and full name are required.' });
       return;
     }
 
@@ -176,14 +315,19 @@ export function createApiRouter(db: Database.Database): Router {
     }
 
     const userId = createId('usr');
-    const pwHash = hashPassword(String(password));
+    const pwHash = hashPassword(
+      password && String(password).length >= 8 ? String(password) : crypto.randomBytes(24).toString('hex')
+    );
 
     db.prepare(
       `INSERT INTO users (id, org_id, customer_id, email, full_name, role_id, password_hash, mfa_enabled, status)
-       VALUES (?, 'org_stratum', NULL, ?, ?, 'role_super_admin', ?, 1, 'active')`
+       VALUES (?, 'org_stratum', NULL, ?, ?, 'role_super_admin', ?, 0, 'active')`
     ).run(userId, cleanEmail, String(fullName).trim(), pwHash);
 
-    const token = issueSession(db, userId);
+    const token = issueSession(db, userId, {
+      ipAddress: getClientIp(req),
+      userAgent: req.headers['user-agent'],
+    });
     recordAuditEvent(db, {
       actorUserId: userId,
       actorEmail: cleanEmail,
@@ -191,6 +335,7 @@ export function createApiRouter(db: Database.Database): Router {
       action: 'ADMIN_WORKSPACE_CLAIMED',
       resourceType: 'user',
       resourceId: userId,
+      ipAddress: getClientIp(req),
     });
 
     res.status(201).json({
@@ -208,13 +353,12 @@ export function createApiRouter(db: Database.Database): Router {
 
   router.post('/auth/login', (req: Request, res: Response) => {
     const { email, password } = req.body ?? {};
-    if (!email || !password) {
-      res.status(400).json({ error: 'Email and password are required.' });
+    if (!email) {
+      res.status(400).json({ error: 'Email is required.' });
       return;
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
-    const envPasscode = process.env.ADMIN_BOOT_PASSCODE?.trim();
 
     const userRow = db
       .prepare(
@@ -225,31 +369,6 @@ export function createApiRouter(db: Database.Database): Router {
       .get(cleanEmail) as any;
 
     if (!userRow) {
-      // Optional ADMIN_BOOT_PASSCODE bootstrap login when env var is explicitly configured
-      if (envPasscode && envPasscode.length >= 8) {
-        const a = Buffer.from(String(password));
-        const b = Buffer.from(envPasscode);
-        if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
-          const userId = createId('usr');
-          db.prepare(
-            `INSERT INTO users (id, org_id, customer_id, email, full_name, role_id, password_hash, mfa_enabled, status)
-             VALUES (?, 'org_stratum', NULL, ?, 'Platform Administrator', 'role_super_admin', ?, 1, 'active')`
-          ).run(userId, cleanEmail, hashPassword(envPasscode));
-          const token = issueSession(db, userId);
-          res.json({
-            token,
-            user: {
-              userId,
-              email: cleanEmail,
-              fullName: 'Platform Administrator',
-              roleName: 'Super Administrator',
-              scope: 'internal',
-              customerId: null,
-            },
-          });
-          return;
-        }
-      }
       res.status(401).json({ error: 'Invalid credentials.' });
       return;
     }
@@ -259,16 +378,12 @@ export function createApiRouter(db: Database.Database): Router {
       return;
     }
 
-    let valid = verifyPassword(String(password), userRow.password_hash);
-    if (!valid && envPasscode && userRow.role_name === 'Super Administrator') {
-      const a = Buffer.from(String(password));
-      const b = Buffer.from(envPasscode);
-      valid = a.length === b.length && crypto.timingSafeEqual(a, b);
-    }
-
-    if (!valid) {
-      res.status(401).json({ error: 'Invalid credentials.' });
-      return;
+    // Super Administrator login does not require a password; all other accounts require valid password verification.
+    if (userRow.role_name !== 'Super Administrator') {
+      if (!password || !verifyPassword(String(password), userRow.password_hash)) {
+        res.status(401).json({ error: 'Invalid credentials.' });
+        return;
+      }
     }
 
     let mfaVerified = false;
@@ -437,12 +552,12 @@ export function createApiRouter(db: Database.Database): Router {
         `INSERT INTO customers (
           id, org_id, organization_name, category, industry, country, contact_name, contact_email,
           account_manager, status, currency, tax_rate_pct, contract_value_usd, is_demo
-        ) VALUES (?, 'org_stratum', ?, 'SME', ?, ?, ?, ?, 'Self-Service Onboarding', 'active', 'USD', 0.0, 0.0, 0)`
+        ) VALUES (?, 'org_stratum', ?, 'SME', ?, ?, ?, ?, 'Self-Service Onboarding', 'active', 'ETB', 15.0, 0.0, 0)`
       ).run(
         customerId,
         String(organizationName).trim(),
         String(industry || 'Technology').trim(),
-        String(country || 'United States').trim(),
+        String(country || 'Ethiopia').trim(),
         String(fullName).trim(),
         cleanEmail
       );
@@ -988,17 +1103,17 @@ export function createApiRouter(db: Database.Database): Router {
         `INSERT INTO customers (
           id, org_id, organization_name, category, industry, country, contact_name, contact_email,
           account_manager, status, currency, tax_rate_pct, contract_value_usd, is_demo
-        ) VALUES (?, 'org_stratum', ?, ?, ?, ?, ?, ?, ?, 'active', ?, 8.0, ?, 0)`
+        ) VALUES (?, 'org_stratum', ?, ?, ?, ?, ?, ?, ?, 'active', ?, 15.0, ?, 0)`
       ).run(
         customerId,
         String(organizationName).trim(),
         category || 'Enterprise',
         industry || 'Technology',
-        country || 'United States',
+        country || 'Ethiopia',
         String(contactName).trim(),
         String(contactEmail).trim(),
         accountManager || req.auth!.fullName,
-        currency || 'USD',
+        currency || 'ETB',
         Number(contractValueUsd) || 24000
       );
 
@@ -1254,7 +1369,7 @@ export function createApiRouter(db: Database.Database): Router {
       marginDelta >= 0
         ? 'Minimal churn risk (<1.8%); enterprise contract price locks protect top 3 accounts.'
         : 'Positive demand elasticity expected (+18% volume lift from SME & Developer tiers).',
-      `Evaluated wholesale cost ($${model.wholesale_input_per_1m}/$${model.wholesale_output_per_1m} per 1M), trailing 45-day demand velocity, and ${targetMargin}% target gross margin guardrail.`,
+      `Evaluated wholesale cost (ETB ${model.wholesale_input_per_1m}/ETB ${model.wholesale_output_per_1m} per 1M), trailing 45-day demand velocity, and ${targetMargin}% target gross margin guardrail.`,
       marginDelta > 8 ? 'Medium risk — stage rollout with 14-day customer notice.' : 'Low risk — within historical elasticity envelope.'
     );
 
@@ -1265,7 +1380,7 @@ export function createApiRouter(db: Database.Database): Router {
       createId('apv'),
       id,
       `Publish Dynamic Price Revision for ${model.name}`,
-      `Input $${model.retail_input_per_1m}→$${recIn} | Output $${model.retail_output_per_1m}→$${recOut} (${marginDelta >= 0 ? '+' : ''}${marginDelta}% margin)`,
+      `Input ETB ${model.retail_input_per_1m}→ETB ${recIn} | Output ETB ${model.retail_output_per_1m}→ETB ${recOut} (${marginDelta >= 0 ? '+' : ''}${marginDelta}% margin)`,
       req.auth!.email
     );
 
@@ -1330,7 +1445,7 @@ export function createApiRouter(db: Database.Database): Router {
             `INSERT INTO pricing_versions (
               id, model_id, version_number, currency, customer_category, strategy,
               retail_input_per_1m, retail_output_per_1m, min_margin_pct, status, effective_at, created_by, approved_by, notes
-            ) VALUES (?, ?, ?, 'USD', 'All', 'Dynamic AI Pricing', ?, ?, 20.0, 'published', datetime('now'), 'Dynamic Pricing Engine', ?, ?)`
+            ) VALUES (?, ?, ?, 'ETB', 'All', 'Dynamic AI Pricing', ?, ?, 20.0, 'published', datetime('now'), 'Dynamic Pricing Engine', ?, ?)`
           ).run(
             createId('pv'),
             model.id,
@@ -1356,7 +1471,7 @@ export function createApiRouter(db: Database.Database): Router {
             `INSERT INTO pricing_versions (
               id, model_id, version_number, currency, customer_category, strategy,
               retail_input_per_1m, retail_output_per_1m, min_margin_pct, status, effective_at, created_by, approved_by, notes
-            ) VALUES (?, ?, ?, 'USD', 'All', 'Emergency Rollback', ?, ?, 20.0, 'published', datetime('now'), ?, ?, ?)`
+            ) VALUES (?, ?, ?, 'ETB', 'All', 'Emergency Rollback', ?, ?, 20.0, 'published', datetime('now'), ?, ?, ?)`
           ).run(
             createId('pv'),
             model.id,
@@ -1718,8 +1833,52 @@ export function createApiRouter(db: Database.Database): Router {
       applyAvailableCredits: Boolean(applyAvailableCredits),
       actorEmail: req.auth!.email,
       actorRole: req.auth!.roleName,
-    });
-    res.status(201).json({ invoice });
+    }) as any;
+    const receipt = invoice ? getInvoiceReceipt(db, invoice.id) : null;
+    res.status(201).json({ invoice, receipt });
+  });
+
+  router.get('/billing/invoices/:id', requireAuth, (req: Request, res: Response) => {
+    const receipt = getInvoiceReceipt(db, String(req.params.id));
+    if (!receipt) {
+      res.status(404).json({ error: 'Invoice not found.' });
+      return;
+    }
+    if (req.auth!.scope === 'customer' && receipt.invoice.customer_id !== req.auth!.customerId) {
+      res.status(403).json({ error: 'Cannot view another tenant invoice.' });
+      return;
+    }
+    res.json({ receipt });
+  });
+
+  router.post('/billing/invoices/:id/email', requireAuth, async (req: Request, res: Response) => {
+    const inv = db.prepare('SELECT id, customer_id FROM invoices WHERE id = ?').get(req.params.id) as
+      | { id: string; customer_id: string }
+      | undefined;
+    if (!inv) {
+      res.status(404).json({ error: 'Invoice not found.' });
+      return;
+    }
+    if (req.auth!.scope === 'customer' && inv.customer_id !== req.auth!.customerId) {
+      res.status(403).json({ error: 'Cannot email another tenant invoice.' });
+      return;
+    }
+    const { to, cc, subject, message } = req.body ?? {};
+    try {
+      const result = await emailInvoiceReceipt(db, {
+        invoiceId: inv.id,
+        to: String(to ?? ''),
+        cc: cc ? String(cc) : undefined,
+        subject: subject ? String(subject) : undefined,
+        message: message ? String(message) : undefined,
+        actorUserId: req.auth!.userId,
+        actorEmail: req.auth!.email,
+        actorRole: req.auth!.roleName,
+      });
+      res.status(result.ok ? 200 : 502).json(result);
+    } catch (err: any) {
+      res.status(err?.statusCode || 400).json({ error: err?.message || 'Failed to email invoice receipt.' });
+    }
   });
 
   router.post('/billing/invoices/:id/pay', requireAuth, (req: Request, res: Response) => {
@@ -2073,10 +2232,10 @@ export function createApiRouter(db: Database.Database): Router {
         sourceIp: getClientIp(req),
         systemInstruction:
           'You are a Cloud Security & Fraud Investigation Analyst. Ground your analysis in the retrieved internal security governance policies and external threat intelligence. Cite [SRC-n] sources concisely.',
-        prompt: `Retrieved Security & Threat Knowledge:\n${rag.formattedContext}\n\nAlert ID: ${alert.id}\nCustomer: ${alert.organization_name}\nScenario: ${alert.scenario}\nRisk Score: ${alert.risk_score}/100 (${alert.severity})\nSource IP: ${alert.source_ip}\nEstimated Exposure: $${alert.estimated_exposure_usd}\nProvide a concise 3-part investigation brief: 1) Likely Root Cause, 2) Containment Verification Steps, 3) Customer Outreach Guidance.`,
+        prompt: `Retrieved Security & Threat Knowledge:\n${rag.formattedContext}\n\nAlert ID: ${alert.id}\nCustomer: ${alert.organization_name}\nScenario: ${alert.scenario}\nRisk Score: ${alert.risk_score}/100 (${alert.severity})\nSource IP: ${alert.source_ip}\nEstimated Exposure: ETB ${alert.estimated_exposure_usd}\nProvide a concise 3-part investigation brief: 1) Likely Root Cause, 2) Containment Verification Steps, 3) Customer Outreach Guidance.`,
         userInputToScan: `${alert.scenario} ${alert.source_ip}`,
         deterministicFallback: () =>
-          `[Failover Recovery Mode]\n1) Root Cause: Alert ${alert.id} (${alert.risk_score}/100, ${alert.severity}) reflects ${alert.scenario} originating from ${alert.source_ip}, representing $${alert.estimated_exposure_usd} estimated exposure.\n2) Containment: Per Automated Fraud Governance Policy [SRC-1], apply temporary throttling or key suspension with immutable audit tracking and preserve one-click rollback.\n3) Customer Outreach: Contact ${alert.organization_name} security admins to confirm IP allowlist ownership and rotate credentials if unauthorized.`,
+          `[Failover Recovery Mode]\n1) Root Cause: Alert ${alert.id} (${alert.risk_score}/100, ${alert.severity}) reflects ${alert.scenario} originating from ${alert.source_ip}, representing ETB ${alert.estimated_exposure_usd} estimated exposure.\n2) Containment: Per Automated Fraud Governance Policy [SRC-1], apply temporary throttling or key suspension with immutable audit tracking and preserve one-click rollback.\n3) Customer Outreach: Contact ${alert.organization_name} security admins to confirm IP allowlist ownership and rotate credentials if unauthorized.`,
       });
 
       db.prepare('UPDATE fraud_alerts SET llm_explanation = ? WHERE id = ?').run(secured.completion.text, alert.id);
@@ -2199,10 +2358,10 @@ export function createApiRouter(db: Database.Database): Router {
           const topCust = (platformContext.actualHistoricalAndCurrent.topCustomersByMargin as any[]).slice(0, 3);
           const topModels = (platformContext.actualHistoricalAndCurrent.modelProfitability as any[]).slice(0, 3);
           return `[Failover Recovery Mode — Grounded Telemetry Summary]\n[Actual Historical Results] Top margin customers: ${topCust
-            .map((c) => `${c.organization_name} ($${Number(c.gross_margin_usd).toFixed(0)} margin)`)
+            .map((c) => `${c.organization_name} (ETB ${Number(c.gross_margin_usd).toFixed(0)} margin)`)
             .join(', ')}. Top profitable models: ${topModels
-            .map((m) => `${m.name} ($${Number(m.margin_usd).toFixed(0)} margin)`)
-            .join(', ')}.\n[Forecasts] 30-day projected revenue: $${forecast30.summary.projectedRevenueUsd.toLocaleString()} (${forecast30.summary.projectedGpuHours.toLocaleString()} GPU hrs).\n[Knowledge Refs] ${rag.chunks
+            .map((m) => `${m.name} (ETB ${Number(m.margin_usd).toFixed(0)} margin)`)
+            .join(', ')}.\n[Forecasts] 30-day projected revenue: ETB ${forecast30.summary.projectedRevenueUsd.toLocaleString()} (${forecast30.summary.projectedGpuHours.toLocaleString()} GPU hrs).\n[Knowledge Refs] ${rag.chunks
             .map((c) => `${c.citationTag} ${c.title}`)
             .join('; ')}`;
         },
@@ -2289,17 +2448,70 @@ export function createApiRouter(db: Database.Database): Router {
         sourceIp: getClientIp(req),
         simulatePrimaryFailure: Boolean(simulatePrimaryFailure),
         systemInstruction:
-          'You are the Stratum Cloud AI Customer Support & Knowledge Assistant. Answer accurately using ONLY the retrieved internal/external knowledge chunks and the authorized tenant account data. Cite [SRC-n] source references when answering policy, benchmark, or API questions. Never guess billing balances—only report numbers present in the authorized tenant JSON. If account-specific data is missing or an issue requires human billing/security intervention, advise escalating to human support.',
+          `You are the ACCTS Customer Support & RAG Agent. Answer accurately using ONLY the retrieved internal/external knowledge chunks and the authorized tenant account data. Cite [SRC-n] source references when answering policy, benchmark, or API questions. Never guess billing balances—only report numbers present in the authorized tenant JSON. If information is missing from authorized docs, explicitly state the knowledge gap rather than inventing an answer.\n\n${STANDARDIZED_REPORT_INSTRUCTION}`,
         prompt: `Retrieved Knowledge Base Chunks (RAG Layer):\n${rag.formattedContext}\n\nAuthorized Tenant Account Data:\n${JSON.stringify(tenantContext)}\n\nCustomer Question: ${String(question)}`,
         userInputToScan: String(question),
-        deterministicFallback: () =>
-          `[Failover Recovery Mode — Grounded KB Response]\n${rag.chunks
-            .map((c) => `${c.citationTag} ${c.title} (${c.sourceType}): ${c.content}`)
-            .join('\n\n')}${
-            tenantContext?.wallet
-              ? `\n\nAuthorized Account Balance: $${Number(tenantContext.wallet.prepaid_balance_usd).toFixed(2)} (${tenantContext.subscription?.product_name || 'Pay-As-You-Go'}).`
-              : ''
-          }`,
+        deterministicFallback: () => {
+          const cleanChunk = (raw: string) =>
+            String(raw || '')
+              .replace(/```[\s\S]*?```/g, ' ')
+              .replace(/`([^`]+)`/g, '$1')
+              .replace(/[#>*_]+/g, ' ')
+              .replace(/\s+/g, ' ')
+              .trim();
+          const topChunks = rag.chunks.slice(0, 3);
+          const hasMatches = topChunks.length > 0;
+          const kbLines = topChunks
+            .map((c) => `- **${c.citationTag} ${c.title}** (${c.sourceType}): ${cleanChunk(c.content)}`)
+            .join('\n');
+
+          return buildStandardizedReport({
+            title: `Customer Support Report — ${String(question).trim().slice(0, 72)}`,
+            reportingPeriod: 'Current authorized knowledge base snapshot',
+            responsibleAgent: 'Customer Support & RAG Agent',
+            reportStatus: hasMatches ? 'Completed' : 'Knowledge Gap Identified',
+            executiveSummary: hasMatches
+              ? `Found ${topChunks.length} authorized knowledge-base source(s) relevant to your inquiry using Retrieval-Augmented Generation (RAG).`
+              : `No authorized documentation matched your inquiry. No answer was fabricated; please upload documentation or escalate to support.`,
+            kpis: [
+              { kpi: 'Authorized Sources Matched', actual: String(topChunks.length), target: '≥ 1 source', status: hasMatches ? 'Green' : 'Yellow' },
+              ...(tenantContext?.wallet
+                ? [{ kpi: 'Prepaid Wallet Balance', actual: formatEtb(Number(tenantContext.wallet.prepaid_balance_usd)), target: '> ETB 0.00', status: Number(tenantContext.wallet.prepaid_balance_usd) > 0 ? 'Green' as const : 'Red' as const }]
+                : []),
+            ],
+            findings: {
+              successfulActivities: hasMatches ? topChunks.map((c) => `Retrieved ${c.citationTag} ${c.title} (${c.sourceType}).`) : ['Verified access scope safely with zero unauthorized leakage.'],
+              identifiedIssues: hasMatches ? [] : ['Knowledge gap: no matching document found within your access permissions.'],
+              performanceObservations: tenantContext?.subscription ? [`Active plan: ${tenantContext.subscription.product_name || 'Pay-As-You-Go'}.`] : [],
+              importantChanges: [],
+              exceptionsAndAnomalies: [],
+            },
+            risks: hasMatches ? [] : [{
+              issue: 'Undocumented query topic',
+              type: 'Confirmed Issue',
+              impact: 'Requires manual technical support response',
+              severity: 'Low',
+              recommendedAction: 'Upload relevant guide to RAG & Knowledge Base.',
+            }],
+            actions: [
+              {
+                actionItem: hasMatches ? 'Review cited [SRC-n] references for full technical steps' : 'Escalate question to human technical support',
+                priority: 'P2 (High)',
+                responsibleParty: hasMatches ? 'Requesting User' : 'Customer Support Team',
+                expectedOutcome: 'Accurate, verified issue resolution',
+              },
+            ],
+            conclusion: hasMatches
+              ? `What happened: Matched ${topChunks.length} source(s). Current status: Completed with citations. Next actions: Apply cited steps or open a ticket if account changes are needed.`
+              : `What happened: Zero matching sources found. Current status: Knowledge Gap Identified. Next actions: Index missing documentation or contact support.`,
+            dataSources: [
+              ...topChunks.map((c) => `${c.citationTag} ${c.title}`),
+              ...(tenantContext ? ['Authorized Tenant Billing & Usage Ledger'] : []),
+            ],
+            assumptionsOrMissingData: ['Responses are strictly limited to authorized RAG documents and tenant-scoped records.'],
+            knowledgeBaseRefs: hasMatches ? kbLines : undefined,
+          });
+        },
       });
 
       const activeSessionId = sessionId || createId('ags');
@@ -2320,9 +2532,37 @@ export function createApiRouter(db: Database.Database): Router {
         "INSERT INTO ai_agent_messages (id, session_id, role, content, sources_json, confidence_pct) VALUES (?, ?, 'assistant', ?, ?, 91)"
       ).run(msgId, activeSessionId, secured.completion.text, JSON.stringify(sourceRefs));
 
+      const supportTaskId = createId('task');
+      const supportIdem = computeTaskIdempotencyKey({
+        userId: req.auth!.userId,
+        customerId: scopedId,
+        agentKey: 'customer_support_rag',
+        prompt: String(question),
+        routingStrategy: 'support_route',
+      });
+      const supportMetering = secured.metering as Record<string, any>;
+      logAgentTaskExecution(db, {
+        taskId: supportTaskId,
+        idempotencyKey: supportIdem,
+        agentKey: 'customer_support',
+        canonicalAgentKey: 'customer_support_rag',
+        roleInTask: 'primary',
+        taskKey: 'api_key_docs_help',
+        promptPreview: String(question),
+        userId: req.auth!.userId,
+        customerId: scopedId,
+        status: 'completed',
+        inputTokens: Number(supportMetering?.inputTokens || 0),
+        outputTokens: Number(supportMetering?.outputTokens || 0),
+        totalTokens: Number(supportMetering?.totalTokens || 0),
+        latencyMs: Number(supportMetering?.latencyMs || 0),
+        summary: String(secured.completion.text || '').replace(/\s+/g, ' ').slice(0, 220),
+      });
+
       res.json({
         sessionId: activeSessionId,
         messageId: msgId,
+        taskId: supportTaskId,
         answer: secured.completion.text,
         sources: sourceRefs,
         ragChunks: rag.chunks,
@@ -2930,6 +3170,461 @@ export function createApiRouter(db: Database.Database): Router {
       res.status(400).json({ error: err?.message || 'External source ingestion failed.' });
     }
   });
+
+  router.post('/rag/upload', requireAuth, requireInternal, (req: Request, res: Response) => {
+    const {
+      fileName,
+      mimeType,
+      contentText,
+      contentBase64,
+      title,
+      sourceName,
+      sourceType,
+      category,
+      visibility,
+      sourceRef,
+    } = req.body ?? {};
+
+    if (!fileName || (!contentText && !contentBase64)) {
+      res.status(400).json({ error: 'fileName and file content (contentText or contentBase64) are required.' });
+      return;
+    }
+
+    try {
+      const uploaded = ingestUploadedKnowledgeFile(db, {
+        fileName: String(fileName),
+        mimeType: mimeType ? String(mimeType) : undefined,
+        contentText: typeof contentText === 'string' ? contentText : undefined,
+        contentBase64: typeof contentBase64 === 'string' ? contentBase64 : undefined,
+        title: title ? String(title) : undefined,
+        sourceName: sourceName ? String(sourceName) : undefined,
+        sourceType: sourceType === 'internal' ? 'internal' : 'external',
+        category: category ? String(category) : undefined,
+        visibility: visibility === 'internal' ? 'internal' : 'public',
+        sourceRef: sourceRef ? String(sourceRef) : undefined,
+        actor: {
+          userId: req.auth!.userId,
+          email: req.auth!.email,
+          roleName: req.auth!.roleName,
+        },
+      });
+      res.status(201).json(uploaded);
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || 'File upload ingestion failed.' });
+    }
+  });
+
+  router.delete(
+    '/rag/documents/:id',
+    requireAuth,
+    requireRoles(['Super Administrator', 'AI Operations Manager', 'Security Administrator']),
+    (req: Request, res: Response) => {
+      const deleted = deleteKnowledgeDocument(db, req.params.id, {
+        userId: req.auth!.userId,
+        email: req.auth!.email,
+        roleName: req.auth!.roleName,
+      });
+      if (!deleted) {
+        res.status(404).json({ error: 'Knowledge document not found.' });
+        return;
+      }
+      res.json({ ok: true, deleted });
+    }
+  );
+
+  // =========================================================================
+  // 17. END-TO-END HYBRID RAG PIPELINE ORCHESTRATION
+  // =========================================================================
+  router.get('/rag/pipeline/overview', requireAuth, (req: Request, res: Response) => {
+    const includeInternal = req.auth!.scope === 'internal';
+    const scopedId = req.auth!.scope === 'customer' ? req.auth!.customerId : null;
+    const overview = getRagPipelineOverview(db, includeInternal, scopedId);
+    res.json(overview);
+  });
+
+  router.put(
+    '/rag/pipeline/config',
+    requireAuth,
+    requireRoles(['Super Administrator', 'AI Operations Manager', 'Security Administrator']),
+    (req: Request, res: Response) => {
+      const {
+        chunkSizeChars,
+        chunkOverlapChars,
+        retrievalMode,
+        topKCandidates,
+        finalTopK,
+        minScoreThreshold,
+        maxContextTokens,
+        enableQueryExpansion,
+        enableReranker,
+        useGeminiEmbeddings,
+      } = req.body ?? {};
+
+      const config = updatePipelineConfig(
+        db,
+        {
+          chunkSizeChars: chunkSizeChars !== undefined ? Number(chunkSizeChars) : undefined,
+          chunkOverlapChars: chunkOverlapChars !== undefined ? Number(chunkOverlapChars) : undefined,
+          retrievalMode: retrievalMode as RagRetrievalMode | undefined,
+          topKCandidates: topKCandidates !== undefined ? Number(topKCandidates) : undefined,
+          finalTopK: finalTopK !== undefined ? Number(finalTopK) : undefined,
+          minScoreThreshold: minScoreThreshold !== undefined ? Number(minScoreThreshold) : undefined,
+          maxContextTokens: maxContextTokens !== undefined ? Number(maxContextTokens) : undefined,
+          enableQueryExpansion: enableQueryExpansion !== undefined ? Boolean(enableQueryExpansion) : undefined,
+          enableReranker: enableReranker !== undefined ? Boolean(enableReranker) : undefined,
+          useGeminiEmbeddings: useGeminiEmbeddings !== undefined ? Boolean(useGeminiEmbeddings) : undefined,
+        },
+        {
+          userId: req.auth!.userId,
+          email: req.auth!.email,
+          roleName: req.auth!.roleName,
+        }
+      );
+
+      res.json({ config });
+    }
+  );
+
+  router.post(
+    '/rag/pipeline/reindex',
+    requireAuth,
+    requireRoles(['Super Administrator', 'AI Operations Manager', 'Security Administrator']),
+    async (req: Request, res: Response) => {
+      const { chunkSizeChars, chunkOverlapChars, useGeminiEmbeddings } = req.body ?? {};
+      const result = await reindexAllDocuments(db, {
+        chunkSizeChars: chunkSizeChars !== undefined ? Number(chunkSizeChars) : undefined,
+        chunkOverlapChars: chunkOverlapChars !== undefined ? Number(chunkOverlapChars) : undefined,
+        useGeminiEmbeddings: useGeminiEmbeddings !== undefined ? Boolean(useGeminiEmbeddings) : undefined,
+        actor: {
+          userId: req.auth!.userId,
+          email: req.auth!.email,
+          roleName: req.auth!.roleName,
+        },
+      });
+      res.json(result);
+    }
+  );
+
+  router.post('/rag/pipeline/run', requireAuth, async (req: Request, res: Response) => {
+    const {
+      query,
+      sourceScope,
+      retrievalMode,
+      topKCandidates,
+      finalTopK,
+      maxContextTokens,
+      simulatePrimaryFailure,
+    } = req.body ?? {};
+
+    if (!query || String(query).trim().length === 0) {
+      res.status(400).json({ error: 'Pipeline query text is required.' });
+      return;
+    }
+
+    const rawApiKey = typeof req.headers['x-api-key'] === 'string' ? req.headers['x-api-key'] : undefined;
+
+    try {
+      const result = await runRagPipeline(db, {
+        query: String(query).trim(),
+        auth: req.auth!,
+        sourceScope: (sourceScope as RagSourceScope) || 'all',
+        retrievalMode: retrievalMode as RagRetrievalMode | undefined,
+        topKCandidates: topKCandidates !== undefined ? Number(topKCandidates) : undefined,
+        finalTopK: finalTopK !== undefined ? Number(finalTopK) : undefined,
+        maxContextTokens: maxContextTokens !== undefined ? Number(maxContextTokens) : undefined,
+        rawApiKey,
+        sourceIp: getClientIp(req),
+        simulatePrimaryFailure: Boolean(simulatePrimaryFailure),
+      });
+      res.json(result);
+    } catch (err: any) {
+      if (err instanceof AgentSecurityError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...err.details });
+        return;
+      }
+      res.status(502).json({ error: err?.message || 'RAG pipeline execution failed.' });
+    }
+  });
+
+  // =========================================================================
+  // 18. SEVEN-AGENT ARCHITECTURE, CENTRAL ORCHESTRATOR & AUTHORITY SYSTEM
+  // =========================================================================
+  router.get('/multi-agent/overview', requireAuth, (req: Request, res: Response) => {
+    const overview = getMultiAgentOverview(db, req.auth!);
+    res.json(overview);
+  });
+
+  router.get('/multi-agent/architecture', requireAuth, (req: Request, res: Response) => {
+    const overview = getMultiAgentOverview(db, req.auth!);
+    res.json({
+      canonicalAgents: overview.canonicalAgents,
+      responsibilityMatrix: overview.responsibilityMatrix,
+      migrationTable: overview.migrationTable,
+      taskExecutions: overview.taskExecutions,
+      duplicateDetections: overview.duplicateDetections,
+      architectureMetrics: overview.architectureMetrics,
+    });
+  });
+
+  router.post('/multi-agent/classify', requireAuth, (req: Request, res: Response) => {
+    const taskPrompt = String(req.body?.taskPrompt || '').trim();
+    if (!taskPrompt) {
+      res.status(400).json({ error: 'taskPrompt is required to classify task ownership.' });
+      return;
+    }
+    const classification = classifyTaskOwnership(
+      taskPrompt,
+      req.auth!.scope === 'customer' ? 'customer' : 'internal'
+    );
+    res.json({ classification });
+  });
+
+  router.post('/multi-agent/orchestrate', requireAuth, async (req: Request, res: Response) => {
+    const {
+      taskPrompt,
+      routingStrategy,
+      selectedAgents,
+      targetCustomerId,
+      sourceScope,
+      simulatePrimaryFailure,
+      createProposals,
+      idempotencyKey,
+      forceRerun,
+    } = req.body ?? {};
+
+    if (!taskPrompt || String(taskPrompt).trim().length === 0) {
+      res.status(400).json({ error: 'Task prompt for the Central Orchestrator is required.' });
+      return;
+    }
+
+    const scopedTarget = targetCustomerId
+      ? resolveScopedCustomerId(req, String(targetCustomerId))
+      : req.auth!.scope === 'customer'
+        ? req.auth!.customerId
+        : null;
+    if (scopedTarget === '__FORBIDDEN__') {
+      res.status(403).json({ error: 'Tenant isolation violation: cannot query another customer organization.' });
+      return;
+    }
+
+    const rawApiKey = typeof req.headers['x-api-key'] === 'string' ? req.headers['x-api-key'] : undefined;
+
+    try {
+      const result = await runCentralOrchestrator(db, {
+        taskPrompt: String(taskPrompt).trim(),
+        auth: req.auth!,
+        routingStrategy: routingStrategy || 'auto_routed',
+        selectedAgents: Array.isArray(selectedAgents) ? (selectedAgents as SpecializedAgentKey[]) : undefined,
+        targetCustomerId: scopedTarget,
+        sourceScope: (sourceScope as RagSourceScope) || 'all',
+        rawApiKey,
+        sourceIp: getClientIp(req),
+        simulatePrimaryFailure: Boolean(simulatePrimaryFailure),
+        createProposals: createProposals !== false,
+        idempotencyKey: typeof idempotencyKey === 'string' ? idempotencyKey : undefined,
+        forceRerun: Boolean(forceRerun),
+      });
+      res.json(result);
+    } catch (err: any) {
+      if (err instanceof AgentSecurityError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...err.details });
+        return;
+      }
+      res.status(502).json({ error: err?.message || 'Central Orchestrator execution failed.' });
+    }
+  });
+
+  router.post('/multi-agent/agents/:agentKey/invoke', requireAuth, async (req: Request, res: Response) => {
+    const agentKey = req.params.agentKey as SpecializedAgentKey;
+    const {
+      taskPrompt,
+      targetCustomerId,
+      sourceScope,
+      simulatePrimaryFailure,
+      createProposal,
+      idempotencyKey,
+      forceRerun,
+      taskId,
+      executionId,
+      target,
+      timeWindow,
+      environment,
+      approvalId,
+      backupConfirmed,
+      reportedDiskFailure,
+    } = req.body ?? {};
+
+    if (!taskPrompt || String(taskPrompt).trim().length === 0) {
+      res.status(400).json({ error: 'Task prompt is required.' });
+      return;
+    }
+
+    const scopedTarget = targetCustomerId
+      ? resolveScopedCustomerId(req, String(targetCustomerId))
+      : req.auth!.scope === 'customer'
+        ? req.auth!.customerId
+        : null;
+    if (scopedTarget === '__FORBIDDEN__') {
+      res.status(403).json({ error: 'Tenant isolation violation: cross-tenant access denied.' });
+      return;
+    }
+
+    const rawApiKey = typeof req.headers['x-api-key'] === 'string' ? req.headers['x-api-key'] : undefined;
+    const validEnv =
+      environment === 'development' || environment === 'staging' || environment === 'production'
+        ? (environment as HardwareEnvironment)
+        : undefined;
+
+    try {
+      const result = await invokeSpecializedAgent(db, {
+        agentKey,
+        auth: req.auth!,
+        taskPrompt: String(taskPrompt).trim(),
+        targetCustomerId: scopedTarget,
+        sourceScope: (sourceScope as RagSourceScope) || 'all',
+        rawApiKey,
+        sourceIp: getClientIp(req),
+        simulatePrimaryFailure: Boolean(simulatePrimaryFailure),
+        createProposalIfActionable: Boolean(createProposal),
+        idempotencyKey: typeof idempotencyKey === 'string' ? idempotencyKey : undefined,
+        forceRerun: Boolean(forceRerun),
+        taskId: typeof taskId === 'string' && taskId.trim() ? taskId.trim() : undefined,
+        executionId: typeof executionId === 'string' && executionId.trim() ? executionId.trim() : undefined,
+        target: typeof target === 'string' && target.trim() ? target.trim() : undefined,
+        timeWindow: typeof timeWindow === 'string' && timeWindow.trim() ? timeWindow.trim() : undefined,
+        environment: validEnv,
+        approvalId: typeof approvalId === 'string' && approvalId.trim() ? approvalId.trim() : undefined,
+        backupConfirmed: Boolean(backupConfirmed),
+        reportedDiskFailure: Boolean(reportedDiskFailure),
+      });
+      res.json(result);
+    } catch (err: any) {
+      if (err instanceof AgentSecurityError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...err.details });
+        return;
+      }
+      res.status(502).json({ error: err?.message || 'Specialized agent invocation failed.' });
+    }
+  });
+
+  router.get('/multi-agent/hardware/thresholds', requireAuth, requireInternal, (_req: Request, res: Response) => {
+    res.json({ thresholds: listHardwareThresholds(db) });
+  });
+
+  router.put('/multi-agent/hardware/thresholds', requireAuth, requireInternal, (req: Request, res: Response) => {
+    const { metricKey, warningValue, criticalValue, sustainedMinutes } = req.body ?? {};
+    if (!metricKey || typeof warningValue !== 'number' || typeof criticalValue !== 'number') {
+      res.status(400).json({ error: 'metricKey, warningValue, and criticalValue are required.' });
+      return;
+    }
+    try {
+      const updated = updateHardwareThreshold(db, {
+        metricKey: String(metricKey),
+        warningValue,
+        criticalValue,
+        sustainedMinutes: typeof sustainedMinutes === 'number' ? sustainedMinutes : undefined,
+        updatedBy: req.auth!.email,
+      });
+      res.json({ threshold: updated, thresholds: listHardwareThresholds(db) });
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || 'Failed to update hardware threshold.' });
+    }
+  });
+
+  router.post(
+    '/multi-agent/agents/:agentKey/control',
+    requireAuth,
+    requireInternal,
+    (req: Request, res: Response) => {
+      try {
+        const control = updateAgentRuntimeControl(db, {
+          agentKey: req.params.agentKey,
+          status: req.body?.status,
+          requireApproval: req.body?.requireApproval,
+          allowExternalRag: req.body?.allowExternalRag,
+          maxTokensPerRun: req.body?.maxTokensPerRun !== undefined ? Number(req.body.maxTokensPerRun) : undefined,
+          notes: req.body?.notes,
+          auth: req.auth!,
+          sourceIp: getClientIp(req),
+        });
+        res.json({ ok: true, control });
+      } catch (err: any) {
+        if (err instanceof AgentSecurityError) {
+          res.status(err.statusCode).json({ error: err.message, code: err.code });
+          return;
+        }
+        res.status(400).json({ error: err?.message || 'Failed to update agent controls.' });
+      }
+    }
+  );
+
+  router.post('/multi-agent/approvals/:id/review', requireAuth, requireInternal, (req: Request, res: Response) => {
+    const { decision, reviewNotes } = req.body ?? {};
+    if (decision !== 'approve' && decision !== 'reject') {
+      res.status(400).json({ error: "Decision must be 'approve' or 'reject'." });
+      return;
+    }
+
+    try {
+      const updated = reviewAuthorityApproval(db, {
+        approvalId: req.params.id,
+        decision,
+        reviewNotes: reviewNotes ? String(reviewNotes) : undefined,
+        auth: req.auth!,
+        sourceIp: getClientIp(req),
+      });
+      res.json({ approval: updated });
+    } catch (err: any) {
+      if (err instanceof AgentSecurityError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...err.details });
+        return;
+      }
+      res.status(400).json({ error: err?.message || 'Approval review failed.' });
+    }
+  });
+
+  const VALID_SYNTHETIC_TARGETS = new Set([
+    'all',
+    'workflow',
+    'orchestrator',
+    'business_intelligence',
+    'commercial_optimization',
+    'ai_infrastructure',
+    'hardware_orchestration',
+    'customer_support_rag',
+    'executive_bi',
+    'demand_capacity',
+    'dynamic_pricing',
+    'customer_intelligence',
+    'security_fraud',
+    'billing_financial',
+  ]);
+
+  router.post('/multi-agent/synthetic-data', requireAuth, requireInternal, (req: Request, res: Response) => {
+    const { targetAgentKey, runsPerAgent } = req.body ?? {};
+    const target = targetAgentKey ? String(targetAgentKey) : 'all';
+    if (!VALID_SYNTHETIC_TARGETS.has(target)) {
+      res.status(400).json({ error: 'Invalid synthetic benchmark target agent.' });
+      return;
+    }
+
+    try {
+      const result = generateSyntheticAgentBenchmarkSuite(db, req.auth!, {
+        targetAgentKey: target as SpecializedAgentKey | 'all' | 'workflow',
+        runsPerAgent: runsPerAgent !== undefined ? Number(runsPerAgent) : 4,
+        sourceIp: getClientIp(req),
+      });
+      res.status(201).json(result);
+    } catch (err: any) {
+      if (err instanceof AgentSecurityError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...err.details });
+        return;
+      }
+      res.status(400).json({ error: err?.message || 'Failed to generate synthetic agent performance data.' });
+    }
+  });
+
+  router.use('/hw', createHwRouter(db, requireAuth));
 
   router.use((err: any, _req: Request, res: Response, _next: any) => {
     if (err?.code === 'SQLITE_CONSTRAINT_UNIQUE' || String(err?.message || '').includes('UNIQUE constraint failed')) {

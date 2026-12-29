@@ -1,15 +1,16 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-brand-blue: #0068B7;
-  --color-brand-blue-hover: #005291;
+  --color-brand-blue: #2563EB;
+  --color-brand-blue-hover: #1D4ED8;
   --color-brand-navy: #0B2545;
   --color-brand-navy-soft: #133660;
-  --color-brand-accent-blue: #0284C7;
-  --color-brand-accent-dark: #0369A1;
+  --color-brand-accent-blue: #3B82F6;
+  --color-brand-accent-dark: #1E40AF;
   --color-brand-blue-soft: #EFF6FF;
-  --color-canvas: #F4F7FA;
-  --color-hairline: #DCE5EF;
+  --color-canvas: #EAECEF;
+  --color-hairline: #D4D8E0;
 }
 
 @layer base {
@@ -17,12 +18,22 @@
     --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
     --font-sans: 'DM Sans', system-ui, -apple-system, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    color-scheme: light;
+  }
+
+  :root.dark {
+    color-scheme: dark;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #F4F7FA;
+    background-color: #EAECEF;
     color: #0A1929;
+  }
+
+  :root.dark body {
+    background-color: #06152E;
+    color: #F1F5F9;
   }
 
   h1, h2, h3, h4 {
@@ -48,20 +59,85 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #C4D2E2;
+  background: #C4CAD4;
   border-radius: 3px;
 }
 
+:root.dark ::-webkit-scrollbar-thumb {
+  background: #204D94;
+}
+
 ::-webkit-scrollbar-thumb:hover {
-  background: #9BB0C7;
+  background: #9CA3AF;
+}
+
+:root.dark ::-webkit-scrollbar-thumb:hover {
+  background: #2563EB;
 }
 
 @media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
   aside, header, .no-print {
     display: none !important;
   }
+
   main {
     margin: 0 !important;
     padding: 0 !important;
+  }
+
+  body.printing-invoice-receipt {
+    background: #ffffff !important;
+    color: #0a1929 !important;
+    overflow: visible !important;
+  }
+
+  body.printing-invoice-receipt > *:not(#invoice-receipt-print-portal) {
+    display: none !important;
+  }
+
+  #invoice-receipt-print-portal {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    background: transparent !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  #invoice-receipt-print-portal .receipt-modal-shell {
+    max-width: 100% !important;
+    width: 100% !important;
+    max-height: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
+  #invoice-receipt-print-portal .receipt-scroll-area {
+    overflow: visible !important;
+    max-height: none !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+
+  #invoice-receipt-print-portal .receipt-paper {
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #0a1929 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
 }

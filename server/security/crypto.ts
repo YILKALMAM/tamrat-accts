@@ -171,7 +171,7 @@ export function generateTotpSecret(): string {
   return base32Encode(crypto.randomBytes(20));
 }
 
-export function buildTotpUri(secret: string, email: string, issuer = 'Stratum Cloud'): string {
+export function buildTotpUri(secret: string, email: string, issuer = 'ACCTS'): string {
   const label = encodeURIComponent(`${issuer}:${email}`);
   const iss = encodeURIComponent(issuer);
   return `otpauth://totp/${label}?secret=${secret}&issuer=${iss}&algorithm=SHA1&digits=6&period=30`;

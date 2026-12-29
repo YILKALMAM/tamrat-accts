@@ -3,6 +3,8 @@ import fs from 'fs';
 import path from 'path';
 import { seedSecurityLayerDefaults } from '../services/agentSecurityLayer';
 import { seedRagLayerDefaults } from '../services/ragLayer';
+import { seedMultiAgentDefaults } from '../services/multiAgentOrchestrator';
+import { seedHardwarePlatformDefaults } from '../services/hardwarePlatform';
 
 let dbInstance: Database.Database | null = null;
 
@@ -26,16 +28,18 @@ export function initDatabase(customPath?: string): Database.Database {
   }
 
   const db = new Database(targetPath);
-  db.pragma('journal_mode = WAL');
+  db.pragma('journal_mode = DELETE');
   db.pragma('foreign_keys = ON');
 
   runMigrations(db);
 
-  // If database was already seeded prior to 002/003 migrations, populate defaults idempotently
+  // If database was already seeded prior to 002/003/005 migrations, populate defaults idempotently
   const orgCount = db.prepare('SELECT COUNT(*) as cnt FROM organizations').get() as { cnt: number };
   if (orgCount.cnt > 0) {
     seedSecurityLayerDefaults(db);
     seedRagLayerDefaults(db);
+    seedMultiAgentDefaults(db);
+    seedHardwarePlatformDefaults(db);
   }
 
   if (!customPath) {

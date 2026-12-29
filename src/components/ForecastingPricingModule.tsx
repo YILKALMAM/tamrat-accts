@@ -14,10 +14,10 @@ import { apiFetch, formatCurrency, formatTokens } from '../lib/api';
 
 interface ForecastingPricingModuleProps {
   mode: 'forecasting' | 'pricing';
+  subView?: string;
 }
 
 export const ForecastingPricingModule: React.FC<ForecastingPricingModuleProps> = ({ mode }) => {
-  // Forecasting State
   const [horizon, setHorizon] = useState<'24h' | '7d' | '30d' | '90d' | '12m'>('30d');
   const [algorithm, setAlgorithm] = useState<'Ensemble' | 'Prophet-Seasonal' | 'XGBoost-Features' | 'TimeSeries-Holt'>(
     'Ensemble'
@@ -26,7 +26,6 @@ export const ForecastingPricingModule: React.FC<ForecastingPricingModuleProps> =
   const [dimensionKey, setDimensionKey] = useState('all');
   const [forecast, setForecast] = useState<any>(null);
 
-  // Dynamic Pricing State
   const [pricingData, setPricingData] = useState<any>(null);
   const [models, setModels] = useState<any[]>([]);
   const [genModelId, setGenModelId] = useState('mod_gpt_5');
@@ -86,21 +85,25 @@ export const ForecastingPricingModule: React.FC<ForecastingPricingModuleProps> =
 
   if (mode === 'forecasting') {
     if (!forecast) {
-      return <div className="h-80 bg-white border border-[#DCE5EF] rounded-xl animate-pulse" />;
+      return (
+        <div className="h-80 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl animate-pulse" />
+      );
     }
 
     return (
       <div className="space-y-6">
         {/* Controls */}
-        <div className="bg-white border border-[#DCE5EF] rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <div className="flex items-center gap-1 p-1 bg-[#EFF4F9] rounded-lg">
+            <div className="flex items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#081C3D] rounded-lg">
               {(['24h', '7d', '30d', '90d', '12m'] as const).map((h) => (
                 <button
                   key={h}
                   onClick={() => setHorizon(h)}
                   className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${
-                    horizon === h ? 'bg-white text-[#0068B7] shadow-sm' : 'text-slate-600 hover:text-[#005291]'
+                    horizon === h
+                      ? 'bg-white dark:bg-[#153A75] text-[#2563EB] dark:text-white shadow-sm'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   {h.toUpperCase()}
@@ -111,7 +114,7 @@ export const ForecastingPricingModule: React.FC<ForecastingPricingModuleProps> =
             <select
               value={algorithm}
               onChange={(e) => setAlgorithm(e.target.value as any)}
-              className="px-3 py-1.5 text-xs font-medium border border-[#DCE5EF] rounded-lg bg-white text-slate-700"
+              className="px-3 py-1.5 text-xs font-medium border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg bg-white dark:bg-[#071836] text-slate-700 dark:text-slate-200"
             >
               <option value="Ensemble">Adaptive Ensemble (Auto-Best)</option>
               <option value="Prophet-Seasonal">Prophet-Style Trend + Seasonal</option>
@@ -126,7 +129,7 @@ export const ForecastingPricingModule: React.FC<ForecastingPricingModuleProps> =
                 setDimensionType(t as any);
                 setDimensionKey(k);
               }}
-              className="px-3 py-1.5 text-xs font-medium border border-[#DCE5EF] rounded-lg bg-white text-slate-700"
+              className="px-3 py-1.5 text-xs font-medium border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg bg-white dark:bg-[#071836] text-slate-700 dark:text-slate-200"
             >
               <option value="overall:all">All Platform Demand</option>
               <option value="segment:Enterprise">Segment: Enterprise</option>
@@ -138,91 +141,100 @@ export const ForecastingPricingModule: React.FC<ForecastingPricingModuleProps> =
             </select>
           </div>
 
-          <span className="text-xs text-slate-500 font-mono">
+          <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
             {forecast.modelVersion} · MAPE {forecast.mapePct}% · Freshness: {forecast.dataFreshness}
           </span>
         </div>
 
         {/* Summary KPIs */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-          <div className="bg-white border border-[#DCE5EF] rounded-xl p-4">
-            <p className="text-xs text-slate-500">Projected Token Demand</p>
-            <p className="mt-1.5 text-xl font-semibold tabular-nums text-slate-900">
+          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Projected Token Demand</p>
+            <p className="mt-1.5 text-xl font-semibold tabular-nums text-slate-900 dark:text-white">
               {formatTokens(forecast.summary.projectedTokens)}
             </p>
-            <p className="mt-1 text-xs text-slate-500 tabular-nums">
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
               Confidence {forecast.confidencePct}%
             </p>
           </div>
-          <div className="bg-white border border-[#DCE5EF] rounded-xl p-4">
-            <p className="text-xs text-slate-500">Peak Daily Demand</p>
-            <p className="mt-1.5 text-xl font-semibold tabular-nums text-slate-900">
+          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Peak Daily Demand</p>
+            <p className="mt-1.5 text-xl font-semibold tabular-nums text-slate-900 dark:text-white">
               {formatTokens(forecast.summary.projectedPeakDailyTokens)}
             </p>
-            <p className="mt-1 text-xs text-slate-500">Tokens / 24h peak</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Tokens / 24h peak</p>
           </div>
-          <div className="bg-white border border-[#DCE5EF] rounded-xl p-4">
-            <p className="text-xs text-slate-500">Projected Revenue</p>
-            <p className="mt-1.5 text-xl font-semibold tabular-nums text-slate-900">
+          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Projected Revenue</p>
+            <p className="mt-1.5 text-xl font-semibold tabular-nums text-slate-900 dark:text-white">
               {formatCurrency(forecast.summary.projectedRevenueUsd)}
             </p>
-            <p className="mt-1 text-xs text-blue-700 tabular-nums">
+            <p className="mt-1 text-xs text-[#2563EB] dark:text-[#60A5FA] tabular-nums">
               {forecast.summary.projectedGrossMarginPct}% Forecast Margin
             </p>
           </div>
-          <div className="bg-white border border-[#DCE5EF] rounded-xl p-4">
-            <p className="text-xs text-slate-500">Projected Model Cost</p>
-            <p className="mt-1.5 text-xl font-semibold tabular-nums text-slate-900">
+          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Projected Model Cost</p>
+            <p className="mt-1.5 text-xl font-semibold tabular-nums text-slate-900 dark:text-white">
               {formatCurrency(forecast.summary.projectedCostUsd)}
             </p>
-            <p className="mt-1 text-xs text-slate-500">Wholesale obligation</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Wholesale obligation</p>
           </div>
-          <div className="bg-white border border-[#DCE5EF] rounded-xl p-4">
-            <p className="text-xs text-slate-500">Required GPU Hours</p>
-            <p className="mt-1.5 text-xl font-semibold tabular-nums text-slate-900">
+          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+            <p className="text-xs text-slate-500 dark:text-slate-400">Required GPU Hours</p>
+            <p className="mt-1.5 text-xl font-semibold tabular-nums text-slate-900 dark:text-white">
               {forecast.summary.projectedGpuHours.toLocaleString()} hrs
             </p>
-            <p className="mt-1 text-xs text-slate-500">H100 / H200 equivalent</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">H100 / H200 equivalent</p>
           </div>
         </div>
 
         {/* Confidence Band Chart + Key Influencing Variables */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-8 bg-white border border-[#DCE5EF] rounded-xl p-5">
-            <h3 className="text-sm font-semibold text-slate-900">
+          <div className="lg:col-span-8 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               Token Demand Forecast with 95% Confidence Interval ({horizon.toUpperCase()})
             </h3>
-            <p className="text-xs text-slate-500 mb-4">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
               Historical actuals transitioning into predicted trajectory with upper/lower uncertainty bounds
             </p>
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={forecast.series}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748b' }} tickFormatter={(v) => v.slice(5)} />
-                  <YAxis tick={{ fontSize: 11, fill: '#64748b' }} tickFormatter={(v) => formatTokens(v)} />
-                  <Tooltip formatter={(val: any) => [formatTokens(Number(val)), '']} />
-                  <Area type="monotone" dataKey="upperBound" name="Upper 95%" stroke="none" fill="#BFDBFE" fillOpacity={0.35} />
-                  <Area type="monotone" dataKey="lowerBound" name="Lower 95%" stroke="none" fill="#ffffff" fillOpacity={1} />
-                  <Line type="monotone" dataKey="predictedTokens" name="Predicted Tokens" stroke="#0068B7" strokeWidth={2.2} dot={false} />
-                  <Line type="monotone" dataKey="actualTokens" name="Actual Historical" stroke="#0284C7" strokeWidth={2} dot={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1B417D" strokeOpacity={0.35} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#94A3B8' }} tickFormatter={(v) => v.slice(5)} />
+                  <YAxis tick={{ fontSize: 11, fill: '#94A3B8' }} tickFormatter={(v) => formatTokens(v)} />
+                  <Tooltip
+                    formatter={(val: any) => [formatTokens(Number(val)), '']}
+                    contentStyle={{
+                      borderRadius: 8,
+                      backgroundColor: '#0D254C',
+                      borderColor: '#204D94',
+                      color: '#F1F5F9',
+                      fontSize: 12,
+                    }}
+                  />
+                  <Area type="monotone" dataKey="upperBound" name="Upper 95%" stroke="none" fill="#3B82F6" fillOpacity={0.18} />
+                  <Line type="monotone" dataKey="lowerBound" name="Lower 95%" stroke="#60A5FA" strokeDasharray="4 4" strokeWidth={1.2} dot={false} />
+                  <Line type="monotone" dataKey="predictedTokens" name="Predicted Tokens" stroke="#2563EB" strokeWidth={2.2} dot={false} />
+                  <Line type="monotone" dataKey="actualTokens" name="Actual Historical" stroke="#93C5FD" strokeWidth={2} dot={false} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
           </div>
 
-          <div className="lg:col-span-4 bg-white border border-[#DCE5EF] rounded-xl p-5 space-y-4">
+          <div className="lg:col-span-4 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-4">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">Key Influencing Variables</h3>
-              <p className="text-xs text-slate-500">Feature attribution drivers in current horizon</p>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Key Influencing Variables</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Feature attribution drivers in current horizon</p>
             </div>
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-100 dark:divide-[#123263]">
               {forecast.influencingVariables.map((v: any) => (
                 <div key={v.factor} className="py-3 flex items-center justify-between text-xs gap-2">
-                  <span className="text-slate-700">{v.factor}</span>
+                  <span className="text-slate-700 dark:text-slate-300">{v.factor}</span>
                   <span
                     className={`font-mono tabular-nums font-semibold whitespace-nowrap ${
-                      v.direction === 'up' ? 'text-blue-700' : 'text-amber-700'
+                      v.direction === 'up' ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-amber-600 dark:text-amber-400'
                     }`}
                   >
                     {v.impactPct >= 0 ? '+' : ''}
@@ -235,43 +247,51 @@ export const ForecastingPricingModule: React.FC<ForecastingPricingModuleProps> =
         </div>
 
         {/* Explainable Capacity Recommendations */}
-        <div className="bg-white border border-[#DCE5EF] rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#DCE5EF]">
-            <h3 className="text-sm font-semibold text-slate-900">Intelligent Capacity &amp; Procurement Recommendations</h3>
+        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Intelligent Capacity &amp; Procurement Recommendations
+            </h3>
           </div>
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-100 dark:divide-[#123263]">
             {forecast.recommendations.map((rec: any) => (
               <div key={rec.id} className="p-5 flex flex-wrap items-start justify-between gap-4">
                 <div className="max-w-3xl">
-                  <p className="text-xs text-slate-500">
-                    Priority: <span className={rec.priority === 'high' ? 'text-red-700 font-semibold' : 'text-amber-700 font-medium'}>{rec.priority}</span>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Priority:{' '}
+                    <span className={rec.priority === 'high' ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-amber-600 dark:text-amber-400 font-medium'}>
+                      {rec.priority}
+                    </span>
                     <span className="mx-1.5">·</span>
                     Target: {rec.targetResource}
                     <span className="mx-1.5">·</span>
-                    Estimated Impact: <span className="font-mono font-semibold text-blue-700">{formatCurrency(rec.estimatedImpactUsd)}</span>
+                    Estimated Impact:{' '}
+                    <span className="font-mono font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                      {formatCurrency(rec.estimatedImpactUsd)}
+                    </span>
                   </p>
-                  <h4 className="mt-1 text-sm font-semibold text-slate-900">{rec.actionType}</h4>
-                  <p className="mt-1 text-xs text-slate-600 leading-relaxed">{rec.explanation}</p>
+                  <h4 className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">{rec.actionType}</h4>
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{rec.explanation}</p>
                 </div>
                 <div className="flex items-center gap-2 text-xs">
                   {rec.status === 'pending' ? (
                     <>
                       <button
                         onClick={() => handleRecAction(rec.id, 'approved')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#0068B7] text-white rounded-lg font-medium hover:bg-[#005291]"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#2563EB] text-white rounded-lg font-medium hover:bg-[#1D4ED8]"
                       >
                         <Check className="w-3.5 h-3.5" />
                         Approve Action
                       </button>
                       <button
                         onClick={() => handleRecAction(rec.id, 'dismissed')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#DCE5EF] text-slate-600 rounded-lg hover:bg-slate-50"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#D4D8E0] dark:border-[#204D94] text-slate-600 dark:text-slate-300 rounded-lg hover:bg-slate-50 dark:hover:bg-[#123263]"
                       >
                         Dismiss
                       </button>
                     </>
                   ) : (
-                    <span className="text-slate-500 font-medium capitalize">{rec.status}</span>
+                    <span className="text-slate-500 dark:text-slate-400 font-medium capitalize">{rec.status}</span>
                   )}
                 </div>
               </div>
@@ -286,16 +306,16 @@ export const ForecastingPricingModule: React.FC<ForecastingPricingModuleProps> =
   return (
     <div className="space-y-6">
       {pricingError && (
-        <div className="p-3.5 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-medium">
+        <div className="p-3.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 rounded-xl text-xs text-red-700 dark:text-red-300 font-medium">
           {pricingError}
         </div>
       )}
 
       {/* Generate Pricing Draft Control */}
-      <div className="bg-white border border-[#DCE5EF] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h3 className="text-sm font-semibold text-slate-900">AI Dynamic Pricing Recommendation Engine</h3>
-          <p className="text-xs text-slate-500">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">AI Dynamic Pricing Recommendation Engine</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Pricing drafts never auto-publish. Requires CFO / Commercial Manager approval and enforces a 20% gross margin floor.
           </p>
         </div>
@@ -303,7 +323,7 @@ export const ForecastingPricingModule: React.FC<ForecastingPricingModuleProps> =
           <select
             value={genModelId}
             onChange={(e) => setGenModelId(e.target.value)}
-            className="px-3 py-2 border border-[#DCE5EF] rounded-lg"
+            className="px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-white"
           >
             {models.map((m) => (
               <option key={m.id} value={m.id}>
@@ -315,13 +335,13 @@ export const ForecastingPricingModule: React.FC<ForecastingPricingModuleProps> =
             type="number"
             value={targetMargin}
             onChange={(e) => setTargetMargin(e.target.value)}
-            className="w-20 px-3 py-2 border border-[#DCE5EF] rounded-lg font-mono"
+            className="w-20 px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-white font-mono"
             title="Target Margin %"
           />
-          <span className="text-slate-500">% target margin</span>
+          <span className="text-slate-500 dark:text-slate-400">% target margin</span>
           <button
             onClick={handleGeneratePricingDraft}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#0068B7] text-white font-medium rounded-lg hover:bg-[#005291]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] text-white font-medium rounded-lg hover:bg-[#1D4ED8]"
           >
             <Sparkles className="w-3.5 h-3.5" />
             Generate Pricing Draft
@@ -330,34 +350,36 @@ export const ForecastingPricingModule: React.FC<ForecastingPricingModuleProps> =
       </div>
 
       {/* Recommendations Governance Queue */}
-      <div className="bg-white border border-[#DCE5EF] rounded-xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-[#DCE5EF]">
-          <h3 className="text-sm font-semibold text-slate-900">Pricing Proposals &amp; Governance Approvals</h3>
+      <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
+        <div className="px-5 py-4 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Pricing Proposals &amp; Governance Approvals</h3>
         </div>
-        <div className="divide-y divide-slate-100">
+        <div className="divide-y divide-slate-100 dark:divide-[#123263]">
           {(pricingData?.recommendations || []).map((rec: any) => (
             <div key={rec.id} className="p-5 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     {rec.provider_name} · Status:{' '}
-                    <span className="font-semibold text-slate-800">{rec.status.replace(/_/g, ' ')}</span>
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      {rec.status.replace(/_/g, ' ')}
+                    </span>
                   </p>
-                  <h4 className="mt-0.5 text-sm font-semibold text-slate-900">{rec.model_name}</h4>
+                  <h4 className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">{rec.model_name}</h4>
                 </div>
                 <div className="flex items-center gap-2 text-xs">
                   {rec.status === 'pending_approval' && (
                     <>
                       <button
                         onClick={() => handlePricingAction(rec.id, 'approve')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#0068B7] text-white rounded-lg font-medium hover:bg-[#005291]"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#2563EB] text-white rounded-lg font-medium hover:bg-[#1D4ED8]"
                       >
                         <Check className="w-3.5 h-3.5" />
                         Approve &amp; Publish
                       </button>
                       <button
                         onClick={() => handlePricingAction(rec.id, 'reject')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#DCE5EF] text-slate-700 rounded-lg hover:bg-slate-50"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 border border-[#D4D8E0] dark:border-[#204D94] text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-50 dark:hover:bg-[#123263]"
                       >
                         <X className="w-3.5 h-3.5" />
                         Reject
@@ -367,7 +389,7 @@ export const ForecastingPricingModule: React.FC<ForecastingPricingModuleProps> =
                   {rec.status === 'approved' && (
                     <button
                       onClick={() => handlePricingAction(rec.id, 'rollback')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 border border-red-200 text-red-700 rounded-lg hover:bg-red-50 font-medium"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 font-medium"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       Emergency Rollback
@@ -376,36 +398,36 @@ export const ForecastingPricingModule: React.FC<ForecastingPricingModuleProps> =
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs bg-slate-50 border border-[#DCE5EF] rounded-lg p-3">
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs bg-slate-50 dark:bg-[#123263] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3">
                 <div>
-                  <span className="text-slate-500 block">Current Price (In / Out)</span>
-                  <span className="font-mono tabular-nums font-medium text-slate-900">
-                    ${rec.current_input_per_1m.toFixed(2)} / ${rec.current_output_per_1m.toFixed(2)}
+                  <span className="text-slate-500 dark:text-slate-400 block">Current Price (In / Out)</span>
+                  <span className="font-mono tabular-nums font-medium text-slate-900 dark:text-white">
+                    ETB {rec.current_input_per_1m.toFixed(2)} / ETB {rec.current_output_per_1m.toFixed(2)}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block">Recommended Price</span>
-                  <span className="font-mono tabular-nums font-semibold text-slate-900">
-                    ${rec.recommended_input_per_1m.toFixed(2)} / ${rec.recommended_output_per_1m.toFixed(2)}
+                  <span className="text-slate-500 dark:text-slate-400 block">Recommended Price</span>
+                  <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                    ETB {rec.recommended_input_per_1m.toFixed(2)} / ETB {rec.recommended_output_per_1m.toFixed(2)}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block">Est. Monthly Impact</span>
-                  <span className="font-mono tabular-nums font-semibold text-blue-700">
+                  <span className="text-slate-500 dark:text-slate-400 block">Est. Monthly Impact</span>
+                  <span className="font-mono tabular-nums font-semibold text-[#2563EB] dark:text-[#60A5FA]">
                     {rec.est_revenue_impact_usd >= 0 ? '+' : ''}
                     {formatCurrency(rec.est_revenue_impact_usd)} ({rec.est_margin_impact_pct >= 0 ? '+' : ''}
                     {rec.est_margin_impact_pct}% margin)
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block">Risk Assessment</span>
-                  <span className="text-slate-700">{rec.risk_assessment}</span>
+                  <span className="text-slate-500 dark:text-slate-400 block">Risk Assessment</span>
+                  <span className="text-slate-700 dark:text-slate-300">{rec.risk_assessment}</span>
                 </div>
               </div>
 
-              <p className="text-xs text-slate-600">
-                <span className="font-medium text-slate-800">Rationale:</span> {rec.rationale} ·{' '}
-                <span className="font-medium text-slate-800">Expected Response:</span> {rec.expected_customer_response}
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                <span className="font-medium text-slate-800 dark:text-white">Rationale:</span> {rec.rationale} ·{' '}
+                <span className="font-medium text-slate-800 dark:text-white">Expected Response:</span> {rec.expected_customer_response}
               </p>
             </div>
           ))}
@@ -413,33 +435,35 @@ export const ForecastingPricingModule: React.FC<ForecastingPricingModuleProps> =
       </div>
 
       {/* Pricing Version History */}
-      <div className="bg-white border border-[#DCE5EF] rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#DCE5EF]">
-          <h4 className="text-xs font-semibold text-slate-900 uppercase tracking-wider">Pricing Version Audit History</h4>
+      <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+          <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
+            Pricing Version Audit History
+          </h4>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-[#DCE5EF] bg-slate-50/60 text-slate-500">
+              <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/60 dark:bg-[#123263] text-slate-500 dark:text-slate-400">
                 <th className="py-2.5 px-4 font-medium">Model</th>
                 <th className="py-2.5 px-4 font-medium">Ver</th>
                 <th className="py-2.5 px-4 font-medium">Strategy</th>
-                <th className="py-2.5 px-4 font-medium text-right">In / Out ($/1M)</th>
+                <th className="py-2.5 px-4 font-medium text-right">In / Out (ETB/1M)</th>
                 <th className="py-2.5 px-4 font-medium">Approved By</th>
                 <th className="py-2.5 px-4 font-medium">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
               {(pricingData?.versions || []).slice(0, 12).map((v: any) => (
                 <tr key={v.id}>
-                  <td className="py-2.5 px-4 font-medium text-slate-900">{v.model_name}</td>
+                  <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-white">{v.model_name}</td>
                   <td className="py-2.5 px-4 font-mono">v{v.version_number}</td>
-                  <td className="py-2.5 px-4 text-slate-600">{v.strategy}</td>
+                  <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">{v.strategy}</td>
                   <td className="py-2.5 px-4 text-right font-mono tabular-nums">
-                    ${v.retail_input_per_1m.toFixed(2)} / ${v.retail_output_per_1m.toFixed(2)}
+                    ETB {v.retail_input_per_1m.toFixed(2)} / ETB {v.retail_output_per_1m.toFixed(2)}
                   </td>
-                  <td className="py-2.5 px-4 text-slate-600">{v.approved_by || 'Pending'}</td>
-                  <td className="py-2.5 px-4 font-medium text-slate-800">{v.status}</td>
+                  <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">{v.approved_by || 'Pending'}</td>
+                  <td className="py-2.5 px-4 font-medium text-slate-800 dark:text-slate-200">{v.status}</td>
                 </tr>
               ))}
             </tbody>
