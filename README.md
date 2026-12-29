@@ -4,10 +4,9 @@ A simple, clean web app for managing and selling hardware resources — **CPU, R
 
 ## Tech Stack
 - **Frontend:** React 19, Vite 8, TypeScript, Tailwind CSS v4, Recharts, Lucide Icons
-- **Backend:** Express 4 (`server.ts`), TypeScript (`tsx`)
-- **Database:** SQLite (`better-sqlite3`, `data/stratum.db`, `journal_mode = DELETE`)
-- **Assistants & Help Chat:** Server-side Gemini API integration (`@google/genai`) with grounded local help articles
-- **Security:** Session auth, optional TOTP MFA, role-based access control, customer tenant isolation, technical API keys, and audit logging
+- **Cloud Database & Auth:** Firebase Firestore (Enterprise Edition) with Google Sign-In and enforced `firestore.rules`
+- **Backend API (Legacy Archive):** Express 4 (`server.ts`), TypeScript (`tsx`), SQLite archive (`data/stratum.db`) preserved read-only
+- **Assistants & Help Chat:** Grounded live status checks and help-article answers directly from Firestore
 
 ## Menus
 

@@ -1,20 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { apiFetch } from '../../lib/api';
-import { InvoiceReceiptModal, type InvoiceReceiptPayload } from '../InvoiceReceiptModal';
+import { getBillingSummary, recordInvoicePayment } from '../../lib/firestoreStore';
+import { parseUserFriendlyError } from '../../lib/firebase';
 import { EmptyState, ErrorNotice, StatusLabel, SuccessNotice, formatEtbExact, type HwStatus } from './shared';
-import { Printer, CreditCard, ArrowRight } from 'lucide-react';
+import { Printer, CreditCard, ArrowRight, X } from 'lucide-react';
 
 interface HwBillingProps {
+  uid: string;
   role: 'admin' | 'customer';
   onGoToOrders: () => void;
 }
 
-export const HwBilling: React.FC<HwBillingProps> = ({ role, onGoToOrders }) => {
+export const HwBilling: React.FC<HwBillingProps> = ({ uid, role, onGoToOrders }) => {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [receipt, setReceipt] = useState<InvoiceReceiptPayload | null>(null);
+  const [receipt, setReceipt] = useState<any | null>(null);
   const [payTarget, setPayTarget] = useState<any | null>(null);
   const [payMethod, setPayMethod] = useState('Bank Transfer (CBE)');
   const [payRef, setPayRef] = useState('');
@@ -24,10 +25,10 @@ export const HwBilling: React.FC<HwBillingProps> = ({ role, onGoToOrders }) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch('/hw/billing');
+      const res = await getBillingSummary(uid, role);
       setData(res);
-    } catch (err: any) {
-      setError(err?.message || 'Could not load billing details. Refresh the page and try again.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not load billing details. Refresh the page and try again.'));
     } finally {
       setLoading(false);
     }
@@ -35,17 +36,7 @@ export const HwBilling: React.FC<HwBillingProps> = ({ role, onGoToOrders }) => {
 
   useEffect(() => {
     load();
-  }, []);
-
-  const openReceipt = async (invoiceId: string) => {
-    setError(null);
-    try {
-      const res = await apiFetch<{ receipt: InvoiceReceiptPayload }>(`/billing/invoices/${invoiceId}`);
-      setReceipt(res.receipt);
-    } catch (err: any) {
-      setError(err?.message || 'Could not open this invoice receipt.');
-    }
-  };
+  }, [uid, role]);
 
   const handlePaySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,16 +44,13 @@ export const HwBilling: React.FC<HwBillingProps> = ({ role, onGoToOrders }) => {
     setPaying(true);
     setError(null);
     try {
-      await apiFetch(`/hw/billing/${payTarget.id}/pay`, {
-        method: 'POST',
-        body: JSON.stringify({ method: payMethod, referenceCode: payRef || undefined }),
-      });
+      await recordInvoicePayment(payTarget, payMethod, payRef);
       setNotice(`Payment recorded for ${payTarget.invoiceNumber}.`);
       setPayTarget(null);
       setPayRef('');
       await load();
-    } catch (err: any) {
-      setError(err?.message || 'Could not record payment. Check the invoice and try again.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not record payment. Check the invoice and try again.'));
     } finally {
       setPaying(false);
     }
@@ -172,24 +160,27 @@ export const HwBilling: React.FC<HwBillingProps> = ({ role, onGoToOrders }) => {
                           {formatEtbExact(inv.dueEtb)}
                         </td>
                         <td className="px-5 py-4">
-                          <StatusLabel status={inv.status as HwStatus} customWord={inv.statusLabel} />
+                          <StatusLabel status={inv.uiStatus as HwStatus} customWord={inv.uiLabel} />
                         </td>
                         <td className="px-5 py-4 text-right whitespace-nowrap space-x-2">
                           <button
-                            onClick={() => openReceipt(inv.id)}
+                            onClick={() => setReceipt(inv)}
                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-800"
                           >
                             <Printer className="w-3.5 h-3.5" />
                             Receipt
                           </button>
-                          {inv.dueEtb > 0.01 && (
+                          {role === 'admin' && inv.dueEtb > 0.01 && (
                             <button
                               onClick={() => setPayTarget(inv)}
                               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-slate-800 text-white text-xs font-semibold"
                             >
                               <CreditCard className="w-3.5 h-3.5" />
-                              {role === 'admin' ? 'Mark paid' : 'Pay'}
+                              Mark paid
                             </button>
+                          )}
+                          {role === 'customer' && inv.dueEtb > 0.01 && (
+                            <span className="text-xs text-slate-500">Contact billing to pay</span>
                           )}
                         </td>
                       </tr>
@@ -242,7 +233,7 @@ export const HwBilling: React.FC<HwBillingProps> = ({ role, onGoToOrders }) => {
         </>
       )}
 
-      {payTarget && (
+      {payTarget && role === 'admin' && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
           <form onSubmit={handlePaySubmit} className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
             <h3 className="text-xl font-semibold text-slate-900">Record payment</h3>
@@ -292,15 +283,75 @@ export const HwBilling: React.FC<HwBillingProps> = ({ role, onGoToOrders }) => {
         </div>
       )}
 
-      <InvoiceReceiptModal
-        receipt={receipt}
-        onClose={() => setReceipt(null)}
-        onReceiptUpdated={(next) => setReceipt(next)}
-        onMarkPaid={async (invoiceId) => {
-          await apiFetch(`/hw/billing/${invoiceId}/pay`, { method: 'POST', body: JSON.stringify({}) });
-          await load();
-        }}
-      />
+      {receipt && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+          <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-6 shadow-xl space-y-5">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">ACCTS Receipt</p>
+                <h3 className="text-2xl font-semibold text-slate-900 tabular-nums mt-0.5">{receipt.invoiceNumber}</h3>
+              </div>
+              <button onClick={() => setReceipt(null)} className="p-1 text-slate-500 hover:text-slate-900" aria-label="Close receipt">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="border-y border-slate-200 py-4 space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-slate-500">Customer</span>
+                <span className="font-semibold text-slate-900">{receipt.customerName}</span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-slate-500">Item</span>
+                <span className="text-slate-800 text-right">{receipt.description}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">Status</span>
+                <StatusLabel status={receipt.uiStatus as HwStatus} customWord={receipt.uiLabel} />
+              </div>
+            </div>
+
+            <div className="space-y-2 text-sm tabular-nums">
+              <div className="flex justify-between">
+                <span className="text-slate-600">Subtotal</span>
+                <span>{formatEtbExact(receipt.subtotalEtb)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600">VAT (15%)</span>
+                <span>{formatEtbExact(receipt.vatEtb)}</span>
+              </div>
+              <div className="flex justify-between text-base font-semibold text-slate-900 pt-2 border-t border-slate-200">
+                <span>Total (ETB)</span>
+                <span>{formatEtbExact(receipt.totalEtb)}</span>
+              </div>
+              <div className="flex justify-between text-emerald-700">
+                <span>Paid</span>
+                <span>{formatEtbExact(receipt.paidEtb)}</span>
+              </div>
+              <div className="flex justify-between font-semibold text-slate-900">
+                <span>Balance due</span>
+                <span>{formatEtbExact(receipt.dueEtb)}</span>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-3 pt-2 print:hidden">
+              <button
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                <Printer className="w-4 h-4" />
+                Print receipt
+              </button>
+              <button
+                onClick={() => setReceipt(null)}
+                className="px-5 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

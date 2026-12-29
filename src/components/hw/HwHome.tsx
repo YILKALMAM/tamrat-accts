@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { apiFetch } from '../../lib/api';
+import {
+  getBillingSummary,
+  isExampleDataSeeded,
+  listAlerts,
+  listOrders,
+  listServers,
+  resolveAlert,
+  seedExampleHardwareData,
+  statusFromPct,
+} from '../../lib/firestoreStore';
+import { parseUserFriendlyError } from '../../lib/firebase';
 import {
   EmptyState,
   ErrorNotice,
@@ -16,13 +26,21 @@ import {
 import { Cpu, MemoryStick, HardDrive, Network, ArrowRight, Check } from 'lucide-react';
 
 interface HwHomeProps {
+  uid: string;
   role: 'admin' | 'customer';
+  displayName: string;
   onNavigate: (page: string) => void;
 }
 
-export const HwHome: React.FC<HwHomeProps> = ({ role, onNavigate }) => {
+function safePct(used: number, total: number): number | null {
+  if (!total || total <= 0) return null;
+  return Math.min(100, Math.round((used / total) * 100));
+}
+
+export const HwHome: React.FC<HwHomeProps> = ({ uid, role, displayName, onNavigate }) => {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [seeding, setSeeding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -30,10 +48,87 @@ export const HwHome: React.FC<HwHomeProps> = ({ role, onNavigate }) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch('/hw/dashboard');
-      setData(res);
-    } catch (err: any) {
-      setError(err?.message || 'Could not load Home. Refresh the page and try again.');
+      if (role === 'customer') {
+        const [orders, billing] = await Promise.all([
+          listOrders(uid, 'customer'),
+          getBillingSummary(uid, 'customer'),
+        ]);
+        const activeOrReserved = (orders || []).filter((o: any) => o.step !== 'released');
+        const resources = activeOrReserved.reduce(
+          (acc: any, o: any) => ({
+            vcpu: acc.vcpu + Number(o.vcpuAllocated || 0),
+            ramGb: acc.ramGb + Number(o.ramGbAllocated || 0),
+            storageGb: acc.storageGb + Number(o.storageGbAllocated || 0),
+            bandwidthMbps: acc.bandwidthMbps + Number(o.bandwidthMbpsAllocated || 0),
+          }),
+          { vcpu: 0, ramGb: 0, storageGb: 0, bandwidthMbps: 0 }
+        );
+        const due = billing?.summary?.totalDueEtb || 0;
+        const overdue = billing?.summary?.overdueCount || 0;
+        const invCount = billing?.summary?.totalInvoices || 0;
+        const paymentStatus: HwStatus = overdue > 0 ? 'problem' : due > 0 ? 'warning' : invCount > 0 ? 'good' : 'no_data';
+        setData({
+          role: 'customer',
+          customerName: displayName,
+          resources,
+          amountDueEtb: due,
+          paymentStatus,
+          recentOrders: (orders || []).slice(0, 5),
+        });
+        return;
+      }
+
+      const [servers, alerts, orders, billing, seeded] = await Promise.all([
+        listServers(),
+        listAlerts(),
+        listOrders(uid, 'admin'),
+        getBillingSummary(uid, 'admin'),
+        isExampleDataSeeded(),
+      ]);
+
+      const srvList = servers || [];
+      const running = srvList.filter((s: any) => Boolean(s.isRunning));
+      const totals = running.reduce(
+        (acc: any, s: any) => ({
+          totalVcpu: acc.totalVcpu + Number(s.totalVcpu || 0),
+          usedVcpu: acc.usedVcpu + Number(s.usedVcpu || 0),
+          totalRam: acc.totalRam + Number(s.totalRamGb || 0),
+          usedRam: acc.usedRam + Number(s.usedRamGb || 0),
+          totalStorage: acc.totalStorage + Number(s.totalStorageGb || 0),
+          usedStorage: acc.usedStorage + Number(s.usedStorageGb || 0),
+          totalBw: acc.totalBw + Number(s.totalBandwidthMbps || 0),
+          usedBw: acc.usedBw + Number(s.usedBandwidthMbps || 0),
+        }),
+        { totalVcpu: 0, usedVcpu: 0, totalRam: 0, usedRam: 0, totalStorage: 0, usedStorage: 0, totalBw: 0, usedBw: 0 }
+      );
+
+      const cpuPct = safePct(totals.usedVcpu, totals.totalVcpu);
+      const ramPct = safePct(totals.usedRam, totals.totalRam);
+      const storagePct = safePct(totals.usedStorage, totals.totalStorage);
+      const networkPct = safePct(totals.usedBw, totals.totalBw);
+
+      const ordList = orders || [];
+      setData({
+        role: 'admin',
+        serverCount: srvList.length,
+        runningServerCount: running.length,
+        seeded,
+        hasExampleData: srvList.some((s: any) => s.isExample) || (alerts || []).some((a: any) => a.isExample),
+        summary: {
+          activeOrders: ordList.filter((o: any) => o.step === 'active').length,
+          collectedEtb: billing?.summary?.totalPaidEtb || 0,
+        },
+        cards: {
+          cpu: { label: 'CPU', pct: cpuPct, used: totals.usedVcpu, free: Math.max(0, totals.totalVcpu - totals.usedVcpu), status: statusFromPct(cpuPct) },
+          ram: { label: 'RAM', pct: ramPct, used: totals.usedRam, free: Math.max(0, totals.totalRam - totals.usedRam), status: statusFromPct(ramPct) },
+          storage: { label: 'Storage', pct: storagePct, used: totals.usedStorage, free: Math.max(0, totals.totalStorage - totals.usedStorage), status: statusFromPct(storagePct) },
+          network: { label: 'Network', pct: networkPct, used: totals.usedBw, free: Math.max(0, totals.totalBw - totals.usedBw), status: statusFromPct(networkPct) },
+        },
+        alerts: alerts || [],
+        recentOrders: ordList.slice(0, 6),
+      });
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not load Home. Refresh the page and try again.'));
     } finally {
       setLoading(false);
     }
@@ -41,16 +136,30 @@ export const HwHome: React.FC<HwHomeProps> = ({ role, onNavigate }) => {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [uid, role]);
 
   const handleResolve = async (alertId: string) => {
     setError(null);
     try {
-      await apiFetch(`/hw/alerts/${alertId}/resolve`, { method: 'POST' });
+      await resolveAlert(alertId);
       setNotice('Alert marked as done.');
       await load();
-    } catch (err: any) {
-      setError(err?.message || 'Could not update the alert. Try again.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not update the alert. Try again.'));
+    }
+  };
+
+  const handleLoadExample = async () => {
+    setSeeding(true);
+    setError(null);
+    try {
+      await seedExampleHardwareData(uid);
+      setNotice('Example servers, packages, alerts, customers, help articles, and assistants are now loaded.');
+      await load();
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not load example data. Make sure you are signed in as an administrator.'));
+    } finally {
+      setSeeding(false);
     }
   };
 
@@ -226,6 +335,15 @@ export const HwHome: React.FC<HwHomeProps> = ({ role, onNavigate }) => {
 
       <ErrorNotice message={error} onDismiss={() => setError(null)} />
       <SuccessNotice message={notice} onDismiss={() => setNotice(null)} />
+
+      {data.serverCount === 0 && !data.seeded && (
+        <EmptyState
+          title="Your cloud database is ready"
+          description="Load sample Ethiopian data center servers, packages, alerts, customers, help guides, and assistants labelled Example, or add your own servers directly."
+          actionLabel={seeding ? 'Loading example data...' : 'Load example data'}
+          onAction={handleLoadExample}
+        />
+      )}
 
       {/* Four large resource cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">

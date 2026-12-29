@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
 import {
   Bot,
   Box,
@@ -13,9 +14,10 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { apiFetch, setSessionToken } from './lib/api';
-import type { AuthStatus, AuthUser } from './types/platform';
-import { AuthGate } from './components/AuthGate';
+import { auth, testConnection, parseUserFriendlyError } from './lib/firebase';
+import { syncUserProfile, type AppRole } from './lib/firestoreStore';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { FirebaseAuthScreen } from './components/FirebaseAuthScreen';
 import { HwHome } from './components/hw/HwHome';
 import { HwServers } from './components/hw/HwServers';
 import { HwPackages } from './components/hw/HwPackages';
@@ -24,6 +26,7 @@ import { HwCustomers } from './components/hw/HwCustomers';
 import { HwBilling } from './components/hw/HwBilling';
 import { HwSupport } from './components/hw/HwSupport';
 import { HwAssistants } from './components/hw/HwAssistants';
+import { ErrorNotice } from './components/hw/shared';
 
 type AdminPage = 'home' | 'servers' | 'packages' | 'orders' | 'customers' | 'billing' | 'support' | 'assistants';
 type CustomerPage = 'home' | 'buy_packages' | 'my_resources' | 'bills' | 'help';
@@ -33,6 +36,13 @@ interface NavItem {
   key: ActivePage;
   label: string;
   icon: React.FC<{ className?: string }>;
+}
+
+interface SessionUser {
+  uid: string;
+  role: AppRole;
+  displayName: string;
+  email: string;
 }
 
 const ADMIN_MENU: NavItem[] = [
@@ -54,44 +64,55 @@ const CUSTOMER_MENU: NavItem[] = [
   { key: 'help', label: 'Help', icon: LifeBuoy },
 ];
 
-export default function App() {
-  const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
-  const [user, setUser] = useState<AuthUser | null>(null);
+function AppShell() {
+  const [authReady, setAuthReady] = useState(false);
+  const [sessionUser, setSessionUser] = useState<SessionUser | null>(null);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [page, setPage] = useState<ActivePage>('home');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    // Enforce clean light mode canvas matching white cards on light grey background
     document.documentElement.classList.remove('dark');
-    apiFetch<AuthStatus>('/auth/status')
-      .then(setAuthStatus)
-      .catch(() =>
-        setAuthStatus({
-          adminClaimed: false,
-          envPasscodeConfigured: false,
-          platformName: 'ACCTS',
-        })
-      );
-  }, []);
+    const unsubscribe = onAuthStateChanged(auth, async (fbUser) => {
+      setAuthError(null);
+      if (!fbUser) {
+        setSessionUser(null);
+        setAuthReady(true);
+        return;
+      }
 
-  useEffect(() => {
-    if (user) {
-      setPage('home');
-    }
-  }, [user]);
+      try {
+        await testConnection();
+        const profile = await syncUserProfile(fbUser);
+        setSessionUser({
+          uid: fbUser.uid,
+          role: profile.role,
+          displayName: profile.displayName,
+          email: profile.email,
+        });
+        setPage('home');
+      } catch (err) {
+        setAuthError(parseUserFriendlyError(err, 'Could not load your account profile. Refresh the page and try again.'));
+        setSessionUser(null);
+      } finally {
+        setAuthReady(true);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
 
   const handleLogout = async () => {
     try {
-      await apiFetch('/auth/logout', { method: 'POST' });
+      await signOut(auth);
     } catch {
-      // ignore sign-out network errors
+      // ignore sign-out errors
     }
-    setSessionToken(null);
-    setUser(null);
+    setSessionUser(null);
     setMobileMenuOpen(false);
+    setPage('home');
   };
 
-  if (!authStatus) {
+  if (!authReady) {
     return (
       <div className="min-h-screen bg-[#F3F4F6] flex items-center justify-center p-6">
         <p className="text-sm font-medium text-slate-600">Loading ACCTS...</p>
@@ -99,11 +120,35 @@ export default function App() {
     );
   }
 
-  if (!user) {
-    return <AuthGate authStatus={authStatus} onAuthenticated={setUser} theme="light" />;
+  if (authError && !sessionUser) {
+    return (
+      <div className="min-h-screen bg-[#F3F4F6] flex items-center justify-center p-6">
+        <div className="max-w-md w-full space-y-4">
+          <ErrorNotice message={authError} />
+          <div className="flex gap-3 justify-center">
+            <button
+              onClick={() => window.location.reload()}
+              className="px-5 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold"
+            >
+              Try again
+            </button>
+            <button
+              onClick={handleLogout}
+              className="px-5 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
-  const isCustomer = user.scope === 'customer';
+  if (!sessionUser) {
+    return <FirebaseAuthScreen />;
+  }
+
+  const isCustomer = sessionUser.role === 'customer';
   const menu = isCustomer ? CUSTOMER_MENU : ADMIN_MENU;
 
   const navigate = (next: string) => {
@@ -116,15 +161,47 @@ export default function App() {
     if (isCustomer) {
       switch (page) {
         case 'buy_packages':
-          return <HwPackages role="customer" onOrderCreated={() => navigate('my_resources')} />;
+          return (
+            <HwPackages
+              uid={sessionUser.uid}
+              role="customer"
+              displayName={sessionUser.displayName}
+              onOrderCreated={() => navigate('my_resources')}
+            />
+          );
         case 'my_resources':
-          return <HwOrders role="customer" onGoToPackages={() => navigate('buy_packages')} />;
+          return (
+            <HwOrders
+              uid={sessionUser.uid}
+              role="customer"
+              onGoToPackages={() => navigate('buy_packages')}
+            />
+          );
         case 'bills':
-          return <HwBilling role="customer" onGoToOrders={() => navigate('my_resources')} />;
+          return (
+            <HwBilling
+              uid={sessionUser.uid}
+              role="customer"
+              onGoToOrders={() => navigate('my_resources')}
+            />
+          );
         case 'help':
-          return <HwSupport role="customer" />;
+          return (
+            <HwSupport
+              uid={sessionUser.uid}
+              role="customer"
+              displayName={sessionUser.displayName}
+            />
+          );
         default:
-          return <HwHome role="customer" onNavigate={navigate} />;
+          return (
+            <HwHome
+              uid={sessionUser.uid}
+              role="customer"
+              displayName={sessionUser.displayName}
+              onNavigate={navigate}
+            />
+          );
       }
     }
 
@@ -132,19 +209,51 @@ export default function App() {
       case 'servers':
         return <HwServers />;
       case 'packages':
-        return <HwPackages role="admin" onOrderCreated={() => navigate('orders')} />;
+        return (
+          <HwPackages
+            uid={sessionUser.uid}
+            role="admin"
+            displayName={sessionUser.displayName}
+            onOrderCreated={() => navigate('orders')}
+          />
+        );
       case 'orders':
-        return <HwOrders role="admin" onGoToPackages={() => navigate('packages')} />;
+        return (
+          <HwOrders
+            uid={sessionUser.uid}
+            role="admin"
+            onGoToPackages={() => navigate('packages')}
+          />
+        );
       case 'customers':
         return <HwCustomers onGoToOrders={() => navigate('orders')} />;
       case 'billing':
-        return <HwBilling role="admin" onGoToOrders={() => navigate('orders')} />;
+        return (
+          <HwBilling
+            uid={sessionUser.uid}
+            role="admin"
+            onGoToOrders={() => navigate('orders')}
+          />
+        );
       case 'support':
-        return <HwSupport role="admin" />;
+        return (
+          <HwSupport
+            uid={sessionUser.uid}
+            role="admin"
+            displayName={sessionUser.displayName}
+          />
+        );
       case 'assistants':
         return <HwAssistants />;
       default:
-        return <HwHome role="admin" onNavigate={navigate} />;
+        return (
+          <HwHome
+            uid={sessionUser.uid}
+            role="admin"
+            displayName={sessionUser.displayName}
+            onNavigate={navigate}
+          />
+        );
     }
   };
 
@@ -200,8 +309,8 @@ export default function App() {
 
       <div className="p-4 border-t border-slate-200 space-y-3">
         <div className="px-2">
-          <p className="text-sm font-semibold text-slate-900 truncate">{user.fullName}</p>
-          <p className="text-xs text-slate-500 truncate">{user.email}</p>
+          <p className="text-sm font-semibold text-slate-900 truncate">{sessionUser.displayName}</p>
+          <p className="text-xs text-slate-500 truncate">{sessionUser.email}</p>
         </div>
         <button
           onClick={handleLogout}
@@ -252,5 +361,13 @@ export default function App() {
         </main>
       </div>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AppShell />
+    </ErrorBoundary>
   );
 }

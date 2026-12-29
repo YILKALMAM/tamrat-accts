@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { apiFetch } from '../../lib/api';
+import {
+  createServer,
+  deleteServer,
+  getServerDetail,
+  listServers,
+  toggleServerRunning,
+} from '../../lib/firestoreStore';
+import { parseUserFriendlyError } from '../../lib/firebase';
 import {
   ConfirmModal,
   EmptyState,
@@ -34,7 +41,6 @@ export const HwServers: React.FC = () => {
   const [form, setForm] = useState({
     name: '',
     location: 'Addis Ababa · Bole Data Center',
-    environment: 'production',
     totalVcpu: '32',
     totalRamGb: '128',
     totalStorageGb: '4000',
@@ -48,10 +54,10 @@ export const HwServers: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch('/hw/servers');
-      setServers(res.servers || []);
-    } catch (err: any) {
-      setError(err?.message || 'Could not load servers. Refresh the page and try again.');
+      const list = await listServers();
+      setServers(list || []);
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not load servers. Refresh the page and try again.'));
     } finally {
       setLoading(false);
     }
@@ -60,11 +66,11 @@ export const HwServers: React.FC = () => {
   const loadDetail = async (id: string) => {
     setError(null);
     try {
-      const res = await apiFetch(`/hw/servers/${id}`);
+      const res = await getServerDetail(id);
       setDetail(res);
       setSelectedId(id);
-    } catch (err: any) {
-      setError(err?.message || 'Could not open server details.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not open server details.'));
     }
   };
 
@@ -77,23 +83,18 @@ export const HwServers: React.FC = () => {
     setSaving(true);
     setError(null);
     try {
-      await apiFetch('/hw/servers', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: form.name,
-          location: form.location,
-          environment: form.environment,
-          totalVcpu: Number(form.totalVcpu),
-          totalRamGb: Number(form.totalRamGb),
-          totalStorageGb: Number(form.totalStorageGb),
-          totalBandwidthMbps: Number(form.totalBandwidthMbps),
-        }),
+      await createServer({
+        name: form.name,
+        location: form.location,
+        totalVcpu: Number(form.totalVcpu),
+        totalRamGb: Number(form.totalRamGb),
+        totalStorageGb: Number(form.totalStorageGb),
+        totalBandwidthMbps: Number(form.totalBandwidthMbps),
       });
       setShowAdd(false);
       setForm({
         name: '',
         location: 'Addis Ababa · Bole Data Center',
-        environment: 'production',
         totalVcpu: '32',
         totalRamGb: '128',
         totalStorageGb: '4000',
@@ -101,8 +102,8 @@ export const HwServers: React.FC = () => {
       });
       setNotice('New server added.');
       await loadList();
-    } catch (err: any) {
-      setError(err?.message || 'Could not add the server.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not add the server.'));
     } finally {
       setSaving(false);
     }
@@ -111,12 +112,12 @@ export const HwServers: React.FC = () => {
   const handleStart = async (s: any) => {
     setError(null);
     try {
-      await apiFetch(`/hw/servers/${s.id}/start`, { method: 'POST' });
+      await toggleServerRunning(s.id, true);
       setNotice(`${s.name} is now running.`);
       await loadList();
       if (selectedId === s.id) await loadDetail(s.id);
-    } catch (err: any) {
-      setError(err?.message || 'Could not start the server.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not start the server.'));
     }
   };
 
@@ -126,20 +127,20 @@ export const HwServers: React.FC = () => {
     setError(null);
     try {
       if (confirmState.type === 'stop') {
-        await apiFetch(`/hw/servers/${confirmState.server.id}/stop`, { method: 'POST' });
+        await toggleServerRunning(confirmState.server.id, false);
         setNotice(`${confirmState.server.name} has been stopped.`);
         await loadList();
         if (selectedId === confirmState.server.id) await loadDetail(confirmState.server.id);
       } else {
-        await apiFetch(`/hw/servers/${confirmState.server.id}`, { method: 'DELETE' });
+        await deleteServer(confirmState.server.id);
         setNotice(`${confirmState.server.name} has been deleted.`);
         setSelectedId(null);
         setDetail(null);
         await loadList();
       }
       setConfirmState(null);
-    } catch (err: any) {
-      setError(err?.message || 'Action failed. Check if any orders still use this server.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Action failed. Check if any orders still use this server.'));
       setConfirmState(null);
     } finally {
       setBusy(false);
@@ -173,7 +174,6 @@ export const HwServers: React.FC = () => {
             </div>
             <p className="text-sm text-slate-600 mt-1">
               {s.location} · {s.isRunning ? 'Running' : 'Stopped'}
-              {s.lastCheckedDual?.ethiopian ? ` · Last check ${s.lastCheckedDual.ethiopian}` : ''}
             </p>
           </div>
           <div className="flex items-center gap-2">

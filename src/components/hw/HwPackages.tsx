@@ -1,5 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { apiFetch } from '../../lib/api';
+import {
+  createOrder,
+  deletePackage,
+  listCustomersSummary,
+  listPackages,
+  upsertPackage,
+} from '../../lib/firestoreStore';
+import { parseUserFriendlyError } from '../../lib/firebase';
 import {
   ConfirmModal,
   EmptyState,
@@ -13,7 +20,9 @@ import {
 import { Plus, Pencil, Trash2, X } from 'lucide-react';
 
 interface HwPackagesProps {
+  uid: string;
   role: 'admin' | 'customer';
+  displayName: string;
   onOrderCreated?: () => void;
 }
 
@@ -49,7 +58,7 @@ const emptyForm = {
   slaText: '99.9% uptime target',
 };
 
-export const HwPackages: React.FC<HwPackagesProps> = ({ role, onOrderCreated }) => {
+export const HwPackages: React.FC<HwPackagesProps> = ({ uid, role, displayName, onOrderCreated }) => {
   const [packages, setPackages] = useState<any[]>([]);
   const [customers, setCustomers] = useState<any[]>([]);
   const [tab, setTab] = useState('all');
@@ -63,7 +72,7 @@ export const HwPackages: React.FC<HwPackagesProps> = ({ role, onOrderCreated }) 
   const [saving, setSaving] = useState(false);
 
   const [choosePkg, setChoosePkg] = useState<any | null>(null);
-  const [chosenCustomerId, setChosenCustomerId] = useState('cust_meridian');
+  const [chosenCustomerId, setChosenCustomerId] = useState('');
   const [ordering, setOrdering] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
@@ -73,17 +82,18 @@ export const HwPackages: React.FC<HwPackagesProps> = ({ role, onOrderCreated }) 
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch('/hw/packages');
-      setPackages(res.packages || []);
+      const pkgs = await listPackages(role);
+      setPackages(pkgs || []);
       if (role === 'admin') {
-        const custRes = await apiFetch('/hw/customers');
-        setCustomers(custRes.customers || []);
-        if (custRes.customers?.length && !chosenCustomerId) {
-          setChosenCustomerId(custRes.customers[0].id);
+        const custs = await listCustomersSummary();
+        const list = custs || [];
+        setCustomers(list);
+        if (list.length > 0 && !chosenCustomerId) {
+          setChosenCustomerId(list[0].id);
         }
       }
-    } catch (err: any) {
-      setError(err?.message || 'Could not load packages. Refresh the page and try again.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not load packages. Refresh the page and try again.'));
     } finally {
       setLoading(false);
     }
@@ -137,16 +147,16 @@ export const HwPackages: React.FC<HwPackagesProps> = ({ role, onOrderCreated }) 
         overagePriceEtb: Number(form.overagePriceEtb),
       };
       if (editPkg) {
-        await apiFetch(`/hw/packages/${editPkg.id}`, { method: 'PUT', body: JSON.stringify(payload) });
+        await upsertPackage(payload, editPkg.id);
         setNotice(`${form.name} has been updated.`);
       } else {
-        await apiFetch('/hw/packages', { method: 'POST', body: JSON.stringify(payload) });
+        await upsertPackage(payload);
         setNotice(`${form.name} has been added.`);
       }
       setShowForm(false);
       await load();
-    } catch (err: any) {
-      setError(err?.message || 'Could not save the package. Check all fields and try again.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not save the package. Check all fields and try again.'));
     } finally {
       setSaving(false);
     }
@@ -157,18 +167,21 @@ export const HwPackages: React.FC<HwPackagesProps> = ({ role, onOrderCreated }) 
     setOrdering(true);
     setError(null);
     try {
-      await apiFetch('/hw/orders', {
-        method: 'POST',
-        body: JSON.stringify({
-          packageId: choosePkg.id,
-          ...(role === 'admin' ? { customerId: chosenCustomerId } : {}),
-        }),
-      });
+      let targetUid = uid;
+      let targetName = displayName;
+      if (role === 'admin' && customers.length > 0) {
+        const picked = customers.find((c) => c.id === chosenCustomerId) || customers[0];
+        if (picked) {
+          targetUid = picked.ownerUid || uid;
+          targetName = picked.name;
+        }
+      }
+      await createOrder(targetUid, targetName, choosePkg);
       setNotice(`Order placed for ${choosePkg.name}. It is now waiting at step 1 (Ordered).`);
       setChoosePkg(null);
       if (onOrderCreated) onOrderCreated();
-    } catch (err: any) {
-      setError(err?.message || 'Could not place the order. Refresh and try again.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not place the order. Refresh and try again.'));
     } finally {
       setOrdering(false);
     }
@@ -179,16 +192,16 @@ export const HwPackages: React.FC<HwPackagesProps> = ({ role, onOrderCreated }) 
     setDeleting(true);
     setError(null);
     try {
-      const res = await apiFetch(`/hw/packages/${deleteTarget.id}`, { method: 'DELETE' });
+      const res = await deletePackage(deleteTarget.id);
       setNotice(
-        res.archived
+        res?.archived
           ? `${deleteTarget.name} was archived because past orders reference it.`
           : `${deleteTarget.name} was deleted.`
       );
       setDeleteTarget(null);
       await load();
-    } catch (err: any) {
-      setError(err?.message || 'Could not delete this package.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not delete this package.'));
       setDeleteTarget(null);
     } finally {
       setDeleting(false);
@@ -352,7 +365,7 @@ export const HwPackages: React.FC<HwPackagesProps> = ({ role, onOrderCreated }) 
               This will create a new order at step 1 (<strong>Ordered</strong>). Price:{' '}
               <strong className="tabular-nums">{formatEtb(choosePkg.priceEtb)}</strong> per month before 15% VAT.
             </p>
-            {role === 'admin' && (
+            {role === 'admin' && customers.length > 0 && (
               <label className="block text-sm">
                 <span className="font-medium text-slate-700">Customer</span>
                 <select

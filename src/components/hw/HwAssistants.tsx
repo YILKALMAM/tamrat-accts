@@ -1,7 +1,67 @@
 import React, { useEffect, useState } from 'react';
-import { apiFetch } from '../../lib/api';
-import { ConfirmModal, EmptyState, ErrorNotice, StatusLabel, SuccessNotice, type HwStatus } from './shared';
+import {
+  getBillingSummary,
+  getSupportData,
+  listAlerts,
+  listAssistants,
+  listCustomersSummary,
+  listOrders,
+  listPackages,
+  listServers,
+  recordAssistantSummary,
+  toggleAssistant,
+} from '../../lib/firestoreStore';
+import { parseUserFriendlyError } from '../../lib/firebase';
+import { ConfirmModal, EmptyState, ErrorNotice, StatusLabel, SuccessNotice, formatEtb, type HwStatus } from './shared';
 import { Play, Square, X } from 'lucide-react';
+
+async function runLiveCheckForAssistant(key: string): Promise<string> {
+  const [servers, alerts, orders, billing, customers, packages, support] = await Promise.all([
+    listServers(),
+    listAlerts(),
+    listOrders('', 'admin'),
+    getBillingSummary('', 'admin'),
+    listCustomersSummary(),
+    listPackages('admin'),
+    getSupportData('', 'admin'),
+  ]);
+
+  const srvList = servers || [];
+  const running = srvList.filter((s: any) => s.isRunning);
+  const problemSrvs = srvList.filter((s: any) => s.status === 'problem').map((s: any) => s.name);
+  const warningSrvs = srvList.filter((s: any) => s.status === 'warning').map((s: any) => s.name);
+  const openAlerts = alerts || [];
+  const ordList = orders || [];
+  const activeOrders = ordList.filter((o: any) => o.step === 'active').length;
+  const waitingOrders = ordList.filter((o: any) => ['ordered', 'checked', 'approved', 'setup'].includes(o.step)).length;
+  const dueEtb = billing?.summary?.totalDueEtb || 0;
+  const paidEtb = billing?.summary?.totalPaidEtb || 0;
+  const openTickets = (support?.tickets || []).filter((t: any) => t.status !== 'resolved').length;
+
+  switch (key) {
+    case 'hardware_orchestration':
+      return `${running.length} of ${srvList.length} servers running. ${openAlerts.length} alert(s) open.` +
+        (problemSrvs.length ? ` Problem on: ${problemSrvs.join(', ')}.` : '') +
+        (warningSrvs.length ? ` Warning on: ${warningSrvs.join(', ')}.` : '') +
+        (!problemSrvs.length && !warningSrvs.length && running.length > 0 ? ' All running servers look good.' : '');
+    case 'business_intelligence':
+      return `${paidEtb > 0 ? formatEtb(paidEtb) : 'ETB 0'} collected, ${formatEtb(dueEtb)} due across ${billing?.summary?.totalInvoices || 0} invoice(s). ${activeOrders} active order(s), ${waitingOrders} waiting.`;
+    case 'customer_intelligence': {
+      const dueCustomers = (customers || []).filter((c: any) => c.amountDueEtb > 0);
+      return `${(customers || []).length} customer(s) tracked. ${dueCustomers.length} with open balances.`;
+    }
+    case 'commercial_optimization':
+      return `${(packages || []).length} active package(s) configured across Compute, Storage, Connectivity, and Bundles.`;
+    case 'customer_support_rag':
+      return `${(support?.articles || []).length} help article(s) indexed and ${openTickets} open support ticket(s).`;
+    case 'security_fraud':
+      return `Google Sign-In verification active. ${openTickets} ticket(s) waiting and ${openAlerts.length} server alert(s) open.`;
+    case 'ai_infrastructure':
+      return `${srvList.filter((s: any) => !s.isRunning).length} standby/stopped server(s) ready for backup or expansion.`;
+    default:
+      return `Summary: ${running.length}/${srvList.length} servers running, ${activeOrders} active orders, ${openAlerts.length} alerts, ${openTickets} open tickets, ${formatEtb(dueEtb)} due.`;
+  }
+}
 
 export const HwAssistants: React.FC = () => {
   const [assistants, setAssistants] = useState<any[]>([]);
@@ -20,10 +80,16 @@ export const HwAssistants: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch('/hw/assistants');
-      setAssistants(res.assistants || []);
-    } catch (err: any) {
-      setError(err?.message || 'Could not load AI Assistants. Refresh the page and try again.');
+      const list = await listAssistants();
+      setAssistants(
+        (list || []).map((a: any) => ({
+          ...a,
+          status: a.isRunning ? 'good' : 'no_data',
+          statusLabel: a.isRunning ? 'Running' : 'Paused',
+        }))
+      );
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not load AI Assistants. Refresh the page and try again.'));
     } finally {
       setLoading(false);
     }
@@ -37,14 +103,11 @@ export const HwAssistants: React.FC = () => {
     setBusyKey(a.key);
     setError(null);
     try {
-      await apiFetch(`/hw/assistants/${a.key}/toggle`, {
-        method: 'POST',
-        body: JSON.stringify({ running: true }),
-      });
+      await toggleAssistant(a.key, true);
       setNotice(`${a.name} is now running.`);
       await load();
-    } catch (err: any) {
-      setError(err?.message || 'Could not start this assistant.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not start this assistant.'));
     } finally {
       setBusyKey(null);
     }
@@ -55,15 +118,12 @@ export const HwAssistants: React.FC = () => {
     setBusyKey(stopTarget.key);
     setError(null);
     try {
-      await apiFetch(`/hw/assistants/${stopTarget.key}/toggle`, {
-        method: 'POST',
-        body: JSON.stringify({ running: false }),
-      });
+      await toggleAssistant(stopTarget.key, false);
       setNotice(`${stopTarget.name} is now paused.`);
       setStopTarget(null);
       await load();
-    } catch (err: any) {
-      setError(err?.message || 'Could not pause this assistant.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not pause this assistant.'));
       setStopTarget(null);
     } finally {
       setBusyKey(null);
@@ -77,15 +137,12 @@ export const HwAssistants: React.FC = () => {
     setRunResult(null);
     setError(null);
     try {
-      const res = await apiFetch(`/hw/assistants/${runTarget.key}/run`, {
-        method: 'POST',
-        body: JSON.stringify({ question: runQuestion }),
-      });
-      const out = res.result?.response || res.result?.summary || res.result?.answer || res.result?.standardizedReportMarkdown || 'Check finished successfully.';
-      setRunResult(typeof out === 'string' ? out : JSON.stringify(out, null, 2));
+      const summary = await runLiveCheckForAssistant(runTarget.key);
+      await recordAssistantSummary(runTarget.key, summary);
+      setRunResult(summary);
       await load();
-    } catch (err: any) {
-      setError(err?.message || 'The assistant could not complete this check. Try again in a moment.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'The assistant could not complete this check. Try again in a moment.'));
     } finally {
       setRunningCheck(false);
     }
@@ -106,7 +163,7 @@ export const HwAssistants: React.FC = () => {
         <div>
           <h1 className="text-3xl font-semibold tracking-tight text-slate-900">AI Assistants</h1>
           <p className="text-sm text-slate-600 mt-1">
-            See what each assistant does, whether it is running, and its recent actions.
+            See what each assistant does, whether it is running, and its latest live check.
           </p>
         </div>
         <button
@@ -128,7 +185,10 @@ export const HwAssistants: React.FC = () => {
           ))}
         </div>
       ) : assistants.length === 0 ? (
-        <EmptyState title="No assistants found" description="Refresh the page to reload your assistant list." />
+        <EmptyState
+          title="No assistants found"
+          description="Load example data from the Home page to initialize the helper assistant cards."
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {assistants.map((a) => (
@@ -144,19 +204,10 @@ export const HwAssistants: React.FC = () => {
                 <p className="text-sm text-slate-600 mt-2 leading-relaxed">{a.whatItDoes}</p>
 
                 <div className="mt-4 pt-4 border-t border-slate-100">
-                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Recent actions</p>
-                  {a.recentActions.length === 0 ? (
-                    <p className="text-xs text-slate-500 mt-2">No actions recorded yet.</p>
-                  ) : (
-                    <ul className="mt-2 space-y-2">
-                      {a.recentActions.slice(0, 3).map((act: any, idx: number) => (
-                        <li key={act.id || idx} className="text-xs text-slate-700 flex items-start justify-between gap-3">
-                          <span className="line-clamp-2">{act.summary}</span>
-                          <span className="text-slate-400 whitespace-nowrap shrink-0">{act.statusLabel}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide">Latest action</p>
+                  <p className="text-xs text-slate-700 mt-2 leading-relaxed">
+                    {a.lastSummary || 'No checks run yet.'}
+                  </p>
                 </div>
               </div>
 
@@ -211,7 +262,7 @@ export const HwAssistants: React.FC = () => {
                 rows={3}
                 value={runQuestion}
                 onChange={(e) => setRunQuestion(e.target.value)}
-                placeholder="Write what you would like this assistant to check..."
+                placeholder="Optional note for this check..."
                 className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
               <div className="flex justify-end gap-3">

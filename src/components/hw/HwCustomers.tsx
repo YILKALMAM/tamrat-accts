@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { apiFetch } from '../../lib/api';
+import { listCustomersSummary } from '../../lib/firestoreStore';
+import { parseUserFriendlyError } from '../../lib/firebase';
 import { EmptyState, ErrorNotice, StatusLabel, formatEtb, type HwStatus } from './shared';
 import { ArrowRight } from 'lucide-react';
 
@@ -18,10 +19,10 @@ export const HwCustomers: React.FC<HwCustomersProps> = ({ onGoToOrders }) => {
       setLoading(true);
       setError(null);
       try {
-        const res = await apiFetch('/hw/customers');
-        setCustomers(res.customers || []);
-      } catch (err: any) {
-        setError(err?.message || 'Could not load customers. Refresh the page and try again.');
+        const list = await listCustomersSummary();
+        setCustomers(list || []);
+      } catch (err) {
+        setError(parseUserFriendlyError(err, 'Could not load customers. Refresh the page and try again.'));
       } finally {
         setLoading(false);
       }
@@ -64,10 +65,14 @@ export const HwCustomers: React.FC<HwCustomersProps> = ({ onGoToOrders }) => {
         <div className="h-64 bg-white border border-slate-200 rounded-xl animate-pulse" />
       ) : filtered.length === 0 ? (
         <EmptyState
-          title="No customers match"
-          description="Try clearing the search box to see every registered customer."
-          actionLabel="Clear search"
-          onAction={() => setSearch('')}
+          title={customers.length === 0 ? 'No customers yet' : 'No customers match'}
+          description={
+            customers.length === 0
+              ? 'Customer organizations appear here once loaded or added to the cloud database.'
+              : 'Try clearing the search box to see every registered customer.'
+          }
+          actionLabel={customers.length === 0 ? undefined : 'Clear search'}
+          onAction={customers.length === 0 ? undefined : () => setSearch('')}
         />
       ) : (
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
@@ -89,10 +94,10 @@ export const HwCustomers: React.FC<HwCustomersProps> = ({ onGoToOrders }) => {
                       <p className="text-xs text-slate-500 mt-0.5">{c.country}</p>
                     </td>
                     <td className="px-5 py-4 text-slate-700">
-                      {c.activePackages.length === 0 ? (
+                      {!c.activePackages || c.activePackages.length === 0 ? (
                         <span className="text-slate-400">No active packages</span>
                       ) : (
-                        c.activePackages.map((p: any) => p.name).join(' · ')
+                        c.activePackages.join(' · ')
                       )}
                     </td>
                     <td className="px-5 py-4 text-right tabular-nums font-medium text-slate-900">

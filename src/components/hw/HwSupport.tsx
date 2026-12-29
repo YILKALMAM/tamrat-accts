@@ -1,13 +1,44 @@
 import React, { useEffect, useState } from 'react';
-import { apiFetch } from '../../lib/api';
+import { createTicket, getSupportData, updateTicketStatus } from '../../lib/firestoreStore';
+import { parseUserFriendlyError } from '../../lib/firebase';
 import { EmptyState, ErrorNotice, StatusLabel, SuccessNotice, type HwStatus } from './shared';
 import { Send, Plus, BookOpen, LifeBuoy, MessageSquare } from 'lucide-react';
 
 interface HwSupportProps {
+  uid: string;
   role: 'admin' | 'customer';
+  displayName: string;
 }
 
-export const HwSupport: React.FC<HwSupportProps> = ({ role }) => {
+function answerFromArticles(question: string, articles: any[]): string {
+  const words = question
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3);
+
+  if (!articles.length) {
+    return 'There are no help articles loaded yet. Please open a support ticket and our team will reply.';
+  }
+
+  let best: { article: any; score: number } | null = null;
+  for (const a of articles) {
+    const haystack = `${a.title} ${a.category} ${a.content}`.toLowerCase();
+    const score = words.reduce((acc, w) => acc + (haystack.includes(w) ? 1 : 0), 0);
+    if (score > 0 && (!best || score > best.score)) {
+      best = { article: a, score };
+    }
+  }
+
+  if (!best) {
+    const titles = articles.slice(0, 3).map((a) => `• ${a.title}`).join('\n');
+    return `I could not find an exact match for that in our help articles.\n\nAvailable guides:\n${titles}\n\nYou can also open a support ticket and our team will help you directly.`;
+  }
+
+  return `From "${best.article.title}" (${best.article.category}):\n\n${best.article.content}`;
+}
+
+export const HwSupport: React.FC<HwSupportProps> = ({ uid, role, displayName }) => {
   const [tab, setTab] = useState<'articles' | 'tickets' | 'chat'>('articles');
   const [articles, setArticles] = useState<any[]>([]);
   const [tickets, setTickets] = useState<any[]>([]);
@@ -25,7 +56,7 @@ export const HwSupport: React.FC<HwSupportProps> = ({ role }) => {
   const [messages, setMessages] = useState<Array<{ from: 'user' | 'assistant'; text: string }>>([
     {
       from: 'assistant',
-      text: 'Hello! Ask me about CPU, RAM, storage, network packages, server problems, or billing in Ethiopian Birr (ETB). I answer from ACCTS help articles.',
+      text: 'Hello! Ask me about CPU, RAM, storage, network packages, or billing in Ethiopian Birr (ETB). I answer directly from ACCTS help articles.',
     },
   ]);
 
@@ -33,12 +64,13 @@ export const HwSupport: React.FC<HwSupportProps> = ({ role }) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiFetch('/hw/support');
-      setArticles(res.articles || []);
-      setTickets(res.tickets || []);
-      if (!selectedArticle && res.articles?.length) setSelectedArticle(res.articles[0]);
-    } catch (err: any) {
-      setError(err?.message || 'Could not load Support. Refresh the page and try again.');
+      const res = await getSupportData(uid, role);
+      const arts = res?.articles || [];
+      setArticles(arts);
+      setTickets(res?.tickets || []);
+      if (!selectedArticle && arts.length) setSelectedArticle(arts[0]);
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not load Support. Refresh the page and try again.'));
     } finally {
       setLoading(false);
     }
@@ -46,21 +78,21 @@ export const HwSupport: React.FC<HwSupportProps> = ({ role }) => {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [uid, role]);
 
   const handleCreateTicket = async (e: React.FormEvent) => {
     e.preventDefault();
     setSendingTicket(true);
     setError(null);
     try {
-      await apiFetch('/hw/support/tickets', { method: 'POST', body: JSON.stringify(ticketForm) });
+      await createTicket(uid, displayName, ticketForm);
       setTicketForm({ subject: '', category: 'Hardware', priority: 'medium', description: '' });
       setShowTicketForm(false);
       setNotice('Your support ticket has been sent.');
       setTab('tickets');
       await load();
-    } catch (err: any) {
-      setError(err?.message || 'Could not send your ticket. Check both fields and try again.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not send your ticket. Check all fields and try again.'));
     } finally {
       setSendingTicket(false);
     }
@@ -69,11 +101,11 @@ export const HwSupport: React.FC<HwSupportProps> = ({ role }) => {
   const handleTicketStatus = async (id: string, status: string) => {
     setError(null);
     try {
-      await apiFetch(`/hw/support/tickets/${id}`, { method: 'PUT', body: JSON.stringify({ status }) });
+      await updateTicketStatus(id, status);
       setNotice('Ticket status updated.');
       await load();
-    } catch (err: any) {
-      setError(err?.message || 'Could not update the ticket.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not update the ticket.'));
     }
   };
 
@@ -84,22 +116,9 @@ export const HwSupport: React.FC<HwSupportProps> = ({ role }) => {
     setChatInput('');
     setMessages((m) => [...m, { from: 'user', text: q }]);
     setChatBusy(true);
-    setError(null);
     try {
-      const res = await apiFetch<any>('/agents/support', {
-        method: 'POST',
-        body: JSON.stringify({ question: q }),
-      });
-      const answer = String(res.answer || res.response || res.output || 'I could not find an answer for that in our help articles.');
+      const answer = answerFromArticles(q, articles);
       setMessages((m) => [...m, { from: 'assistant', text: answer }]);
-    } catch (err: any) {
-      setMessages((m) => [
-        ...m,
-        {
-          from: 'assistant',
-          text: err?.message || 'Sorry, I could not answer right now. Please try again or open a support ticket.',
-        },
-      ]);
     } finally {
       setChatBusy(false);
     }
@@ -204,7 +223,7 @@ export const HwSupport: React.FC<HwSupportProps> = ({ role }) => {
                     <span>·</span>
                     <span>{t.customerName}</span>
                     <span>·</span>
-                    <StatusLabel status={t.statusTone as HwStatus} customWord={t.statusLabel} />
+                    <StatusLabel status={t.tone as HwStatus} customWord={t.label} />
                   </div>
                   <h3 className="text-base font-semibold text-slate-900">{t.subject}</h3>
                   <p className="text-sm text-slate-600 leading-relaxed">{t.description}</p>

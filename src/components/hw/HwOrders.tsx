@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { apiFetch } from '../../lib/api';
+import {
+  advanceOrder,
+  billOrder,
+  listOrders,
+  listPackages,
+  releaseOrder,
+  resizeOrder as resizeOrderTx,
+  restartOrder,
+  stopOrder,
+} from '../../lib/firestoreStore';
+import { parseUserFriendlyError } from '../../lib/firebase';
 import {
   ConfirmModal,
   EmptyState,
@@ -16,6 +26,7 @@ import {
 import { Plus, Receipt, Play, Square, Trash2, ArrowRightLeft } from 'lucide-react';
 
 interface HwOrdersProps {
+  uid: string;
   role: 'admin' | 'customer';
   onGoToPackages: () => void;
 }
@@ -27,7 +38,7 @@ const NEXT_STEP_LABEL: Record<string, string> = {
   setup: 'Mark active',
 };
 
-export const HwOrders: React.FC<HwOrdersProps> = ({ role, onGoToPackages }) => {
+export const HwOrders: React.FC<HwOrdersProps> = ({ uid, role, onGoToPackages }) => {
   const [orders, setOrders] = useState<any[]>([]);
   const [packages, setPackages] = useState<any[]>([]);
   const [filter, setFilter] = useState('all');
@@ -36,18 +47,18 @@ export const HwOrders: React.FC<HwOrdersProps> = ({ role, onGoToPackages }) => {
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmState, setConfirmState] = useState<{ type: 'stop' | 'release'; order: any } | null>(null);
-  const [resizeOrder, setResizeOrder] = useState<any | null>(null);
+  const [resizeTarget, setResizeTarget] = useState<any | null>(null);
   const [resizePkgId, setResizePkgId] = useState('');
 
   const load = async () => {
     setLoading(true);
     setError(null);
     try {
-      const [ordRes, pkgRes] = await Promise.all([apiFetch('/hw/orders'), apiFetch('/hw/packages')]);
-      setOrders(ordRes.orders || []);
-      setPackages(pkgRes.packages || []);
-    } catch (err: any) {
-      setError(err?.message || 'Could not load orders. Refresh the page and try again.');
+      const [ordList, pkgList] = await Promise.all([listOrders(uid, role), listPackages(role)]);
+      setOrders(ordList || []);
+      setPackages(pkgList || []);
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not load orders. Refresh the page and try again.'));
     } finally {
       setLoading(false);
     }
@@ -55,18 +66,18 @@ export const HwOrders: React.FC<HwOrdersProps> = ({ role, onGoToPackages }) => {
 
   useEffect(() => {
     load();
-  }, []);
+  }, [uid, role]);
 
   const handleAdvance = async (o: any) => {
     setBusyId(o.id);
     setError(null);
     setNotice(null);
     try {
-      await apiFetch(`/hw/orders/${o.id}/advance`, { method: 'POST', body: JSON.stringify({}) });
+      await advanceOrder(o.id, uid);
       setNotice(`Order ${o.orderNumber} moved forward.`);
       await load();
-    } catch (err: any) {
-      setError(err?.message || 'Could not move this order forward.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not move this order forward.'));
     } finally {
       setBusyId(null);
     }
@@ -76,11 +87,11 @@ export const HwOrders: React.FC<HwOrdersProps> = ({ role, onGoToPackages }) => {
     setBusyId(o.id);
     setError(null);
     try {
-      await apiFetch(`/hw/orders/${o.id}/restart`, { method: 'POST' });
+      await restartOrder(o.id, uid);
       setNotice(`Order ${o.orderNumber} is active again.`);
       await load();
-    } catch (err: any) {
-      setError(err?.message || 'Could not restart this order.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not restart this order.'));
     } finally {
       setBusyId(null);
     }
@@ -90,11 +101,11 @@ export const HwOrders: React.FC<HwOrdersProps> = ({ role, onGoToPackages }) => {
     setBusyId(o.id);
     setError(null);
     try {
-      const res = await apiFetch(`/hw/orders/${o.id}/meter-and-bill`, { method: 'POST' });
-      setNotice(`Created invoice ${res.invoiceNumber} for ${formatEtb(res.totalEtb)} (includes 15% VAT).`);
+      const res = await billOrder(o);
+      setNotice(`Created invoice ${res?.invoiceNumber} for ${formatEtb(res?.totalEtb)} (includes 15% VAT).`);
       await load();
-    } catch (err: any) {
-      setError(err?.message || 'Could not create the bill.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not create the bill.'));
     } finally {
       setBusyId(null);
     }
@@ -105,20 +116,17 @@ export const HwOrders: React.FC<HwOrdersProps> = ({ role, onGoToPackages }) => {
     setBusyId(confirmState.order.id);
     setError(null);
     try {
-      const path =
-        confirmState.type === 'stop'
-          ? `/hw/orders/${confirmState.order.id}/stop`
-          : `/hw/orders/${confirmState.order.id}/release`;
-      await apiFetch(path, { method: 'POST' });
-      setNotice(
-        confirmState.type === 'stop'
-          ? `Order ${confirmState.order.orderNumber} was stopped. Its space is kept reserved until released.`
-          : `Order ${confirmState.order.orderNumber} was released and its capacity was returned to the server.`
-      );
+      if (confirmState.type === 'stop') {
+        await stopOrder(confirmState.order.id, uid);
+        setNotice(`Order ${confirmState.order.orderNumber} was stopped. Its space is kept reserved until released.`);
+      } else {
+        await releaseOrder(confirmState.order.id, uid);
+        setNotice(`Order ${confirmState.order.orderNumber} was released and its capacity was returned to the server.`);
+      }
       setConfirmState(null);
       await load();
-    } catch (err: any) {
-      setError(err?.message || 'Could not complete that action.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not complete that action.'));
       setConfirmState(null);
     } finally {
       setBusyId(null);
@@ -126,19 +134,18 @@ export const HwOrders: React.FC<HwOrdersProps> = ({ role, onGoToPackages }) => {
   };
 
   const handleResizeSubmit = async () => {
-    if (!resizeOrder || !resizePkgId) return;
-    setBusyId(resizeOrder.id);
+    if (!resizeTarget || !resizePkgId) return;
+    const nextPkg = packages.find((p) => p.id === resizePkgId);
+    if (!nextPkg) return;
+    setBusyId(resizeTarget.id);
     setError(null);
     try {
-      await apiFetch(`/hw/orders/${resizeOrder.id}/resize`, {
-        method: 'POST',
-        body: JSON.stringify({ packageId: resizePkgId }),
-      });
-      setNotice(`Order ${resizeOrder.orderNumber} has been resized.`);
-      setResizeOrder(null);
+      await resizeOrderTx(resizeTarget.id, uid, nextPkg);
+      setNotice(`Order ${resizeTarget.orderNumber} has been resized to ${nextPkg.name}.`);
+      setResizeTarget(null);
       await load();
-    } catch (err: any) {
-      setError(err?.message || 'Could not resize this order.');
+    } catch (err) {
+      setError(parseUserFriendlyError(err, 'Could not resize this order.'));
     } finally {
       setBusyId(null);
     }
@@ -297,7 +304,7 @@ export const HwOrders: React.FC<HwOrdersProps> = ({ role, onGoToPackages }) => {
                     <button
                       disabled={busyId === o.id}
                       onClick={() => {
-                        setResizeOrder(o);
+                        setResizeTarget(o);
                         setResizePkgId(o.packageId);
                       }}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-800"
@@ -332,10 +339,10 @@ export const HwOrders: React.FC<HwOrdersProps> = ({ role, onGoToPackages }) => {
       )}
 
       {/* Resize Modal */}
-      {resizeOrder && (
+      {resizeTarget && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
           <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 shadow-xl space-y-4">
-            <h3 className="text-xl font-semibold text-slate-900">Resize {resizeOrder.orderNumber}</h3>
+            <h3 className="text-xl font-semibold text-slate-900">Resize {resizeTarget.orderNumber}</h3>
             <p className="text-sm text-slate-600">
               Choose a new package. We will check that the server has enough free CPU, RAM, storage, and network before saving.
             </p>
@@ -351,12 +358,12 @@ export const HwOrders: React.FC<HwOrdersProps> = ({ role, onGoToPackages }) => {
               ))}
             </select>
             <div className="flex justify-end gap-3 pt-2">
-              <button onClick={() => setResizeOrder(null)} className="px-4 py-2.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700">
+              <button onClick={() => setResizeTarget(null)} className="px-4 py-2.5 rounded-lg border border-slate-300 text-sm font-semibold text-slate-700">
                 Cancel
               </button>
               <button
                 onClick={handleResizeSubmit}
-                disabled={busyId === resizeOrder.id}
+                disabled={busyId === resizeTarget.id}
                 className="px-5 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold"
               >
                 Save new size
