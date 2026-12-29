@@ -48,4 +48,10 @@ describe('ACCTS Firestore Security Rules — Dirty Dozen Invariants', () => {
       expect(rules).toContain(`match /${col}/`);
     }
   });
+
+  it('strips local id before seeding packages to satisfy strict hasOnly keys', () => {
+    const store = fs.readFileSync(path.resolve(process.cwd(), 'src/lib/firestoreStore.ts'), 'utf8');
+    expect(store).toContain('const { id, ...pkgFields } = p;');
+    expect(store).not.toMatch(/b1\.set\(doc\(db, 'packages', p\.id\), \{\s*\.\.\.p,/);
+  });
 });

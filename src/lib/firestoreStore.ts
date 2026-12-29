@@ -121,22 +121,60 @@ export async function isExampleDataSeeded(): Promise<boolean> {
   }
 }
 
-export async function seedExampleHardwareData(adminUid: string): Promise<void> {
+export async function seedExampleHardwareData(adminUid: string): Promise<{ added: number; skipped: number }> {
   const path = 'meta/seedState';
-  try {
-    const already = await getDoc(doc(db, 'meta', 'seedState'));
-    if (already.exists() && already.data()?.seeded === true) return;
+  let added = 0;
+  let skipped = 0;
 
-    const batch = writeBatch(db);
-    // 4 Ethiopian data center servers (shows Good, Warning, Problem, No data)
+  async function existingIds(colPath: string): Promise<Set<string>> {
+    const snap = await getDocs(query(collection(db, colPath), limit(100)));
+    return new Set(snap.docs.map((d) => d.id));
+  }
+
+  try {
+    const [srvIds, pkgIds, alrIds, artIds, custIds, ordIds, invIds, payIds, tktIds, asstIds] = await Promise.all([
+      existingIds('servers'),
+      existingIds('packages'),
+      existingIds('alerts'),
+      existingIds('helpArticles'),
+      existingIds('customers'),
+      existingIds('orders'),
+      existingIds('invoices'),
+      existingIds('payments'),
+      existingIds('supportTickets'),
+      existingIds('assistants'),
+    ]);
+
+    // 1. Ethiopian Data Center Servers (Good, Warning, Problem, No data)
     const servers = [
-      { id: 'srv_addis_core_1', name: 'Addis Core-01', location: 'Addis Ababa · Bole Data Center', totalVcpu: 64, usedVcpu: 34, totalRamGb: 256, usedRamGb: 152, totalStorageGb: 8000, usedStorageGb: 4200, totalBandwidthMbps: 10000, usedBandwidthMbps: 3800, status: 'good', isRunning: true },
-      { id: 'srv_addis_core_2', name: 'Addis Core-02', location: 'Addis Ababa · Kazanchis Hall B', totalVcpu: 64, usedVcpu: 52, totalRamGb: 256, usedRamGb: 210, totalStorageGb: 10000, usedStorageGb: 8400, totalBandwidthMbps: 10000, usedBandwidthMbps: 6200, status: 'warning', isRunning: true },
-      { id: 'srv_adama_stor_1', name: 'Adama Storage-01', location: 'Adama · Rift Valley Facility', totalVcpu: 32, usedVcpu: 29, totalRamGb: 128, usedRamGb: 98, totalStorageGb: 20000, usedStorageGb: 18400, totalBandwidthMbps: 5000, usedBandwidthMbps: 4600, status: 'problem', isRunning: true },
-      { id: 'srv_bahirdar_dr_1', name: 'Bahir Dar Backup-01', location: 'Bahir Dar · Standby Site', totalVcpu: 32, usedVcpu: 0, totalRamGb: 128, usedRamGb: 0, totalStorageGb: 12000, usedStorageGb: 0, totalBandwidthMbps: 2000, usedBandwidthMbps: 0, status: 'no_data', isRunning: false },
+      { id: 'srv_addis_core_1', name: 'Addis Bole Core-01', location: 'Addis Ababa · Bole ICT Park', totalVcpu: 64, usedVcpu: 34, totalRamGb: 256, usedRamGb: 152, totalStorageGb: 8000, usedStorageGb: 4200, totalBandwidthMbps: 10000, usedBandwidthMbps: 3800, status: 'good', isRunning: true },
+      { id: 'srv_addis_core_2', name: 'Addis Kazanchis Core-02', location: 'Addis Ababa · Kazanchis Hall B', totalVcpu: 64, usedVcpu: 52, totalRamGb: 256, usedRamGb: 210, totalStorageGb: 10000, usedStorageGb: 8400, totalBandwidthMbps: 10000, usedBandwidthMbps: 6200, status: 'warning', isRunning: true },
+      { id: 'srv_adama_stor_1', name: 'Adama Storage-01', location: 'Adama · Oromia ICT Facility', totalVcpu: 32, usedVcpu: 29, totalRamGb: 128, usedRamGb: 98, totalStorageGb: 20000, usedStorageGb: 18400, totalBandwidthMbps: 5000, usedBandwidthMbps: 4600, status: 'problem', isRunning: true },
+      { id: 'srv_hawassa_edge_1', name: 'Hawassa Edge-01', location: 'Hawassa · Sidama Industrial Park', totalVcpu: 32, usedVcpu: 12, totalRamGb: 128, usedRamGb: 48, totalStorageGb: 8000, usedStorageGb: 2400, totalBandwidthMbps: 5000, usedBandwidthMbps: 1800, status: 'good', isRunning: true },
+      { id: 'srv_mekelle_node_1', name: 'Mekelle Regional-01', location: 'Mekelle · Tigray Regional Center', totalVcpu: 32, usedVcpu: 8, totalRamGb: 128, usedRamGb: 32, totalStorageGb: 6000, usedStorageGb: 1600, totalBandwidthMbps: 4000, usedBandwidthMbps: 1200, status: 'good', isRunning: true },
+      { id: 'srv_bahirdar_dr_1', name: 'Bahir Dar Backup-01', location: 'Bahir Dar · Amhara Standby Site', totalVcpu: 32, usedVcpu: 0, totalRamGb: 128, usedRamGb: 0, totalStorageGb: 12000, usedStorageGb: 0, totalBandwidthMbps: 2000, usedBandwidthMbps: 0, status: 'no_data', isRunning: false },
     ];
+
+    const packages = [
+      { id: 'pkg_comp_starter', name: 'Starter Compute', category: 'compute', description: 'Ideal for small Ethiopian business websites, internal portals, and testing.', vcpu: 4, ramGb: 16, storageGb: 0, iops: 0, bandwidthMbps: 0, dataTransferGb: 0, priceEtb: 6500, overagePriceEtb: 12, overageUnit: 'per vCPU-hour', slaText: '99.5% uptime target (EAT monitored)' },
+      { id: 'pkg_comp_growth', name: 'Business Compute Plus', category: 'compute', description: 'Dedicated CPU and memory for ERP systems, payroll apps, and growing teams.', vcpu: 8, ramGb: 32, storageGb: 0, iops: 0, bandwidthMbps: 0, dataTransferGb: 0, priceEtb: 12400, overagePriceEtb: 11, overageUnit: 'per vCPU-hour', slaText: '99.9% uptime target' },
+      { id: 'pkg_stor_fast', name: 'Fast SSD Storage 1 TB', category: 'storage', description: 'Low-latency NVMe block storage for databases, records, and active business files.', vcpu: 0, ramGb: 0, storageGb: 1000, iops: 6000, bandwidthMbps: 0, dataTransferGb: 0, priceEtb: 4800, overagePriceEtb: 6, overageUnit: 'per extra GB/mo', slaText: '99.9% durability target' },
+      { id: 'pkg_stor_archive', name: 'Bank-Grade Archive 5 TB', category: 'storage', description: 'Redundant multi-site storage tailored for financial audits, cargo logs, and medical backups.', vcpu: 0, ramGb: 0, storageGb: 5000, iops: 2500, bandwidthMbps: 0, dataTransferGb: 0, priceEtb: 14500, overagePriceEtb: 4, overageUnit: 'per extra GB/mo', slaText: '99.95% durability target' },
+      { id: 'pkg_conn_500', name: 'Office Connectivity 500', category: 'connectivity', description: 'Steady fiber link connecting regional offices, portals, and branch servers.', vcpu: 0, ramGb: 0, storageGb: 0, iops: 0, bandwidthMbps: 500, dataTransferGb: 2000, priceEtb: 5200, overagePriceEtb: 2.5, overageUnit: 'per extra GB', slaText: '99.9% link target' },
+      { id: 'pkg_conn_2g', name: 'Enterprise Fiber 2 Gbps', category: 'connectivity', description: 'High-capacity domestic backbone for payment gateways, telecom hubs, and national traffic.', vcpu: 0, ramGb: 0, storageGb: 0, iops: 0, bandwidthMbps: 2000, dataTransferGb: 10000, priceEtb: 16500, overagePriceEtb: 2, overageUnit: 'per extra GB', slaText: '99.95% link target' },
+      { id: 'pkg_bundle_team', name: 'All-in-One Team Bundle', category: 'bundle', description: 'CPU, RAM, fast SSD storage, and 500 Mbps link bundled into one predictable ETB bill.', vcpu: 8, ramGb: 32, storageGb: 1000, iops: 4000, bandwidthMbps: 500, dataTransferGb: 3000, priceEtb: 19800, overagePriceEtb: 10, overageUnit: 'per vCPU-hour', slaText: '99.9% uptime target' },
+      { id: 'pkg_bundle_ent', name: 'Sovereign Enterprise Bundle', category: 'bundle', description: 'Full production stack hosted inside Ethiopia with redundant link and priority EAT support.', vcpu: 16, ramGb: 64, storageGb: 4000, iops: 8000, bandwidthMbps: 1000, dataTransferGb: 8000, priceEtb: 44500, overagePriceEtb: 9, overageUnit: 'per vCPU-hour', slaText: '99.95% uptime target' },
+    ];
+
+    // Batch 1: servers + packages + alerts
+    const b1 = writeBatch(db);
+    let b1Count = 0;
     for (const s of servers) {
-      batch.set(doc(db, 'servers', s.id), {
+      if (srvIds.has(s.id)) {
+        skipped++;
+        continue;
+      }
+      b1.set(doc(db, 'servers', s.id), {
         name: s.name,
         location: s.location,
         totalVcpu: s.totalVcpu,
@@ -153,130 +191,369 @@ export async function seedExampleHardwareData(adminUid: string): Promise<void> {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      b1Count++;
+      added++;
     }
-
-    // 4 core packages covering Compute, Storage, Connectivity, and Bundle
-    const packages = [
-      { id: 'pkg_comp_starter', name: 'Starter Compute', category: 'compute', description: 'Good for small business websites, internal tools, and testing.', vcpu: 4, ramGb: 16, storageGb: 0, iops: 0, bandwidthMbps: 0, dataTransferGb: 0, priceEtb: 6500, overagePriceEtb: 12, overageUnit: 'per vCPU-hour', slaText: '99.5% uptime target' },
-      { id: 'pkg_stor_fast', name: 'Fast SSD Storage 1 TB', category: 'storage', description: 'Fast block storage for databases, records, and active files.', vcpu: 0, ramGb: 0, storageGb: 1000, iops: 6000, bandwidthMbps: 0, dataTransferGb: 0, priceEtb: 4800, overagePriceEtb: 6, overageUnit: 'per extra GB/mo', slaText: '99.9% durability target' },
-      { id: 'pkg_conn_500', name: 'Office Connectivity 500', category: 'connectivity', description: 'Steady link for offices, portals, and file transfers.', vcpu: 0, ramGb: 0, storageGb: 0, iops: 0, bandwidthMbps: 500, dataTransferGb: 2000, priceEtb: 5200, overagePriceEtb: 2.5, overageUnit: 'per extra GB', slaText: '99.9% link target' },
-      { id: 'pkg_bundle_team', name: 'All-in-One Team Bundle', category: 'bundle', description: 'CPU, RAM, fast storage, and network link together in one monthly plan.', vcpu: 8, ramGb: 32, storageGb: 1000, iops: 4000, bandwidthMbps: 500, dataTransferGb: 3000, priceEtb: 19800, overagePriceEtb: 10, overageUnit: 'per vCPU-hour', slaText: '99.9% uptime target' },
-    ];
     for (const p of packages) {
-      batch.set(doc(db, 'packages', p.id), {
-        ...p,
+      if (pkgIds.has(p.id)) {
+        skipped++;
+        continue;
+      }
+      const { id, ...pkgFields } = p;
+      b1.set(doc(db, 'packages', id), {
+        ...pkgFields,
         billingCycle: 'monthly',
         status: 'active',
         isExample: true,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      b1Count++;
+      added++;
     }
-
-    // 2 example alerts
-    batch.set(doc(db, 'alerts', 'alr_adama_disk'), {
-      serverId: 'srv_adama_stor_1',
-      title: 'Adama Storage-01 is almost full',
-      description: 'Storage reached 92% used (1,600 GB free). Move old backups or add space before placing new orders here.',
-      severity: 'problem',
-      resolved: false,
-      isExample: true,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    batch.set(doc(db, 'alerts', 'alr_addis2_high'), {
-      serverId: 'srv_addis_core_2',
-      title: 'Addis Core-02 CPU and memory are high',
-      description: 'CPU is at 81% and RAM is at 82%. Consider placing new orders on Addis Core-01.',
-      severity: 'warning',
-      resolved: false,
-      isExample: true,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-
-    // Sentinel doc (must be inside same batch so it only runs once!)
-    batch.set(doc(db, 'meta', 'seedState'), {
-      seeded: true,
-      seededByUid: adminUid,
-      updatedAt: serverTimestamp(),
-    });
-    await batch.commit();
-
-    // Second small batch: help articles + example customers + history points (keeps <=10 docs/action nicely grouped)
-    const batch2 = writeBatch(db);
-    batch2.set(doc(db, 'helpArticles', 'art_packages'), {
-      title: 'Resource Packages & Uptime Targets',
-      category: 'Packages',
-      visibility: 'public',
-      sourceRef: 'ACCTS Help Center',
-      content: 'ACCTS offers four simple package types: Compute (CPU and RAM), Storage (GB and IOPS), Connectivity (Mbps link and monthly transfer), and Bundles (all four together in one monthly price in ETB plus 15% VAT).',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    batch2.set(doc(db, 'helpArticles', 'art_billing'), {
-      title: 'Billing in Ethiopian Birr (ETB) & 15% VAT',
-      category: 'Billing',
-      visibility: 'public',
-      sourceRef: 'ACCTS Help Center',
-      content: 'All invoices are shown in Ethiopian Birr (ETB) with 15% VAT listed clearly. Orders move through Ordered, Checked, Approved, Set up, and Active before monthly billing starts.',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    batch2.set(doc(db, 'customers', 'cust_cbe_digital'), {
-      ownerUid: adminUid,
-      name: 'Commercial Bank of Ethiopia Digital',
-      country: 'Ethiopia',
-      industry: 'Financial Services',
-      isExample: true,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    batch2.set(doc(db, 'customers', 'cust_addis_bio'), {
-      ownerUid: adminUid,
-      name: 'Addis BioHealth Diagnostics',
-      country: 'Ethiopia',
-      industry: 'Healthcare',
-      isExample: true,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    const labels = ['07:00', '08:00', '09:00', '10:00'];
-    labels.forEach((label, i) => {
-      batch2.set(doc(db, 'servers', 'srv_addis_core_1', 'history', `pt_${i + 1}`), {
-        label,
-        cpuPct: 42 + i * 4,
-        ramPct: 50 + i * 3,
-        storagePct: 51 + i,
-        networkPct: 30 + i * 3,
-        createdAt: serverTimestamp(),
-      });
-    });
-    await batch2.commit();
-
-    // Third small batch: 2 example orders + 8 assistant control cards
-    const batch3 = writeBatch(db);
-    const assistants = [
-      { key: 'orchestrator', name: 'Task Coordinator', focus: 'Coordination', whatItDoes: 'Receives requests, picks the right helper assistant, and brings answers together.' },
-      { key: 'hardware_orchestration', name: 'Server Resource Helper', focus: 'CPU, RAM, Storage & Network', whatItDoes: 'Checks CPU, RAM, storage, and network health and flags servers that need attention.' },
-      { key: 'business_intelligence', name: 'Business Reports Helper', focus: 'Reports & Revenue', whatItDoes: 'Summarizes revenue in ETB, orders, and business trends in plain language.' },
-      { key: 'customer_intelligence', name: 'Customer Care Helper', focus: 'Customer Health', whatItDoes: 'Spots customers who may need help or follow-up.' },
-      { key: 'commercial_optimization', name: 'Package Pricing Helper', focus: 'Pricing & Demand', whatItDoes: 'Reviews package pricing and demand to suggest fair ETB plans.' },
-      { key: 'ai_infrastructure', name: 'Backup Compute Monitor', focus: 'Specialized Compute', whatItDoes: 'Tracks specialized compute nodes separately from standard servers.' },
-      { key: 'security_fraud', name: 'Account Safety Helper', focus: 'Safety & Access', whatItDoes: 'Watches for unusual sign-ins, suspicious activity, and policy issues.' },
-      { key: 'customer_support_rag', name: 'Help Desk Chat Helper', focus: 'Help Articles & Chat', whatItDoes: 'Answers questions directly from ACCTS help articles.' },
+    const alerts = [
+      {
+        id: 'alr_adama_disk',
+        serverId: 'srv_adama_stor_1',
+        title: 'Adama Storage-01 is almost full',
+        description: 'Storage reached 92% used (1,600 GB free). Move old backups or expand disk space before approving more storage orders.',
+        severity: 'problem',
+      },
+      {
+        id: 'alr_addis2_high',
+        serverId: 'srv_addis_core_2',
+        title: 'Addis Kazanchis Core-02 CPU and RAM are high',
+        description: 'CPU is at 81% and RAM is at 82%. Route new customer orders to Addis Bole Core-01 or Hawassa Edge-01.',
+        severity: 'warning',
+      },
+      {
+        id: 'alr_awash_overdue',
+        serverId: 'srv_hawassa_edge_1',
+        title: 'Awash Digital Payments invoice is overdue',
+        description: 'Invoice INV-2026-0004 (ETB 18,975.00 incl. 15% VAT) is past due. Confirm CBE or Telebirr settlement before closing ticket.',
+        severity: 'warning',
+      },
     ];
+    for (const a of alerts) {
+      if (alrIds.has(a.id)) {
+        skipped++;
+        continue;
+      }
+      b1.set(doc(db, 'alerts', a.id), {
+        serverId: a.serverId,
+        title: a.title,
+        description: a.description,
+        severity: a.severity,
+        resolved: false,
+        isExample: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      b1Count++;
+      added++;
+    }
+    if (b1Count > 0) await b1.commit();
+
+    // Batch 2: server chart history (EAT) for all running servers
+    const timeLabels = ['06:00 EAT', '08:00 EAT', '10:00 EAT', '12:00 EAT', '14:00 EAT', '16:00 EAT'];
+    const b2 = writeBatch(db);
+    let b2Count = 0;
+    for (const s of servers.filter((x) => x.isRunning)) {
+      const existingHist = await getDocs(query(collection(db, 'servers', s.id, 'history'), limit(1)));
+      if (!existingHist.empty) continue;
+      const baseCpu = Math.round((s.usedVcpu / s.totalVcpu) * 100);
+      const baseRam = Math.round((s.usedRamGb / s.totalRamGb) * 100);
+      const baseStor = Math.round((s.usedStorageGb / s.totalStorageGb) * 100);
+      const baseNet = Math.round((s.usedBandwidthMbps / s.totalBandwidthMbps) * 100);
+      timeLabels.forEach((label, idx) => {
+        const offset = idx - 3;
+        b2.set(doc(db, 'servers', s.id, 'history', `pt_${idx + 1}`), {
+          label,
+          cpuPct: Math.min(100, Math.max(5, baseCpu + offset * 3)),
+          ramPct: Math.min(100, Math.max(5, baseRam + offset * 2)),
+          storagePct: Math.min(100, Math.max(5, baseStor + Math.floor(offset / 2))),
+          networkPct: Math.min(100, Math.max(5, baseNet + offset * 4)),
+          createdAt: serverTimestamp(),
+        });
+        b2Count++;
+        added++;
+      });
+    }
+    if (b2Count > 0) await b2.commit();
+
+    // Batch 3: customers + help articles + assistants
+    const customers = [
+      { id: 'cust_cbe_digital', name: 'Commercial Bank of Ethiopia Digital', country: 'Addis Ababa, Ethiopia', industry: 'Financial Services' },
+      { id: 'cust_ethio_air', name: 'Ethiopian Aviation Cargo Tech', country: 'Bole, Addis Ababa, Ethiopia', industry: 'Logistics & Aviation' },
+      { id: 'cust_addis_bio', name: 'Addis BioHealth Diagnostics', country: 'Kazanchis, Addis Ababa, Ethiopia', industry: 'Healthcare' },
+      { id: 'cust_awash_pay', name: 'Awash Digital Payments PLC', country: 'Addis Ababa, Ethiopia', industry: 'Fintech' },
+      { id: 'cust_hawassa_text', name: 'Hawassa Textile Exports', country: 'Hawassa, Sidama, Ethiopia', industry: 'Manufacturing' },
+      { id: 'cust_bdu_cloud', name: 'Bahir Dar University Research Lab', country: 'Bahir Dar, Amhara, Ethiopia', industry: 'Education & Research' },
+    ];
+    const articles = [
+      {
+        id: 'art_packages',
+        title: 'Resource Packages & Uptime Targets',
+        category: 'Packages',
+        visibility: 'public',
+        sourceRef: 'ACCTS Help Center · Ethiopia',
+        content: 'ACCTS offers four simple hardware plans hosted inside Ethiopia: Compute (vCPU and RAM), Storage (GB and IOPS), Connectivity (Mbps fiber link and monthly transfer), and Bundles (all four together in one monthly price). Every order checks real free space before approval so capacity is never oversold.',
+      },
+      {
+        id: 'art_billing',
+        title: 'Billing in Ethiopian Birr (ETB) & 15% VAT',
+        category: 'Billing',
+        visibility: 'public',
+        sourceRef: 'ACCTS Finance Desk · Addis Ababa',
+        content: 'All invoices are issued in Ethiopian Birr (ETB) with 15% Value Added Tax (VAT) shown clearly on each printable receipt. Orders follow five clear steps—Ordered, Checked, Approved, Set up, and Active—before monthly billing begins.',
+      },
+      {
+        id: 'art_payments',
+        title: 'Paying via CBE, Telebirr Business, Awash & Dashen',
+        category: 'Billing',
+        visibility: 'public',
+        sourceRef: 'ACCTS Finance Desk · Addis Ababa',
+        content: 'Accepted payment methods in Ethiopia include Commercial Bank of Ethiopia (CBE) Bank Transfer, Telebirr Business, Awash Bank / Dashen Bank transfers, and Corporate Cards. Include your invoice number (for example INV-2026-0003) as the transfer reference so our billing team can mark it paid quickly.',
+      },
+      {
+        id: 'art_eat_hours',
+        title: 'Support Hours (EAT) & Ethiopian Data Centers',
+        category: 'Support',
+        visibility: 'public',
+        sourceRef: 'ACCTS Operations · EAT (UTC+3)',
+        content: 'Standard customer support runs Monday to Saturday, 08:00–18:00 East Africa Time (EAT / UTC+3). Critical server outages are handled 24/7 across Bole ICT Park, Kazanchis Hall B, Adama Oromia ICT Facility, Hawassa Industrial Park, Mekelle Regional Center, and Bahir Dar Standby Site.',
+      },
+      {
+        id: 'art_ops_runbook',
+        title: 'Admin Capacity & Failover Runbook',
+        category: 'Operations',
+        visibility: 'internal',
+        sourceRef: 'Internal SOP · ACCTS NOC',
+        content: 'When a server reaches Warning (75%+) route new orders to Addis Bole Core-01 or Hawassa Edge-01. At Problem (90%+) pause new storage allocations on Adama Storage-01, archive inactive snapshots, and verify Bahir Dar Backup-01 standby readiness before performing maintenance.',
+      },
+    ];
+    const assistants = [
+      { key: 'orchestrator', name: 'Task Coordinator', focus: 'Coordination', whatItDoes: 'Receives requests, picks the right helper assistant, and brings answers together.', lastSummary: 'Coordinating 6 Ethiopian data center sites and 6 active/pending orders.' },
+      { key: 'hardware_orchestration', name: 'Server Resource Helper', focus: 'CPU, RAM, Storage & Network', whatItDoes: 'Checks CPU, RAM, storage, and network health and flags servers that need attention.', lastSummary: '5 of 6 servers running. Problem flagged on Adama Storage-01 (92% storage).' },
+      { key: 'business_intelligence', name: 'Business Reports Helper', focus: 'Reports & Revenue (ETB)', whatItDoes: 'Summarizes revenue in ETB (incl. 15% VAT), orders, and business trends in plain language.', lastSummary: 'ETB 88,205 collected; ETB 35,650 due across 5 Ethiopian invoices.' },
+      { key: 'customer_intelligence', name: 'Customer Care Helper', focus: 'Customer Health', whatItDoes: 'Spots organizations that may need follow-up or account assistance.', lastSummary: '6 Ethiopian organizations tracked; 2 have open ETB balances.' },
+      { key: 'commercial_optimization', name: 'Package Pricing Helper', focus: 'Pricing & Demand', whatItDoes: 'Reviews package pricing and demand to suggest fair ETB plans.', lastSummary: '8 active plans covering Compute, Storage, Connectivity, and Bundles.' },
+      { key: 'ai_infrastructure', name: 'Backup Compute Monitor', focus: 'Standby & Expansion', whatItDoes: 'Tracks standby and regional recovery nodes separately from active production hosts.', lastSummary: '1 standby recovery host (Bahir Dar Backup-01) ready for activation.' },
+      { key: 'security_fraud', name: 'Account Safety Helper', focus: 'Safety & Access', whatItDoes: 'Watches for unusual sign-ins, suspicious activity, and policy issues.', lastSummary: 'Google Sign-In verification and Firestore role rules active.' },
+      { key: 'customer_support_rag', name: 'Help Desk Chat Helper', focus: 'Help Articles & Chat', whatItDoes: 'Answers questions directly from ACCTS help articles.', lastSummary: '5 Ethiopian-standard guides indexed; 2 open/urgent tickets awaiting closure.' },
+    ];
+
+    const b3 = writeBatch(db);
+    let b3Count = 0;
+    for (const c of customers) {
+      if (custIds.has(c.id)) {
+        skipped++;
+        continue;
+      }
+      b3.set(doc(db, 'customers', c.id), {
+        ownerUid: adminUid,
+        name: c.name,
+        country: c.country,
+        industry: c.industry,
+        isExample: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      b3Count++;
+      added++;
+    }
+    for (const a of articles) {
+      if (artIds.has(a.id)) {
+        skipped++;
+        continue;
+      }
+      b3.set(doc(db, 'helpArticles', a.id), {
+        title: a.title,
+        category: a.category,
+        visibility: a.visibility,
+        sourceRef: a.sourceRef,
+        content: a.content,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      b3Count++;
+      added++;
+    }
     for (const a of assistants) {
-      batch3.set(doc(db, 'assistants', a.key), {
+      if (asstIds.has(a.key)) {
+        skipped++;
+        continue;
+      }
+      b3.set(doc(db, 'assistants', a.key), {
         name: a.name,
         focus: a.focus,
         whatItDoes: a.whatItDoes,
         isRunning: true,
-        lastSummary: 'Ready for checks.',
+        lastSummary: a.lastSummary,
+        updatedAt: serverTimestamp(),
+      });
+      b3Count++;
+      added++;
+    }
+    if (b3Count > 0) await b3.commit();
+
+    // Batch 4: orders (all 5 workflow steps represented!) + invoices + tickets
+    const orders = [
+      { id: 'ord_eth_1001', orderNumber: 'ORD-2026-1001', customerName: 'Commercial Bank of Ethiopia Digital', packageId: 'pkg_bundle_ent', packageName: 'Sovereign Enterprise Bundle', packageCategory: 'bundle', serverId: 'srv_addis_core_1', serverName: 'Addis Bole Core-01', step: 'active', status: 'good', vcpuAllocated: 16, ramGbAllocated: 64, storageGbAllocated: 4000, bandwidthMbpsAllocated: 1000, priceEtb: 44500, capacityCheckNote: 'Capacity verified on Addis Bole Core-01 (Bole ICT Park).', rollbackNote: '' },
+      { id: 'ord_eth_1002', orderNumber: 'ORD-2026-1002', customerName: 'Addis BioHealth Diagnostics', packageId: 'pkg_bundle_team', packageName: 'All-in-One Team Bundle', packageCategory: 'bundle', serverId: 'srv_addis_core_2', serverName: 'Addis Kazanchis Core-02', step: 'active', status: 'good', vcpuAllocated: 8, ramGbAllocated: 32, storageGbAllocated: 1000, bandwidthMbpsAllocated: 500, priceEtb: 19800, capacityCheckNote: 'Active at Kazanchis Hall B.', rollbackNote: '' },
+      { id: 'ord_eth_1003', orderNumber: 'ORD-2026-1003', customerName: 'Ethiopian Aviation Cargo Tech', packageId: 'pkg_stor_archive', packageName: 'Bank-Grade Archive 5 TB', packageCategory: 'storage', serverId: 'srv_adama_stor_1', serverName: 'Adama Storage-01', step: 'setup', status: 'warning', vcpuAllocated: 0, ramGbAllocated: 0, storageGbAllocated: 5000, bandwidthMbpsAllocated: 0, priceEtb: 14500, capacityCheckNote: 'Reserved on Adama Storage-01; completing final volume verification.', rollbackNote: '' },
+      { id: 'ord_eth_1004', orderNumber: 'ORD-2026-1004', customerName: 'Awash Digital Payments PLC', packageId: 'pkg_conn_2g', packageName: 'Enterprise Fiber 2 Gbps', packageCategory: 'connectivity', serverId: 'srv_hawassa_edge_1', serverName: 'Hawassa Edge-01', step: 'approved', status: 'good', vcpuAllocated: 0, ramGbAllocated: 0, storageGbAllocated: 0, bandwidthMbpsAllocated: 2000, priceEtb: 16500, capacityCheckNote: 'Approved for Hawassa Edge-01 uplink allocation.', rollbackNote: '' },
+      { id: 'ord_eth_1005', orderNumber: 'ORD-2026-1005', customerName: 'Hawassa Textile Exports', packageId: 'pkg_comp_growth', packageName: 'Business Compute Plus', packageCategory: 'compute', serverId: 'srv_mekelle_node_1', serverName: 'Mekelle Regional-01', step: 'checked', status: 'good', vcpuAllocated: 8, ramGbAllocated: 32, storageGbAllocated: 0, bandwidthMbpsAllocated: 0, priceEtb: 12400, capacityCheckNote: 'Space confirmed on Mekelle Regional-01; awaiting admin approval.', rollbackNote: '' },
+      { id: 'ord_eth_1006', orderNumber: 'ORD-2026-1006', customerName: 'Bahir Dar University Research Lab', packageId: 'pkg_comp_starter', packageName: 'Starter Compute', packageCategory: 'compute', serverId: '', serverName: '', step: 'ordered', status: 'good', vcpuAllocated: 4, ramGbAllocated: 16, storageGbAllocated: 0, bandwidthMbpsAllocated: 0, priceEtb: 6500, capacityCheckNote: '', rollbackNote: '' },
+    ];
+    const invoices = [
+      { id: 'inv_eth_0001', invoiceNumber: 'INV-2026-0001', orderId: 'ord_eth_1001', customerName: 'Commercial Bank of Ethiopia Digital', description: 'Sovereign Enterprise Bundle (ORD-2026-1001)', subtotalEtb: 44500, vatEtb: 6675, totalEtb: 51175, paidEtb: 51175, status: 'paid' },
+      { id: 'inv_eth_0002', invoiceNumber: 'INV-2026-0002', orderId: 'ord_eth_1002', customerName: 'Addis BioHealth Diagnostics', description: 'All-in-One Team Bundle (ORD-2026-1002)', subtotalEtb: 19800, vatEtb: 2970, totalEtb: 22770, paidEtb: 22770, status: 'paid' },
+      { id: 'inv_eth_0003', invoiceNumber: 'INV-2026-0003', orderId: 'ord_eth_1003', customerName: 'Ethiopian Aviation Cargo Tech', description: 'Bank-Grade Archive 5 TB (ORD-2026-1003)', subtotalEtb: 14500, vatEtb: 2175, totalEtb: 16675, paidEtb: 0, status: 'issued' },
+      { id: 'inv_eth_0004', invoiceNumber: 'INV-2026-0004', orderId: 'ord_eth_1004', customerName: 'Awash Digital Payments PLC', description: 'Enterprise Fiber 2 Gbps (ORD-2026-1004)', subtotalEtb: 16500, vatEtb: 2475, totalEtb: 18975, paidEtb: 0, status: 'overdue' },
+      { id: 'inv_eth_0005', invoiceNumber: 'INV-2026-0005', orderId: 'ord_eth_1005', customerName: 'Hawassa Textile Exports', description: 'Business Compute Plus (ORD-2026-1005)', subtotalEtb: 12400, vatEtb: 1860, totalEtb: 14260, paidEtb: 14260, status: 'paid' },
+    ];
+    const tickets = [
+      { id: 'tkt_eth_01', customerName: 'Ethiopian Aviation Cargo Tech', subject: 'Confirm extra 2 TB disk allocation on Adama Storage-01', category: 'Storage', priority: 'high', status: 'in_progress', description: 'We need confirmation that the cargo archive expansion will keep 99.95% durability before month-end close.' },
+      { id: 'tkt_eth_02', customerName: 'Awash Digital Payments PLC', subject: 'Payment receipt check for INV-2026-0004 (ETB 18,975)', category: 'Billing', priority: 'urgent', status: 'escalated', description: 'Our finance office sent a Telebirr Business settlement inquiry. Please confirm invoice status and send updated receipt.' },
+      { id: 'tkt_eth_03', customerName: 'Addis BioHealth Diagnostics', subject: 'Fiber latency check between Kazanchis and Bole', category: 'Connectivity', priority: 'low', status: 'resolved', description: 'Verified round-trip latency below 4 ms between Addis Kazanchis Core-02 and Addis Bole Core-01.' },
+    ];
+
+    const b4 = writeBatch(db);
+    let b4Count = 0;
+    const newlyCreatedOrders: typeof orders = [];
+    for (const o of orders) {
+      if (ordIds.has(o.id)) {
+        skipped++;
+        continue;
+      }
+      b4.set(doc(db, 'orders', o.id), {
+        orderNumber: o.orderNumber,
+        ownerUid: adminUid,
+        customerName: o.customerName,
+        packageId: o.packageId,
+        packageName: o.packageName,
+        packageCategory: o.packageCategory,
+        serverId: o.serverId,
+        serverName: o.serverName,
+        step: o.step,
+        status: o.status,
+        vcpuAllocated: o.vcpuAllocated,
+        ramGbAllocated: o.ramGbAllocated,
+        storageGbAllocated: o.storageGbAllocated,
+        bandwidthMbpsAllocated: o.bandwidthMbpsAllocated,
+        priceEtb: o.priceEtb,
+        capacityCheckNote: o.capacityCheckNote,
+        rollbackNote: o.rollbackNote,
+        isExample: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      newlyCreatedOrders.push(o);
+      b4Count++;
+      added++;
+    }
+    for (const i of invoices) {
+      if (invIds.has(i.id)) {
+        skipped++;
+        continue;
+      }
+      b4.set(doc(db, 'invoices', i.id), {
+        invoiceNumber: i.invoiceNumber,
+        orderId: i.orderId,
+        ownerUid: adminUid,
+        customerName: i.customerName,
+        description: i.description,
+        currency: 'ETB',
+        subtotalEtb: i.subtotalEtb,
+        vatEtb: i.vatEtb,
+        totalEtb: i.totalEtb,
+        paidEtb: i.paidEtb,
+        status: i.status,
+        isExample: true,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      b4Count++;
+      added++;
+    }
+    for (const t of tickets) {
+      if (tktIds.has(t.id)) {
+        skipped++;
+        continue;
+      }
+      b4.set(doc(db, 'supportTickets', t.id), {
+        ownerUid: adminUid,
+        customerName: t.customerName,
+        subject: t.subject,
+        category: t.category,
+        priority: t.priority,
+        status: t.status,
+        description: t.description,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      b4Count++;
+      added++;
+    }
+    if (b4Count > 0) await b4.commit();
+
+    // Batch 5: append-only payments & order audit events (must run AFTER orders/invoices exist)
+    const payments = [
+      { id: 'pay_eth_0001', invoiceId: 'inv_eth_0001', invoiceNumber: 'INV-2026-0001', customerName: 'Commercial Bank of Ethiopia Digital', amountEtb: 51175, method: 'Bank Transfer (CBE)', referenceCode: 'CBE-FT26018842', status: 'good' },
+      { id: 'pay_eth_0002', invoiceId: 'inv_eth_0002', invoiceNumber: 'INV-2026-0002', customerName: 'Addis BioHealth Diagnostics', amountEtb: 22770, method: 'Telebirr Business', referenceCode: 'TLB-88924103', status: 'good' },
+      { id: 'pay_eth_0003', invoiceId: 'inv_eth_0005', invoiceNumber: 'INV-2026-0005', customerName: 'Hawassa Textile Exports', amountEtb: 14260, method: 'Bank Transfer (Awash / Dashen)', referenceCode: 'AWB-44102917', status: 'good' },
+    ];
+
+    const b5 = writeBatch(db);
+    let b5Count = 0;
+    for (const p of payments) {
+      if (payIds.has(p.id)) {
+        skipped++;
+        continue;
+      }
+      b5.set(doc(db, 'payments', p.id), {
+        invoiceId: p.invoiceId,
+        invoiceNumber: p.invoiceNumber,
+        ownerUid: adminUid,
+        customerName: p.customerName,
+        amountEtb: p.amountEtb,
+        method: p.method,
+        referenceCode: p.referenceCode,
+        status: p.status,
+        createdAt: serverTimestamp(),
+      });
+      b5Count++;
+      added++;
+    }
+    for (const o of newlyCreatedOrders) {
+      b5.set(doc(db, 'orders', o.id, 'events', `ev_${o.id}`), {
+        action: 'example_seeded',
+        fromStep: '',
+        toStep: o.step,
+        actorUid: adminUid,
+        note: `Ethiopian example order loaded at step ${o.step}.`,
+        createdAt: serverTimestamp(),
+      });
+      b5Count++;
+      added++;
+    }
+    b5.set(doc(db, 'meta', 'seedState'), {
+      seeded: true,
+      seededByUid: adminUid,
+      updatedAt: serverTimestamp(),
+    });
+    if (b5Count > 0 || !srvIds.has('srv_addis_core_1')) {
+      await b5.commit();
+    } else {
+      await setDoc(doc(db, 'meta', 'seedState'), {
+        seeded: true,
+        seededByUid: adminUid,
         updatedAt: serverTimestamp(),
       });
     }
-    await batch3.commit();
+
+    return { added, skipped };
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }

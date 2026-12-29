@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createTicket, getSupportData, updateTicketStatus } from '../../lib/firestoreStore';
+import { askLiveSupportAgent } from '../../lib/liveAgentsApi';
 import { parseUserFriendlyError } from '../../lib/firebase';
 import { EmptyState, ErrorNotice, StatusLabel, SuccessNotice, type HwStatus } from './shared';
 import { Send, Plus, BookOpen, LifeBuoy, MessageSquare } from 'lucide-react';
@@ -117,6 +118,19 @@ export const HwSupport: React.FC<HwSupportProps> = ({ uid, role, displayName }) 
     setMessages((m) => [...m, { from: 'user', text: q }]);
     setChatBusy(true);
     try {
+      const res = await askLiveSupportAgent({
+        question: q,
+        articles: articles.map((a) => ({
+          id: String(a.id || ''),
+          title: String(a.title || ''),
+          category: String(a.category || 'General'),
+          sourceRef: String(a.sourceRef || 'GUIDE'),
+          content: String(a.content || ''),
+          visibility: a.visibility ? String(a.visibility) : 'public',
+        })),
+      });
+      setMessages((m) => [...m, { from: 'assistant', text: res.answer }]);
+    } catch {
       const answer = answerFromArticles(q, articles);
       setMessages((m) => [...m, { from: 'assistant', text: answer }]);
     } finally {

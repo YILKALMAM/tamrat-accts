@@ -6,6 +6,7 @@ import { createServer as createViteServer } from 'vite';
 import { initDatabase } from './server/db/database';
 import { seedDatabaseIfEmpty } from './server/db/seed';
 import { createApiRouter } from './server/routes/api';
+import { createFirebaseAgentsRouter } from './server/routes/firebaseAgents';
 
 async function startServer() {
   const db = initDatabase();
@@ -31,6 +32,7 @@ async function startServer() {
   });
 
   // Mount API routes
+  app.use('/api/live-agents', createFirebaseAgentsRouter(db));
   app.use('/api', createApiRouter(db));
 
   const isProd = process.env.NODE_ENV === 'production';

@@ -153,8 +153,12 @@ export const HwHome: React.FC<HwHomeProps> = ({ uid, role, displayName, onNaviga
     setSeeding(true);
     setError(null);
     try {
-      await seedExampleHardwareData(uid);
-      setNotice('Example servers, packages, alerts, customers, help articles, and assistants are now loaded.');
+      const res = await seedExampleHardwareData(uid);
+      if (res && res.added > 0) {
+        setNotice(`Added ${res.added} Ethiopian-standard demo record(s) (labelled Example) across servers, packages, orders, ETB invoices, payments, tickets, and help guides.`);
+      } else {
+        setNotice('All Ethiopian-standard demo records are already loaded.');
+      }
       await load();
     } catch (err) {
       setError(parseUserFriendlyError(err, 'Could not load example data. Make sure you are signed in as an administrator.'));
@@ -324,23 +328,34 @@ export const HwHome: React.FC<HwHomeProps> = ({ uid, role, displayName, onNaviga
             {data.hasExampleData && <span className="ml-2 text-slate-500">· Example</span>}
           </p>
         </div>
-        <button
-          onClick={() => onNavigate('packages')}
-          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold whitespace-nowrap shrink-0"
-        >
-          Manage packages
-          <ArrowRight className="w-4 h-4" />
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          {data.serverCount > 0 && (
+            <button
+              onClick={handleLoadExample}
+              disabled={seeding}
+              className="inline-flex items-center justify-center px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-sm font-semibold whitespace-nowrap disabled:opacity-50"
+            >
+              {seeding ? 'Loading...' : 'Add Ethiopian demo data'}
+            </button>
+          )}
+          <button
+            onClick={() => onNavigate('packages')}
+            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold whitespace-nowrap"
+          >
+            Manage packages
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       <ErrorNotice message={error} onDismiss={() => setError(null)} />
       <SuccessNotice message={notice} onDismiss={() => setNotice(null)} />
 
-      {data.serverCount === 0 && !data.seeded && (
+      {data.serverCount === 0 && (
         <EmptyState
           title="Your cloud database is ready"
-          description="Load sample Ethiopian data center servers, packages, alerts, customers, help guides, and assistants labelled Example, or add your own servers directly."
-          actionLabel={seeding ? 'Loading example data...' : 'Load example data'}
+          description="Load Ethiopian-standard demo data (labelled Example) across Bole, Kazanchis, Adama, Hawassa, Mekelle, and Bahir Dar data centers—complete with ETB packages, 15% VAT invoices, CBE/Telebirr payments, orders at every step, tickets, help guides, and charts."
+          actionLabel={seeding ? 'Loading Ethiopian demo data...' : 'Load Ethiopian demo data'}
           onAction={handleLoadExample}
         />
       )}
