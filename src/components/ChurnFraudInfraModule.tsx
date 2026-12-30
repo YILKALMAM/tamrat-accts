@@ -150,7 +150,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
 
     return (
       <div className="space-y-6">
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               AI Churn Prediction &amp; Automated Retention Agent
@@ -168,7 +168,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
             </div>
             <button
               onClick={load}
-              className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+              className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#E6E4F0] dark:border-[#363169] rounded-lg font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046]"
             >
               <RefreshCw className="w-3.5 h-3.5" />
               Recompute Scores
@@ -186,7 +186,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
           {churnList.map((item) => (
             <div
               key={item.id}
-              className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-3"
+              className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 space-y-3"
             >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -203,7 +203,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
                           ? 'text-red-600 dark:text-red-400'
                           : item.riskLevel === 'Medium risk'
                             ? 'text-amber-600 dark:text-amber-400'
-                            : 'text-[#2563EB] dark:text-[#60A5FA]'
+                            : 'text-[#6355F6] dark:text-[#A8A0FC]'
                       }`}
                     >
                       {item.riskLevel} ({Math.round(item.churnProbability * 100)}%)
@@ -215,7 +215,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
                   <button
                     onClick={() => handleDraftRetention(item.customerId)}
                     disabled={draftLoadingId === item.customerId}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2563EB] text-white rounded-lg font-medium hover:bg-[#1D4ED8] disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#6355F6] text-white rounded-lg font-medium hover:bg-[#5143E0] disabled:opacity-50"
                   >
                     <Sparkles className="w-3.5 h-3.5" />
                     {draftLoadingId === item.customerId ? 'Drafting...' : 'Draft Retention Email'}
@@ -224,7 +224,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
-                <div className="p-3 bg-slate-50 dark:bg-[#123263] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg">
+                <div className="p-3 bg-slate-50 dark:bg-[#242046] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg">
                   <p className="font-semibold text-slate-800 dark:text-white mb-1">Detected Risk Indicators</p>
                   <ul className="list-disc pl-4 space-y-0.5 text-slate-600 dark:text-slate-300">
                     {item.riskFactors.map((f: string, idx: number) => (
@@ -232,14 +232,14 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
                     ))}
                   </ul>
                 </div>
-                <div className="p-3 bg-slate-50 dark:bg-[#123263] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg">
+                <div className="p-3 bg-slate-50 dark:bg-[#242046] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg">
                   <p className="font-semibold text-slate-800 dark:text-white mb-1">Recommended Retention Intervention</p>
                   <p className="text-slate-600 dark:text-slate-300 leading-relaxed">{item.recommendedIntervention}</p>
                 </div>
               </div>
 
               {item.retentionDraftEmail && (
-                <div className="p-4 border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg bg-white dark:bg-[#071836] space-y-3">
+                <div className="p-4 border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg bg-white dark:bg-[#14122B] space-y-3">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-slate-900 dark:text-white">
                       AI Account Manager Draft · Approval Status: {item.retentionStatus.replace(/_/g, ' ')}
@@ -248,14 +248,14 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
                       <div className="flex gap-2">
                         <button
                           onClick={() => handleApproveRetention(item.customerId, 'approve')}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#2563EB] text-white rounded font-medium hover:bg-[#1D4ED8]"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#6355F6] text-white rounded font-medium hover:bg-[#5143E0]"
                         >
                           <Check className="w-3 h-3" />
                           Approve &amp; Queue Send
                         </button>
                         <button
                           onClick={() => handleApproveRetention(item.customerId, 'dismiss')}
-                          className="px-2.5 py-1 border border-[#D4D8E0] dark:border-[#204D94] text-slate-600 dark:text-slate-300 rounded"
+                          className="px-2.5 py-1 border border-[#E6E4F0] dark:border-[#363169] text-slate-600 dark:text-slate-300 rounded"
                         >
                           Dismiss
                         </button>
@@ -277,7 +277,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
   if (mode === 'fraud') {
     return (
       <div className="space-y-6">
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               Real-Time Fraud, Abuse &amp; Revenue Leakage Center
@@ -290,7 +290,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
             <select
               value={simCustomerId}
               onChange={(e) => setSimCustomerId(e.target.value)}
-              className="px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#D4D8E0] dark:border-[#204D94] rounded-lg"
+              className="px-3 py-2 bg-white dark:bg-[#14122B] text-slate-900 dark:text-white border border-[#E6E4F0] dark:border-[#363169] rounded-lg"
             >
               {customers.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -301,7 +301,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
             <select
               value={simScenario}
               onChange={(e) => setSimScenario(e.target.value)}
-              className="px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#D4D8E0] dark:border-[#204D94] rounded-lg"
+              className="px-3 py-2 bg-white dark:bg-[#14122B] text-slate-900 dark:text-white border border-[#E6E4F0] dark:border-[#363169] rounded-lg"
             >
               <option value="scraping">Automated Scraping + Geo Anomaly</option>
               <option value="credential_stuffing">Credential Stuffing + Burst</option>
@@ -326,7 +326,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
           {(fraudData?.alerts || []).map((a: any) => (
             <div
               key={a.id}
-              className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-3"
+              className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 space-y-3"
             >
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
@@ -358,12 +358,12 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
               </div>
 
               {a.llm_explanation && (
-                <div className="p-3.5 bg-slate-50 dark:bg-[#123263] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+                <div className="p-3.5 bg-slate-50 dark:bg-[#242046] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
                   {a.llm_explanation}
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-[#123263] text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-[#242046] text-xs">
                 <span className="text-slate-600 dark:text-slate-300">
                   Status: <strong className="text-slate-900 dark:text-white">{a.status}</strong> · Recommended: {a.recommended_action}
                 </span>
@@ -371,7 +371,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
                   <button
                     onClick={() => handleInvestigate(a.id)}
                     disabled={fraudBusyId === a.id}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#E6E4F0] dark:border-[#363169] rounded-lg font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046]"
                   >
                     <Sparkles className="w-3 h-3" />
                     {fraudBusyId === a.id ? 'Analyzing...' : 'AI Investigation Brief'}
@@ -392,7 +392,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
                       </button>
                       <button
                         onClick={() => handleFraudAction(a.id, 'dismiss')}
-                        className="px-2.5 py-1.5 border border-[#D4D8E0] dark:border-[#204D94] text-slate-600 dark:text-slate-300 rounded-lg"
+                        className="px-2.5 py-1.5 border border-[#E6E4F0] dark:border-[#363169] text-slate-600 dark:text-slate-300 rounded-lg"
                       >
                         Dismiss
                       </button>
@@ -401,7 +401,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
                   {a.status === 'mitigated' && (
                     <button
                       onClick={() => handleFraudAction(a.id, 'rollback')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#C4CAD4] dark:border-[#204D94] text-slate-800 dark:text-slate-200 rounded-lg font-medium hover:bg-slate-50 dark:hover:bg-[#123263]"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#C4CAD4] dark:border-[#363169] text-slate-800 dark:text-slate-200 rounded-lg font-medium hover:bg-slate-50 dark:hover:bg-[#242046]"
                     >
                       <RotateCcw className="w-3 h-3" />
                       Emergency Rollback
@@ -419,7 +419,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
   // GPU & Cloud Infrastructure Capacity Management
   return (
     <div className="space-y-6">
-      <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl px-5 py-4 flex items-center justify-between gap-4">
+      <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl px-5 py-4 flex items-center justify-between gap-4">
         <div>
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
             Intelligent Cloud &amp; Hardware Resource Management
@@ -431,14 +431,14 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
         <div className="flex gap-2 shrink-0">
           <button
             onClick={() => setShowCreateOrder(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#2563EB] text-[#2563EB] text-xs font-medium rounded-lg hover:bg-blue-50 dark:hover:bg-[#123263]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#6355F6] text-[#6355F6] text-xs font-medium rounded-lg hover:bg-blue-50 dark:hover:bg-[#242046]"
           >
             <Plus className="w-3.5 h-3.5" />
             Create Resource Order
           </button>
           <button
             onClick={() => setShowAddCluster(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] text-white text-xs font-medium rounded-lg hover:bg-[#1D4ED8]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#6355F6] text-white text-xs font-medium rounded-lg hover:bg-[#5143E0]"
           >
             <Plus className="w-3.5 h-3.5" />
             Provision Pool
@@ -447,18 +447,18 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
       </div>
 
       {capacityForecast && (
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-4">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Demand Forecast &amp; Capacity Headroom</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">Deterministic utilization trend based on current telemetry and 30-day usage growth</p>
             </div>
-            <div className="flex rounded-lg border border-[#D4D8E0] dark:border-[#204D94] p-1">
+            <div className="flex rounded-lg border border-[#E6E4F0] dark:border-[#363169] p-1">
               {(['7d', '30d', '90d'] as const).map((value) => (
                 <button
                   key={value}
                   onClick={() => setHorizon(value)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-medium ${horizon === value ? 'bg-[#2563EB] text-white' : 'text-slate-600 dark:text-slate-300'}`}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium ${horizon === value ? 'bg-[#6355F6] text-white' : 'text-slate-600 dark:text-slate-300'}`}
                 >
                   {value}
                 </button>
@@ -467,7 +467,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
             {capacityForecast.resources.map((resource: any) => (
-              <div key={resource.resourceType} className="rounded-lg border border-[#D4D8E0] dark:border-[#204D94] p-3">
+              <div key={resource.resourceType} className="rounded-lg border border-[#E6E4F0] dark:border-[#363169] p-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{resource.label}</span>
                   <span className={`text-[10px] font-bold uppercase ${resource.status === 'red' ? 'text-red-600' : resource.status === 'yellow' ? 'text-amber-600' : 'text-emerald-600'}`}>
@@ -500,7 +500,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
         {clusters.map((g) => (
           <div
             key={g.id}
-            className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-4"
+            className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 space-y-4"
           >
             <div className="flex items-start justify-between">
               <div>
@@ -518,14 +518,14 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
                     ? 'text-red-600 dark:text-red-400'
                     : g.status === 'high_load'
                       ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-[#2563EB] dark:text-[#60A5FA]'
+                      : 'text-[#6355F6] dark:text-[#A8A0FC]'
                 }`}
               >
                 {g.status.replace(/_/g, ' ')}
               </span>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 text-xs bg-slate-50 dark:bg-[#123263] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3">
+            <div className="grid grid-cols-3 gap-3 text-xs bg-slate-50 dark:bg-[#242046] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg p-3">
               <div>
                 <span className="text-slate-500 dark:text-slate-400 block">GPUs (Free / Total)</span>
                 <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
@@ -561,10 +561,10 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
               </div>
             </div>
 
-            <div className="pt-3 border-t border-slate-100 dark:border-[#123263] flex items-center justify-between text-xs">
+            <div className="pt-3 border-t border-slate-100 dark:border-[#242046] flex items-center justify-between text-xs">
               <span className="text-slate-500 dark:text-slate-400">
                 Cost <strong className="font-mono text-slate-900 dark:text-white">ETB {g.hourly_cost_usd.toFixed(2)}/hr</strong> · Retail{' '}
-                <strong className="font-mono text-[#2563EB] dark:text-[#60A5FA]">ETB {g.hourly_retail_usd.toFixed(2)}/hr</strong>
+                <strong className="font-mono text-[#6355F6] dark:text-[#A8A0FC]">ETB {g.hourly_retail_usd.toFixed(2)}/hr</strong>
               </span>
               <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
                 {g.compute_hours_30d.toLocaleString()} hrs (30d)
@@ -575,18 +575,18 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
       </div>
 
       {resourceOrders.length > 0 && (
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5">
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Hardware Resource Sales &amp; Orders</h3>
           <div className="space-y-2">
             {resourceOrders.map((order: any) => (
-              <div key={order.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#D4D8E0] dark:border-[#204D94] px-3 py-2 text-xs">
+              <div key={order.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E6E4F0] dark:border-[#363169] px-3 py-2 text-xs">
                 <div>
                   <span className="font-semibold text-slate-800 dark:text-slate-100">{order.organization_name || order.customer_id}</span>
                   <span className="ml-2 text-slate-500 dark:text-slate-400 uppercase">{order.resource_type}: {order.quantity} {order.unit}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="font-mono text-slate-700 dark:text-slate-300">ETB {Number(order.monthly_amount_etb).toLocaleString()}/mo</span>
-                  <span className="rounded-full bg-slate-100 dark:bg-[#123263] px-2 py-1 text-[10px] font-semibold">{order.status}</span>
+                  <span className="rounded-full bg-slate-100 dark:bg-[#242046] px-2 py-1 text-[10px] font-semibold">{order.status}</span>
                   {order.status === 'pending_approval' && (
                     <>
                       <button onClick={() => handleResourceOrderAction(order.id, 'approve')} className="px-2 py-1 rounded bg-emerald-600 text-white">Approve</button>
@@ -594,7 +594,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
                     </>
                   )}
                   {order.status === 'approved' && (
-                    <button onClick={() => handleResourceOrderAction(order.id, 'provision')} className="px-2 py-1 rounded bg-[#2563EB] text-white">Provision</button>
+                    <button onClick={() => handleResourceOrderAction(order.id, 'provision')} className="px-2 py-1 rounded bg-[#6355F6] text-white">Provision</button>
                   )}
                 </div>
               </div>
@@ -604,23 +604,23 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
       )}
 
       {showCreateOrder && (
-        <div className="fixed inset-0 bg-[#041028]/70 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl max-w-md w-full p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+        <div className="fixed inset-0 bg-[#121028]/70 z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl max-w-md w-full p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E6E4F0] dark:border-[#2C2854]">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">Create Hardware Resource Order</h3>
               <button onClick={() => setShowCreateOrder(false)} className="text-slate-400"><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleCreateResourceOrder} className="mt-4 space-y-3 text-xs">
               <div>
                 <label className="block font-medium mb-1">Customer</label>
-                <select value={orderForm.customerId} onChange={(e) => setOrderForm({ ...orderForm, customerId: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#071836]">
+                <select value={orderForm.customerId} onChange={(e) => setOrderForm({ ...orderForm, customerId: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#14122B]">
                   {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.organization_name}</option>)}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-medium mb-1">Resource</label>
-                  <select value={orderForm.resourceType} onChange={(e) => setOrderForm({ ...orderForm, resourceType: e.target.value, unit: e.target.value === 'storage' ? 'TB' : e.target.value === 'ram' ? 'GB' : e.target.value === 'connectivity' ? 'Gbps' : 'cores' })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#071836]">
+                  <select value={orderForm.resourceType} onChange={(e) => setOrderForm({ ...orderForm, resourceType: e.target.value, unit: e.target.value === 'storage' ? 'TB' : e.target.value === 'ram' ? 'GB' : e.target.value === 'connectivity' ? 'Gbps' : 'cores' })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#14122B]">
                     <option value="cpu">CPU</option>
                     <option value="ram">RAM</option>
                     <option value="storage">Storage</option>
@@ -629,26 +629,26 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
                 </div>
                 <div>
                   <label className="block font-medium mb-1">Quantity ({orderForm.unit})</label>
-                  <input type="number" required value={orderForm.quantity} onChange={(e) => setOrderForm({ ...orderForm, quantity: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#071836] font-mono" />
+                  <input type="number" required value={orderForm.quantity} onChange={(e) => setOrderForm({ ...orderForm, quantity: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#14122B] font-mono" />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-medium mb-1">Monthly Amount (ETB)</label>
-                  <input type="number" required value={orderForm.monthlyAmountEtb} onChange={(e) => setOrderForm({ ...orderForm, monthlyAmountEtb: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#071836] font-mono" />
+                  <input type="number" required value={orderForm.monthlyAmountEtb} onChange={(e) => setOrderForm({ ...orderForm, monthlyAmountEtb: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#14122B] font-mono" />
                 </div>
                 <div>
                   <label className="block font-medium mb-1">Region</label>
-                  <input value={orderForm.region} onChange={(e) => setOrderForm({ ...orderForm, region: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#071836]" />
+                  <input value={orderForm.region} onChange={(e) => setOrderForm({ ...orderForm, region: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#14122B]" />
                 </div>
               </div>
               <div>
                 <label className="block font-medium mb-1">Notes</label>
-                <textarea value={orderForm.notes} onChange={(e) => setOrderForm({ ...orderForm, notes: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#071836]" rows={2} />
+                <textarea value={orderForm.notes} onChange={(e) => setOrderForm({ ...orderForm, notes: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#14122B]" rows={2} />
               </div>
               <div className="pt-2 flex justify-end gap-2">
                 <button type="button" onClick={() => setShowCreateOrder(false)} className="px-4 py-2 border rounded-lg">Cancel</button>
-                <button type="submit" className="px-4 py-2 bg-[#2563EB] text-white rounded-lg">Submit for Approval</button>
+                <button type="submit" className="px-4 py-2 bg-[#6355F6] text-white rounded-lg">Submit for Approval</button>
               </div>
             </form>
           </div>
@@ -656,9 +656,9 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
       )}
 
       {showAddCluster && (
-        <div className="fixed inset-0 bg-[#041028]/70 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl max-w-md w-full p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+        <div className="fixed inset-0 bg-[#121028]/70 z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl max-w-md w-full p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E6E4F0] dark:border-[#2C2854]">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">Provision GPU Capacity Pool</h3>
               <button onClick={() => setShowAddCluster(false)} className="text-slate-400 hover:text-slate-700 dark:hover:text-white">
                 <X className="w-4 h-4" />
@@ -672,7 +672,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
                     required
                     value={clusterForm.cloudProvider}
                     onChange={(e) => setClusterForm({ ...clusterForm, cloudProvider: e.target.value })}
-                    className="w-full px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#204D94] rounded-lg"
+                    className="w-full px-3 py-2 bg-white dark:bg-[#14122B] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#363169] rounded-lg"
                   />
                 </div>
                 <div>
@@ -680,7 +680,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
                   <select
                     value={clusterForm.environmentType}
                     onChange={(e) => setClusterForm({ ...clusterForm, environmentType: e.target.value })}
-                    className="w-full px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#204D94] rounded-lg"
+                    className="w-full px-3 py-2 bg-white dark:bg-[#14122B] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#363169] rounded-lg"
                   >
                     <option value="Dedicated GPU">Dedicated GPU</option>
                     <option value="Public Cloud">Public Cloud</option>
@@ -697,7 +697,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
                     required
                     value={clusterForm.gpuType}
                     onChange={(e) => setClusterForm({ ...clusterForm, gpuType: e.target.value })}
-                    className="w-full px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#204D94] rounded-lg"
+                    className="w-full px-3 py-2 bg-white dark:bg-[#14122B] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#363169] rounded-lg"
                   />
                 </div>
                 <div>
@@ -706,7 +706,7 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
                     type="number"
                     value={clusterForm.gpuQuantity}
                     onChange={(e) => setClusterForm({ ...clusterForm, gpuQuantity: e.target.value })}
-                    className="w-full px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#204D94] rounded-lg font-mono"
+                    className="w-full px-3 py-2 bg-white dark:bg-[#14122B] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#363169] rounded-lg font-mono"
                   />
                 </div>
               </div>
@@ -714,11 +714,11 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
                 <button
                   type="button"
                   onClick={() => setShowAddCluster(false)}
-                  className="px-4 py-2 border border-[#C4CAD4] dark:border-[#204D94] rounded-lg text-slate-700 dark:text-slate-200"
+                  className="px-4 py-2 border border-[#C4CAD4] dark:border-[#363169] rounded-lg text-slate-700 dark:text-slate-200"
                 >
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-2 bg-[#2563EB] text-white rounded-lg hover:bg-[#1D4ED8]">
+                <button type="submit" className="px-4 py-2 bg-[#6355F6] text-white rounded-lg hover:bg-[#5143E0]">
                   Provision Pool
                 </button>
               </div>

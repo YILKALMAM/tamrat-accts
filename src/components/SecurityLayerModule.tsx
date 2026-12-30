@@ -180,7 +180,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
 
   if (!overview) {
     return (
-      <div className="h-72 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl animate-pulse" />
+      <div className="h-72 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl animate-pulse" />
     );
   }
 
@@ -190,48 +190,48 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
     <div className="space-y-6">
       {/* Top KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Secured Agent Requests</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
             {summary.totalRequests}
           </p>
-          <p className="mt-1 text-xs text-[#2563EB] dark:text-[#60A5FA] font-medium">11-Layer Guardrail Active</p>
+          <p className="mt-1 text-xs text-[#6355F6] dark:text-[#A8A0FC] font-medium">11-Layer Guardrail Active</p>
         </div>
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Metered Input / Output</p>
           <p className="mt-1 text-lg font-semibold tabular-nums text-slate-900 dark:text-white">
             {formatTokens(summary.totalInputTokens)} / {formatTokens(summary.totalOutputTokens)}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Per-agent &amp; per-customer</p>
         </div>
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Failover Recoveries</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
             {summary.totalFailovers}
           </p>
-          <p className="mt-1 text-xs text-[#2563EB] dark:text-[#60A5FA] font-medium">Auto-circuit breaker</p>
+          <p className="mt-1 text-xs text-[#6355F6] dark:text-[#A8A0FC] font-medium">Auto-circuit breaker</p>
         </div>
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Blocked Threat Probes</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-red-700 dark:text-red-400">
             {summary.blockedThreats}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Encrypted threat forensics</p>
         </div>
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Data Encryption</p>
           <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-white font-mono">
             {summary.encryptionAlgorithm}
           </p>
-          <p className="mt-1 text-xs text-[#2563EB] dark:text-[#60A5FA] font-medium">
+          <p className="mt-1 text-xs text-[#6355F6] dark:text-[#A8A0FC] font-medium">
             MFA Enrolled: {summary.mfaUsersCount}/{summary.totalUsersCount} users
           </p>
         </div>
       </div>
 
       {/* Navigation Tabs */}
-      <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl px-5 py-3 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#071836] rounded-lg">
+      <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl px-5 py-3 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#14122B] rounded-lg">
           {([
             { id: 'policies', label: 'Agent Policies & Failover' },
             { id: 'mfa', label: 'Identity & MFA' },
@@ -244,7 +244,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
               onClick={() => setTab(t.id)}
               className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors ${
                 tab === t.id
-                  ? 'bg-white dark:bg-[#2563EB] text-[#0068B7] dark:text-white shadow-sm'
+                  ? 'bg-white dark:bg-[#6355F6] text-[#0068B7] dark:text-white shadow-sm'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -255,7 +255,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
 
         <button
           onClick={load}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046]"
         >
           <RefreshCw className="w-3.5 h-3.5" />
           Refresh Telemetry
@@ -280,7 +280,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
       {tab === 'policies' && (
         <div className="space-y-6">
           {/* Failover Drill Bar */}
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                 Automated Failover &amp; Circuit Breaker Control
@@ -293,7 +293,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
               <select
                 value={drillAgent}
                 onChange={(e) => setDrillAgent(e.target.value)}
-                className="px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-slate-50 dark:bg-[#071836] text-slate-900 dark:text-slate-100"
+                className="px-3 py-2 border border-[#E6E4F0] dark:border-[#363169] rounded-lg bg-slate-50 dark:bg-[#14122B] text-slate-900 dark:text-slate-100"
               >
                 {(overview.policies || []).map((p: any) => (
                   <option key={p.agent_type} value={p.agent_type}>
@@ -303,7 +303,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
               </select>
               <button
                 onClick={handleFailoverDrill}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white font-medium rounded-lg hover:bg-[#1D4ED8]"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#6355F6] text-white font-medium rounded-lg hover:bg-[#5143E0]"
               >
                 <Zap className="w-3.5 h-3.5" />
                 Run Failover Drill
@@ -312,7 +312,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
           </div>
 
           {drillResult && (
-            <div className="bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4 text-xs space-y-1.5">
+            <div className="bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4 text-xs space-y-1.5">
               <p className="font-semibold text-slate-900 dark:text-white">
                 Failover Drill Verified · {drillResult.primaryModel} → {drillResult.executedModel}
               </p>
@@ -323,8 +323,8 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
           )}
 
           {/* Per-Agent Policy Matrix */}
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#E6E4F0] dark:border-[#2C2854]">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                 Per-Agent Security Layer Enforcement Matrix
               </h3>
@@ -332,7 +332,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/70 dark:bg-[#071836] text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50/70 dark:bg-[#14122B] text-slate-500 dark:text-slate-400">
                     <th className="py-2.5 px-4 font-medium">Basic Agent</th>
                     <th className="py-2.5 px-4 font-medium">RBAC Permission</th>
                     <th className="py-2.5 px-4 font-medium">Primary / Fallback</th>
@@ -353,7 +353,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
                       }
                     })();
                     return (
-                      <tr key={p.agent_type} className="hover:bg-slate-50 dark:hover:bg-[#123263]">
+                      <tr key={p.agent_type} className="hover:bg-slate-50 dark:hover:bg-[#242046]">
                         <td className="py-3 px-4">
                           <p className="font-semibold text-slate-900 dark:text-white">{p.display_name}</p>
                           <p className="text-slate-500 dark:text-slate-400 font-mono">
@@ -371,7 +371,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
                             className={`px-2 py-1 rounded font-medium ${
                               p.require_mfa
                                 ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-200'
-                                : 'bg-slate-100 dark:bg-[#123263] text-slate-600 dark:text-slate-300'
+                                : 'bg-slate-100 dark:bg-[#242046] text-slate-600 dark:text-slate-300'
                             }`}
                           >
                             {p.require_mfa ? 'Required' : 'Optional'}
@@ -383,7 +383,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
                             className={`px-2 py-1 rounded font-medium ${
                               p.require_api_key
                                 ? 'bg-blue-100 dark:bg-blue-950/60 text-blue-800 dark:text-blue-200'
-                                : 'bg-slate-100 dark:bg-[#123263] text-slate-600 dark:text-slate-300'
+                                : 'bg-slate-100 dark:bg-[#242046] text-slate-600 dark:text-slate-300'
                             }`}
                           >
                             {p.require_api_key ? 'Strict' : 'Header/Sess'}
@@ -420,7 +420,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
                             <span
                               className={`font-mono font-medium ${
                                 p.circuit_breaker_state === 'closed'
-                                  ? 'text-blue-700 dark:text-[#60A5FA]'
+                                  ? 'text-blue-700 dark:text-[#A8A0FC]'
                                   : p.circuit_breaker_state === 'open'
                                     ? 'text-red-700 dark:text-red-400'
                                     : 'text-amber-700 dark:text-amber-300'
@@ -431,7 +431,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
                             {(p.circuit_breaker_state !== 'closed' || p.consecutive_failures > 0) && (
                               <button
                                 onClick={() => handleResetBreaker(p.agent_type)}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 border border-[#D4D8E0] dark:border-[#1B417D] rounded text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#123263]"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 border border-[#E6E4F0] dark:border-[#2C2854] rounded text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#242046]"
                               >
                                 <RotateCcw className="w-3 h-3" />
                                 Reset
@@ -451,7 +451,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
 
       {tab === 'mfa' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-6 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-6 space-y-4">
+          <div className="lg:col-span-6 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-6 space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -472,7 +472,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
               </span>
             </div>
 
-            <div className="p-4 bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg text-xs space-y-1.5">
+            <div className="p-4 bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg text-xs space-y-1.5">
               <p>
                 <span className="text-slate-500 dark:text-slate-400">Session MFA Status:</span>{' '}
                 <span className="font-semibold text-slate-900 dark:text-white">
@@ -492,7 +492,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
             {!mfaStatus?.mfaEnabled && !enrollData && (
               <button
                 onClick={handleEnrollMfa}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-[#2563EB] text-white text-xs font-medium rounded-lg hover:bg-[#1D4ED8]"
+                className="inline-flex items-center gap-2 px-4 py-2 bg-[#6355F6] text-white text-xs font-medium rounded-lg hover:bg-[#5143E0]"
               >
                 <Lock className="w-3.5 h-3.5" />
                 Enroll Authenticator App (TOTP)
@@ -500,13 +500,13 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
             )}
 
             {enrollData && (
-              <div className="space-y-4 border-t border-[#D4D8E0] dark:border-[#1B417D] pt-4 text-xs">
-                <div className="p-3.5 bg-[#0B2545] dark:bg-[#081C3D] text-white rounded-lg space-y-2 border border-transparent dark:border-[#1B417D]">
+              <div className="space-y-4 border-t border-[#E6E4F0] dark:border-[#2C2854] pt-4 text-xs">
+                <div className="p-3.5 bg-[#0B2545] dark:bg-[#131129] text-white rounded-lg space-y-2 border border-transparent dark:border-[#2C2854]">
                   <p className="font-semibold text-amber-300">1. Add Secret to Google Authenticator / 1Password</p>
                   <p className="font-mono break-all text-sm">{enrollData.secret}</p>
                   <p className="font-mono text-[11px] text-blue-100/80 break-all">{enrollData.otpauthUri}</p>
                 </div>
-                <div className="p-3.5 bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg">
+                <div className="p-3.5 bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg">
                   <p className="font-semibold text-slate-900 dark:text-white mb-1.5">
                     2. Store One-Time Backup Codes Securely
                   </p>
@@ -514,7 +514,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
                     {enrollData.backupCodes.map((c) => (
                       <div
                         key={c}
-                        className="px-2 py-1 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded text-center"
+                        className="px-2 py-1 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded text-center"
                       >
                         {c}
                       </div>
@@ -527,11 +527,11 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
                     value={mfaCode}
                     onChange={(e) => setMfaCode(e.target.value)}
                     placeholder="Enter 6-digit TOTP code to activate"
-                    className="flex-1 px-3 py-2 border border-[#C4CAD4] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100 font-mono"
+                    className="flex-1 px-3 py-2 border border-[#C4CAD4] dark:border-[#363169] rounded-lg bg-white dark:bg-[#14122B] text-slate-900 dark:text-slate-100 font-mono"
                   />
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-[#2563EB] text-white font-medium rounded-lg hover:bg-[#1D4ED8]"
+                    className="px-4 py-2 bg-[#6355F6] text-white font-medium rounded-lg hover:bg-[#5143E0]"
                   >
                     Activate MFA
                   </button>
@@ -540,17 +540,17 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
             )}
 
             {mfaStatus?.mfaEnabled && (
-              <div className="space-y-3 border-t border-[#D4D8E0] dark:border-[#1B417D] pt-4 text-xs">
+              <div className="space-y-3 border-t border-[#E6E4F0] dark:border-[#2C2854] pt-4 text-xs">
                 <form onSubmit={handleVerifySessionMfa} className="flex gap-2">
                   <input
                     value={mfaCode}
                     onChange={(e) => setMfaCode(e.target.value)}
                     placeholder="6-digit TOTP or backup code"
-                    className="flex-1 px-3 py-2 border border-[#C4CAD4] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100 font-mono"
+                    className="flex-1 px-3 py-2 border border-[#C4CAD4] dark:border-[#363169] rounded-lg bg-white dark:bg-[#14122B] text-slate-900 dark:text-slate-100 font-mono"
                   />
                   <button
                     type="submit"
-                    className="px-3.5 py-2 bg-[#2563EB] text-white font-medium rounded-lg hover:bg-[#1D4ED8]"
+                    className="px-3.5 py-2 bg-[#6355F6] text-white font-medium rounded-lg hover:bg-[#5143E0]"
                   >
                     Verify Session
                   </button>
@@ -566,24 +566,24 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
             )}
           </div>
 
-          <div className="lg:col-span-6 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-6 space-y-4">
+          <div className="lg:col-span-6 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-6 space-y-4">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               Identity &amp; Tenant Isolation Architecture
             </h3>
             <div className="space-y-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-              <div className="p-3.5 bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg">
+              <div className="p-3.5 bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg">
                 <p className="font-semibold text-slate-900 dark:text-white">1. HMAC-SHA256 Session Tokens</p>
                 <p className="mt-0.5">
                   Every session token is cryptographically signed in server memory and hashed with SHA-256 before persistence in SQLite. Never stored in browser localStorage.
                 </p>
               </div>
-              <div className="p-3.5 bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg">
+              <div className="p-3.5 bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg">
                 <p className="font-semibold text-slate-900 dark:text-white">2. Strict Customer Identity Verification</p>
                 <p className="mt-0.5">
                   Customer-scoped principals resolve strictly to their authenticated tenant ID; suspended or churned customer accounts are automatically blocked from agent execution.
                 </p>
               </div>
-              <div className="p-3.5 bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg">
+              <div className="p-3.5 bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg">
                 <p className="font-semibold text-slate-900 dark:text-white">3. Granular 13-Role RBAC Matrix</p>
                 <p className="mt-0.5">
                   Every agent verifies both scope (internal vs customer) and explicit permission codes (`agent:commercial_ops`, `agent:support`, `agent:retention`, `agent:fraud`, `agent:gateway`).
@@ -597,15 +597,15 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
       {tab === 'metering' && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
                 <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
                   Token Metering by Basic Agent
                 </h4>
               </div>
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#071836] text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#14122B] text-slate-500 dark:text-slate-400">
                     <th className="py-2.5 px-4 font-medium">Agent</th>
                     <th className="py-2.5 px-4 font-medium text-right">Requests</th>
                     <th className="py-2.5 px-4 font-medium text-right">Input</th>
@@ -639,15 +639,15 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
               </table>
             </div>
 
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
                 <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
                   Token Metering by Customer Organization
                 </h4>
               </div>
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#071836] text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#14122B] text-slate-500 dark:text-slate-400">
                     <th className="py-2.5 px-4 font-medium">Customer / Principal</th>
                     <th className="py-2.5 px-4 font-medium text-right">Requests</th>
                     <th className="py-2.5 px-4 font-medium text-right">Input</th>
@@ -680,8 +680,8 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
               <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
                 Per-Request Metered Agent Execution Log
               </h4>
@@ -689,7 +689,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
             <div className="overflow-x-auto max-h-80 overflow-y-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#071836] text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#14122B] text-slate-500 dark:text-slate-400">
                     <th className="py-2 px-4 font-medium">Timestamp</th>
                     <th className="py-2 px-4 font-medium">Agent</th>
                     <th className="py-2 px-4 font-medium">User / Customer</th>
@@ -715,7 +715,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
                         {m.input_tokens} / {m.output_tokens}
                       </td>
                       <td className="py-2 px-4 text-right font-mono tabular-nums">{m.latency_ms}ms</td>
-                      <td className="py-2 px-4 font-mono text-[#2563EB] dark:text-[#60A5FA]">{m.security_status}</td>
+                      <td className="py-2 px-4 font-mono text-[#6355F6] dark:text-[#A8A0FC]">{m.security_status}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -729,9 +729,9 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
         <div className="space-y-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* API Key Verification Tester */}
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-3">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 space-y-3">
               <div className="flex items-center gap-2">
-                <KeyRound className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA]" />
+                <KeyRound className="w-4 h-4 text-[#6355F6] dark:text-[#A8A0FC]" />
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   API Key Protection &amp; Verification Probe
                 </h3>
@@ -744,11 +744,11 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
                   value={rawKeyInput}
                   onChange={(e) => setRawKeyInput(e.target.value)}
                   placeholder="sk_strat_..."
-                  className="flex-1 px-3 py-2 border border-[#C4CAD4] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100 font-mono"
+                  className="flex-1 px-3 py-2 border border-[#C4CAD4] dark:border-[#363169] rounded-lg bg-white dark:bg-[#14122B] text-slate-900 dark:text-slate-100 font-mono"
                 />
                 <button
                   type="submit"
-                  className="px-4 py-2 bg-[#2563EB] text-white font-medium rounded-lg hover:bg-[#1D4ED8]"
+                  className="px-4 py-2 bg-[#6355F6] text-white font-medium rounded-lg hover:bg-[#5143E0]"
                 >
                   Verify Key
                 </button>
@@ -769,7 +769,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
             </div>
 
             {/* Threat Detection Simulator */}
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-3">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 space-y-3">
               <div className="flex items-center gap-2">
                 <ShieldAlert className="w-4 h-4 text-red-700 dark:text-red-400" />
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -783,7 +783,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
                 <input
                   value={threatProbePrompt}
                   onChange={(e) => setThreatProbePrompt(e.target.value)}
-                  className="flex-1 px-3 py-2 border border-[#C4CAD4] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100 font-mono"
+                  className="flex-1 px-3 py-2 border border-[#C4CAD4] dark:border-[#363169] rounded-lg bg-white dark:bg-[#14122B] text-slate-900 dark:text-slate-100 font-mono"
                 />
                 <button
                   type="submit"
@@ -797,7 +797,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
                   className={`p-3 rounded-lg border text-xs ${
                     threatProbeResult.blocked
                       ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-300'
-                      : 'bg-slate-50 dark:bg-[#071836] border-[#D4D8E0] dark:border-[#1B417D] text-slate-700 dark:text-slate-300'
+                      : 'bg-slate-50 dark:bg-[#14122B] border-[#E6E4F0] dark:border-[#2C2854] text-slate-700 dark:text-slate-300'
                   }`}
                 >
                   {threatProbeResult.blocked
@@ -808,8 +808,8 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
               <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
                 Security Threat Events (Payloads Encrypted at Rest)
               </h4>
@@ -817,7 +817,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
             <div className="overflow-x-auto max-h-80 overflow-y-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#071836] text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#14122B] text-slate-500 dark:text-slate-400">
                     <th className="py-2 px-4 font-medium">Timestamp</th>
                     <th className="py-2 px-4 font-medium">Agent</th>
                     <th className="py-2 px-4 font-medium">Threat Type</th>
@@ -843,7 +843,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
                           {t.severity} ({t.risk_score}/100)
                         </td>
                         <td className="py-2 px-4 text-slate-700 dark:text-slate-300">{t.summary}</td>
-                        <td className="py-2 px-4 font-medium text-[#2563EB] dark:text-[#60A5FA]">
+                        <td className="py-2 px-4 font-medium text-[#6355F6] dark:text-[#A8A0FC]">
                           {t.blocked ? 'Blocked + Encrypted' : 'Logged'}
                         </td>
                       </tr>
@@ -858,7 +858,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
 
       {tab === 'compliance' && (
         <div className="space-y-6">
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                 Compliance Management &amp; Cryptographic Controls
@@ -869,17 +869,17 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
             </div>
             <button
               onClick={handleRunComplianceAudit}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white text-xs font-medium rounded-lg hover:bg-[#1D4ED8]"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#6355F6] text-white text-xs font-medium rounded-lg hover:bg-[#5143E0]"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               Run Compliance Audit
             </button>
           </div>
 
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#071836] text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#14122B] text-slate-500 dark:text-slate-400">
                   <th className="py-2.5 px-4 font-medium">Framework</th>
                   <th className="py-2.5 px-4 font-medium">Control</th>
                   <th className="py-2.5 px-4 font-medium">Requirement</th>
@@ -898,7 +898,7 @@ export const SecurityLayerModule: React.FC<SecurityLayerModuleProps> = ({ initia
                       <span
                         className={`inline-flex items-center gap-1 font-medium ${
                           c.status === 'compliant'
-                            ? 'text-blue-700 dark:text-[#60A5FA]'
+                            ? 'text-blue-700 dark:text-[#A8A0FC]'
                             : c.status === 'warning'
                               ? 'text-amber-700 dark:text-amber-300'
                               : 'text-red-700 dark:text-red-400'

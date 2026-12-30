@@ -296,7 +296,7 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
 
   if (isCheckingAuth) {
     return (
-      <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+      <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg p-6 text-center text-xs text-slate-500 dark:text-slate-400">
         Checking Google Docs connection...
       </div>
     );
@@ -304,9 +304,9 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
 
   if (needsAuth) {
     return (
-      <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-6 sm:p-8 flex flex-col items-center text-center">
-        <div className="w-11 h-11 rounded-lg bg-[#EFF6FF] dark:bg-[#123263] border border-[#BFDBFE] dark:border-[#204D94] flex items-center justify-center mb-3">
-          <FileText className="w-5 h-5 text-[#2563EB] dark:text-[#60A5FA]" />
+      <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg p-6 sm:p-8 flex flex-col items-center text-center">
+        <div className="w-11 h-11 rounded-lg bg-[#F2F0FD] dark:bg-[#242046] border border-[#BFDBFE] dark:border-[#363169] flex items-center justify-center mb-3">
+          <FileText className="w-5 h-5 text-[#6355F6] dark:text-[#A8A0FC]" />
         </div>
         <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
           Connect Google Docs &amp; Drive
@@ -340,11 +340,11 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
   const isDirty = docDetail !== null && draftText !== docDetail.text;
 
   return (
-    <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg overflow-hidden">
+    <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg overflow-hidden">
       {/* Toolbar */}
-      <div className="px-3.5 py-2.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex flex-wrap items-center justify-between gap-2 bg-[#F4F5F7]/70 dark:bg-[#081C3D]">
+      <div className="px-3.5 py-2.5 border-b border-[#E6E4F0] dark:border-[#2C2854] flex flex-wrap items-center justify-between gap-2 bg-[#F5F4FC]/70 dark:bg-[#131129]">
         <div className="flex items-center gap-2 min-w-0">
-          <FileText className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0" />
+          <FileText className="w-4 h-4 text-[#6355F6] dark:text-[#A8A0FC] shrink-0" />
           <div className="min-w-0">
             <p className="text-xs font-semibold text-slate-900 dark:text-white truncate">Google Docs</p>
             <p className="text-[10.5px] text-slate-500 dark:text-slate-400 truncate">
@@ -356,7 +356,7 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
           <button
             type="button"
             onClick={() => setShowCreateModal(true)}
-            className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-medium"
+            className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md bg-[#6355F6] hover:bg-[#5143E0] text-white text-[11px] font-medium"
           >
             <FilePlus2 className="w-3.5 h-3.5" />
             New Doc
@@ -365,7 +365,7 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
             type="button"
             onClick={() => token && fetchDocsList(token, searchQuery)}
             disabled={loadingDocs}
-            className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#123263] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#153A75] text-[11px] font-medium disabled:opacity-60"
+            className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] bg-white dark:bg-[#242046] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#2E2960] text-[11px] font-medium disabled:opacity-60"
           >
             <RefreshCw className={`w-3 h-3 ${loadingDocs ? 'animate-spin' : ''}`} />
             Refresh
@@ -373,7 +373,7 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
           <button
             type="button"
             onClick={handleDisconnect}
-            className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#0D254C] text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 text-[11px] font-medium"
+            className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] bg-white dark:bg-[#1B1836] text-slate-600 dark:text-slate-300 hover:text-red-600 dark:hover:text-red-400 text-[11px] font-medium"
           >
             <LogOut className="w-3 h-3" />
             Disconnect
@@ -406,13 +406,13 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
       {/* Main Split View */}
       <div className={`grid grid-cols-1 lg:grid-cols-12 ${compact ? 'min-h-[360px]' : 'min-h-[460px]'}`}>
         {/* Left: Document List */}
-        <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#D4D8E0] dark:border-[#1B417D] flex flex-col">
+        <div className="lg:col-span-4 border-b lg:border-b-0 lg:border-r border-[#E6E4F0] dark:border-[#2C2854] flex flex-col">
           <form
             onSubmit={(e) => {
               e.preventDefault();
               if (token) fetchDocsList(token, searchQuery);
             }}
-            className="p-2.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex gap-1.5"
+            className="p-2.5 border-b border-[#E6E4F0] dark:border-[#2C2854] flex gap-1.5"
           >
             <div className="relative flex-1">
               <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -421,22 +421,22 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search your Google Docs..."
-                className="w-full h-8 pl-8 pr-2.5 text-xs rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                className="w-full h-8 pl-8 pr-2.5 text-xs rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:border-[#6355F6]"
               />
             </div>
             <button
               type="submit"
-              className="h-8 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+              className="h-8 px-2.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046]"
             >
               Find
             </button>
           </form>
 
-          <div className="flex-1 overflow-y-auto max-h-[420px] divide-y divide-slate-100 dark:divide-[#123263]">
+          <div className="flex-1 overflow-y-auto max-h-[420px] divide-y divide-slate-100 dark:divide-[#242046]">
             {loadingDocs ? (
               <div className="p-3 space-y-2">
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="h-11 rounded-md bg-slate-100 dark:bg-[#081C3D] animate-pulse" />
+                  <div key={i} className="h-11 rounded-md bg-slate-100 dark:bg-[#131129] animate-pulse" />
                 ))}
               </div>
             ) : docs.length === 0 ? (
@@ -453,14 +453,14 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
                     onClick={() => handleSelectDoc(doc)}
                     className={`w-full text-left px-3 py-2.5 transition-colors flex items-start justify-between gap-2 ${
                       active
-                        ? 'bg-[#EFF6FF] dark:bg-[#123263]'
-                        : 'hover:bg-slate-50 dark:hover:bg-[#123263]/60'
+                        ? 'bg-[#F2F0FD] dark:bg-[#242046]'
+                        : 'hover:bg-slate-50 dark:hover:bg-[#242046]/60'
                     }`}
                   >
                     <div className="min-w-0">
                       <p
                         className={`text-xs font-medium truncate ${
-                          active ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-slate-900 dark:text-white'
+                          active ? 'text-[#6355F6] dark:text-[#A8A0FC]' : 'text-slate-900 dark:text-white'
                         }`}
                       >
                         {doc.name}
@@ -490,12 +490,12 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
             </div>
           ) : loadingDoc ? (
             <div className="p-4 space-y-2.5 flex-1">
-              <div className="h-6 w-48 rounded bg-slate-100 dark:bg-[#081C3D] animate-pulse" />
-              <div className="h-64 rounded bg-slate-100 dark:bg-[#081C3D] animate-pulse" />
+              <div className="h-6 w-48 rounded bg-slate-100 dark:bg-[#131129] animate-pulse" />
+              <div className="h-64 rounded bg-slate-100 dark:bg-[#131129] animate-pulse" />
             </div>
           ) : (
             <>
-              <div className="px-3.5 py-2.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex flex-wrap items-center justify-between gap-2">
+              <div className="px-3.5 py-2.5 border-b border-[#E6E4F0] dark:border-[#2C2854] flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <h4 className="text-xs font-semibold text-slate-900 dark:text-white truncate">
                     {docDetail?.title || selectedDoc.name}
@@ -510,7 +510,7 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
                       href={selectedDoc.webViewLink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+                      className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046]"
                     >
                       <ExternalLink className="w-3 h-3" />
                       Open
@@ -520,7 +520,7 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
                     type="button"
                     onClick={handleImportToRag}
                     disabled={busyAction !== null || !draftText.trim()}
-                    className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#2563EB]/40 text-[11px] font-medium text-[#2563EB] dark:text-[#60A5FA] bg-[#EFF6FF] dark:bg-[#123263] hover:bg-blue-100 dark:hover:bg-[#153A75] disabled:opacity-50"
+                    className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#6355F6]/40 text-[11px] font-medium text-[#6355F6] dark:text-[#A8A0FC] bg-[#F2F0FD] dark:bg-[#242046] hover:bg-blue-100 dark:hover:bg-[#2E2960] disabled:opacity-50"
                   >
                     <Database className="w-3 h-3" />
                     {busyAction === 'import' ? 'Importing...' : 'Import to RAG'}
@@ -529,7 +529,7 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
                     type="button"
                     onClick={() => setConfirmSaveOpen(true)}
                     disabled={busyAction !== null || !isDirty}
-                    className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-medium disabled:opacity-50"
+                    className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md bg-[#6355F6] hover:bg-[#5143E0] text-white text-[11px] font-medium disabled:opacity-50"
                   >
                     <Save className="w-3 h-3" />
                     Save Changes
@@ -551,7 +551,7 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
                 <textarea
                   value={draftText}
                   onChange={(e) => setDraftText(e.target.value)}
-                  className="flex-1 min-h-[280px] w-full p-3 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] text-xs leading-relaxed text-slate-900 dark:text-slate-100 font-sans focus:outline-none focus:border-[#2563EB] resize-y"
+                  className="flex-1 min-h-[280px] w-full p-3 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] text-xs leading-relaxed text-slate-900 dark:text-slate-100 font-sans focus:outline-none focus:border-[#6355F6] resize-y"
                   placeholder="Document text content..."
                 />
               </div>
@@ -562,9 +562,9 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
 
       {/* Create New Doc Modal */}
       {showCreateModal && (
-        <div className="fixed inset-0 z-50 bg-[#041028]/70 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg max-w-md w-full p-5 shadow-xl">
-            <div className="flex items-center justify-between pb-3 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+        <div className="fixed inset-0 z-50 bg-[#121028]/70 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg max-w-md w-full p-5 shadow-xl">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E6E4F0] dark:border-[#2C2854]">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Create Google Doc</h3>
               <button
                 onClick={() => setShowCreateModal(false)}
@@ -581,7 +581,7 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   placeholder="e.g., Q1 AI Capacity Plan"
-                  className="w-full h-9 px-3 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB]"
+                  className="w-full h-9 px-3 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] text-slate-900 dark:text-white focus:outline-none focus:border-[#6355F6]"
                 />
               </div>
               <div>
@@ -593,21 +593,21 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
                   value={newContent}
                   onChange={(e) => setNewContent(e.target.value)}
                   placeholder="Start typing document content..."
-                  className="w-full p-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] text-slate-900 dark:text-white focus:outline-none focus:border-[#2563EB]"
+                  className="w-full p-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] text-slate-900 dark:text-white focus:outline-none focus:border-[#6355F6]"
                 />
               </div>
               <div className="pt-2 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
-                  className="px-3.5 py-1.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] text-slate-700 dark:text-slate-200"
+                  className="px-3.5 py-1.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] text-slate-700 dark:text-slate-200"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={busyAction === 'create'}
-                  className="px-3.5 py-1.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium disabled:opacity-60"
+                  className="px-3.5 py-1.5 rounded-md bg-[#6355F6] hover:bg-[#5143E0] text-white font-medium disabled:opacity-60"
                 >
                   {busyAction === 'create' ? 'Creating...' : 'Create Document'}
                 </button>
@@ -619,8 +619,8 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
 
       {/* Explicit Confirmation Modal: Update / Overwrite Document Content */}
       {confirmSaveOpen && selectedDoc && (
-        <div className="fixed inset-0 z-50 bg-[#041028]/70 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg max-w-md w-full p-5 shadow-xl">
+        <div className="fixed inset-0 z-50 bg-[#121028]/70 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg max-w-md w-full p-5 shadow-xl">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               Update Google Doc content?
             </h3>
@@ -632,7 +632,7 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmSaveOpen(false)}
-                className="px-3.5 py-1.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] text-slate-700 dark:text-slate-200"
+                className="px-3.5 py-1.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] text-slate-700 dark:text-slate-200"
               >
                 Cancel
               </button>
@@ -640,7 +640,7 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
                 type="button"
                 onClick={handleConfirmSave}
                 disabled={busyAction === 'save'}
-                className="px-3.5 py-1.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium disabled:opacity-60"
+                className="px-3.5 py-1.5 rounded-md bg-[#6355F6] hover:bg-[#5143E0] text-white font-medium disabled:opacity-60"
               >
                 {busyAction === 'save' ? 'Saving...' : 'Confirm Update'}
               </button>
@@ -651,8 +651,8 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
 
       {/* Explicit Confirmation Modal: Move Document to Trash */}
       {confirmTrashDoc && (
-        <div className="fixed inset-0 z-50 bg-[#041028]/70 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg max-w-md w-full p-5 shadow-xl">
+        <div className="fixed inset-0 z-50 bg-[#121028]/70 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg max-w-md w-full p-5 shadow-xl">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               Move document to Trash?
             </h3>
@@ -664,7 +664,7 @@ export const GoogleDocsWorkspace: React.FC<GoogleDocsWorkspaceProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmTrashDoc(null)}
-                className="px-3.5 py-1.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] text-slate-700 dark:text-slate-200"
+                className="px-3.5 py-1.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] text-slate-700 dark:text-slate-200"
               >
                 Cancel
               </button>

@@ -208,7 +208,7 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
 
     return (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-4 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-4">
+        <div className="lg:col-span-4 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 space-y-4">
           <div>
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               Agent Command Center
@@ -222,7 +222,7 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
               <button
                 key={q}
                 onClick={() => askCommercialAgent(q)}
-                className="w-full text-left p-3 text-xs text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-[#123263] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg hover:border-[#2563EB] transition-colors"
+                className="w-full text-left p-3 text-xs text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-[#242046] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg hover:border-[#6355F6] transition-colors"
               >
                 {q}
               </button>
@@ -230,8 +230,8 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
           </div>
         </div>
 
-        <div className="lg:col-span-8 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl flex flex-col h-[640px]">
-          <div className="px-5 py-4 border-b border-[#D4D8E0] dark:border-[#1B417D] flex flex-wrap items-center justify-between gap-2">
+        <div className="lg:col-span-8 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl flex flex-col h-[640px]">
+          <div className="px-5 py-4 border-b border-[#E6E4F0] dark:border-[#2C2854] flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">AI Commercial Operations Agent</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -251,13 +251,13 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
                 key={idx}
                 className={`p-4 rounded-xl text-xs leading-relaxed ${
                   m.role === 'user'
-                    ? 'bg-[#2563EB] text-white ml-12'
-                    : 'bg-slate-50 dark:bg-[#123263] border border-[#D4D8E0] dark:border-[#1B417D] text-slate-800 dark:text-slate-200 mr-8'
+                    ? 'bg-[#6355F6] text-white ml-12'
+                    : 'bg-slate-50 dark:bg-[#242046] border border-[#E6E4F0] dark:border-[#2C2854] text-slate-800 dark:text-slate-200 mr-8'
                 }`}
               >
                 <div className="whitespace-pre-wrap">{m.text}</div>
                 {m.sources && m.sources.length > 0 && (
-                  <p className="mt-2 pt-2 border-t border-[#D4D8E0] dark:border-[#1B417D] text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-2 pt-2 border-t border-[#E6E4F0] dark:border-[#2C2854] text-[11px] text-slate-500 dark:text-slate-400">
                     Sources: {m.sources.join(' · ')}
                   </p>
                 )}
@@ -280,18 +280,18 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
               e.preventDefault();
               askCommercialAgent(opsPrompt);
             }}
-            className="p-4 border-t border-[#D4D8E0] dark:border-[#1B417D] flex gap-2"
+            className="p-4 border-t border-[#E6E4F0] dark:border-[#2C2854] flex gap-2"
           >
             <input
               value={opsPrompt}
               onChange={(e) => setOpsPrompt(e.target.value)}
               placeholder="Ask about customer margin, GPU procurement, pricing elasticity, or churn..."
-              className="flex-1 px-3.5 py-2 text-xs bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#D4D8E0] dark:border-[#204D94] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+              className="flex-1 px-3.5 py-2 text-xs bg-white dark:bg-[#14122B] text-slate-900 dark:text-white border border-[#E6E4F0] dark:border-[#363169] rounded-lg focus:outline-none focus:ring-2 focus:ring-[#6355F6]"
             />
             <button
               type="submit"
               disabled={opsBusy}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white text-xs font-medium rounded-lg hover:bg-[#1D4ED8] disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#6355F6] text-white text-xs font-medium rounded-lg hover:bg-[#5143E0] disabled:opacity-50"
             >
               <Send className="w-3.5 h-3.5" />
               Ask Agent
@@ -305,8 +305,8 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
   if (mode === 'support') {
     return (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl flex flex-col h-[580px]">
-          <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex flex-wrap items-center justify-between gap-2">
+        <div className="lg:col-span-7 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl flex flex-col h-[580px]">
+          <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854] flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Customer Support Assistant</h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -325,13 +325,13 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
                 key={idx}
                 className={`p-4 rounded-xl text-xs leading-relaxed ${
                   m.role === 'user'
-                    ? 'bg-[#2563EB] text-white ml-10'
-                    : 'bg-slate-50 dark:bg-[#123263] border border-[#D4D8E0] dark:border-[#1B417D] text-slate-800 dark:text-slate-200 mr-6'
+                    ? 'bg-[#6355F6] text-white ml-10'
+                    : 'bg-slate-50 dark:bg-[#242046] border border-[#E6E4F0] dark:border-[#2C2854] text-slate-800 dark:text-slate-200 mr-6'
                 }`}
               >
                 <div className="whitespace-pre-wrap">{m.text}</div>
                 {m.sources && (
-                  <div className="mt-2 pt-2 border-t border-[#D4D8E0] dark:border-[#1B417D] flex items-center justify-between text-slate-500 dark:text-slate-400">
+                  <div className="mt-2 pt-2 border-t border-[#E6E4F0] dark:border-[#2C2854] flex items-center justify-between text-slate-500 dark:text-slate-400">
                     <span>
                       References: {m.sources.join(' · ')}
                     </span>
@@ -339,7 +339,7 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
                       <div className="flex items-center gap-2">
                         <button
                           onClick={() => sendFeedback(m.id!, 'helpful')}
-                          className={m.feedback === 'helpful' ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'hover:text-slate-800 dark:hover:text-white'}
+                          className={m.feedback === 'helpful' ? 'text-[#6355F6] dark:text-[#A8A0FC]' : 'hover:text-slate-800 dark:hover:text-white'}
                         >
                           <ThumbsUp className="w-3.5 h-3.5" />
                         </button>
@@ -362,17 +362,17 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
               </div>
             )}
           </div>
-          <form onSubmit={askSupportRag} className="p-4 border-t border-[#D4D8E0] dark:border-[#1B417D] flex gap-2">
+          <form onSubmit={askSupportRag} className="p-4 border-t border-[#E6E4F0] dark:border-[#2C2854] flex gap-2">
             <input
               value={ragQuestion}
               onChange={(e) => setRagQuestion(e.target.value)}
               placeholder="Ask support or policy question..."
-              className="flex-1 px-3.5 py-2 text-xs bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#D4D8E0] dark:border-[#204D94] rounded-lg"
+              className="flex-1 px-3.5 py-2 text-xs bg-white dark:bg-[#14122B] text-slate-900 dark:text-white border border-[#E6E4F0] dark:border-[#363169] rounded-lg"
             />
             <button
               type="submit"
               disabled={ragBusy}
-              className="px-4 py-2 bg-[#2563EB] text-white text-xs font-medium rounded-lg hover:bg-[#1D4ED8]"
+              className="px-4 py-2 bg-[#6355F6] text-white text-xs font-medium rounded-lg hover:bg-[#5143E0]"
             >
               Send
             </button>
@@ -380,16 +380,16 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
         </div>
 
         <div className="lg:col-span-5 space-y-5">
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
               <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">Support Ticket Queue</h4>
             </div>
-            <div className="divide-y divide-slate-100 dark:divide-[#123263] text-xs">
+            <div className="divide-y divide-slate-100 dark:divide-[#242046] text-xs">
               {(supportData?.tickets || []).map((t: any) => (
                 <div key={t.id} className="p-4 space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="font-semibold text-slate-900 dark:text-white">{t.organization_name}</span>
-                    <span className={t.status === 'resolved' ? 'text-[#2563EB] dark:text-[#60A5FA]' : 'text-amber-600 dark:text-amber-400 font-medium'}>
+                    <span className={t.status === 'resolved' ? 'text-[#6355F6] dark:text-[#A8A0FC]' : 'text-amber-600 dark:text-amber-400 font-medium'}>
                       {t.priority} · {t.status}
                     </span>
                   </div>
@@ -398,7 +398,7 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
                   {t.status !== 'resolved' && (
                     <button
                       onClick={() => handleResolveTicket(t.id)}
-                      className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 bg-[#2563EB] text-white rounded text-xs hover:bg-[#1D4ED8]"
+                      className="mt-1 inline-flex items-center gap-1 px-2.5 py-1 bg-[#6355F6] text-white rounded text-xs hover:bg-[#5143E0]"
                     >
                       <Check className="w-3 h-3" />
                       Mark Resolved
@@ -409,13 +409,13 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
               <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
                 Indexed RAG Knowledge Base
               </h4>
             </div>
-            <div className="divide-y divide-slate-100 dark:divide-[#123263] text-xs">
+            <div className="divide-y divide-slate-100 dark:divide-[#242046] text-xs">
               {(supportData?.knowledgeDocs || []).map((d: any) => (
                 <div key={d.id} className="px-4 py-3">
                   <p className="font-medium text-slate-900 dark:text-white">{d.title}</p>
@@ -446,7 +446,7 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
 
     return (
       <div className="space-y-5">
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-4 no-print">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-4 no-print">
           <div className="flex flex-wrap items-center gap-2">
             {reportOptions.map((opt) => (
               <button
@@ -454,8 +454,8 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
                 onClick={() => setReportType(opt.id)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
                   reportType === opt.id
-                    ? 'bg-[#2563EB] text-white'
-                    : 'bg-[#E2E5EB] dark:bg-[#123263] text-slate-700 dark:text-slate-300 hover:bg-[#D4D8E0]/70 dark:hover:bg-[#123263]'
+                    ? 'bg-[#6355F6] text-white'
+                    : 'bg-[#E2E5EB] dark:bg-[#242046] text-slate-700 dark:text-slate-300 hover:bg-[#E6E4F0]/70 dark:hover:bg-[#242046]'
                 }`}
               >
                 {opt.label}
@@ -465,14 +465,14 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
           <div className="flex items-center gap-2 text-xs">
             <button
               onClick={() => downloadCsv(`stratum-${reportType}.csv`, rows)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#2563EB] text-white rounded-lg font-medium hover:bg-[#1D4ED8]"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-[#6355F6] text-white rounded-lg font-medium hover:bg-[#5143E0]"
             >
               <FileSpreadsheet className="w-3.5 h-3.5" />
               Export Excel / CSV
             </button>
             <button
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] text-slate-700 dark:text-slate-200 rounded-lg font-medium hover:bg-slate-50 dark:hover:bg-[#123263]"
+              className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#E6E4F0] dark:border-[#363169] text-slate-700 dark:text-slate-200 rounded-lg font-medium hover:bg-slate-50 dark:hover:bg-[#242046]"
             >
               <Printer className="w-3.5 h-3.5" />
               Print / PDF
@@ -480,8 +480,8 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-[#D4D8E0] dark:border-[#1B417D] flex justify-between items-center">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-[#E6E4F0] dark:border-[#2C2854] flex justify-between items-center">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               {reportOptions.find((r) => r.id === reportType)?.label}
             </h3>
@@ -492,7 +492,7 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/60 dark:bg-[#123263] text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50/60 dark:bg-[#242046] text-slate-500 dark:text-slate-400">
                   {cols.map((c) => (
                     <th key={c} className="py-2.5 px-4 font-medium capitalize">
                       {c.replace(/_/g, ' ')}
@@ -500,9 +500,9 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
+              <tbody className="divide-y divide-slate-100 dark:divide-[#242046]">
                 {rows.map((r: any, idx: number) => (
-                  <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-[#123263]">
+                  <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-[#242046]">
                     {cols.map((c) => (
                       <td key={c} className="py-2.5 px-4 font-mono tabular-nums text-slate-800 dark:text-slate-200">
                         {String(r[c] ?? '')}
@@ -533,7 +533,7 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
       )}
 
       {/* Governance & Disaster Recovery Controls */}
-      <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
             {subView === 'adm_integrations'
@@ -553,21 +553,21 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <button
             onClick={handleResilienceCheck}
-            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#E6E4F0] dark:border-[#363169] rounded-lg font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046]"
           >
             <ShieldCheck className="w-3.5 h-3.5" />
             Run Integrity &amp; SLO Check
           </button>
           <button
             onClick={handleBackupDownload}
-            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+            className="inline-flex items-center gap-1.5 px-3 py-2 border border-[#E6E4F0] dark:border-[#363169] rounded-lg font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046]"
           >
             <Download className="w-3.5 h-3.5" />
             Export DR Backup
           </button>
           <button
             onClick={() => setShowNewUser(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] text-white rounded-lg font-medium hover:bg-[#1D4ED8]"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#6355F6] text-white rounded-lg font-medium hover:bg-[#5143E0]"
           >
             <UserPlus className="w-3.5 h-3.5" />
             Add Staff User
@@ -577,8 +577,8 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
 
       {/* Staff & Roles Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+        <div className="lg:col-span-7 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
             <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
               Users &amp; Assigned Roles
             </h4>
@@ -586,14 +586,14 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/60 dark:bg-[#123263] text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50/60 dark:bg-[#242046] text-slate-500 dark:text-slate-400">
                   <th className="py-2.5 px-4 font-medium">User</th>
                   <th className="py-2.5 px-4 font-medium">Role</th>
                   <th className="py-2.5 px-4 font-medium">Scope</th>
                   <th className="py-2.5 px-4 font-medium">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
+              <tbody className="divide-y divide-slate-100 dark:divide-[#242046]">
                 {(adminData?.users || []).map((u: any) => (
                   <tr key={u.id}>
                     <td className="py-2.5 px-4">
@@ -602,7 +602,7 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
                     </td>
                     <td className="py-2.5 px-4 font-medium text-slate-800 dark:text-slate-200">{u.role_name}</td>
                     <td className="py-2.5 px-4 text-slate-600 dark:text-slate-300">{u.scope}</td>
-                    <td className="py-2.5 px-4 text-[#2563EB] dark:text-[#60A5FA] font-medium">{u.status}</td>
+                    <td className="py-2.5 px-4 text-[#6355F6] dark:text-[#A8A0FC] font-medium">{u.status}</td>
                   </tr>
                 ))}
               </tbody>
@@ -610,13 +610,13 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
           </div>
         </div>
 
-        <div className="lg:col-span-5 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+        <div className="lg:col-span-5 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
             <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
               Approval Workflows Queue
             </h4>
           </div>
-          <div className="divide-y divide-slate-100 dark:divide-[#123263] text-xs max-h-72 overflow-y-auto">
+          <div className="divide-y divide-slate-100 dark:divide-[#242046] text-xs max-h-72 overflow-y-auto">
             {(adminData?.approvals || []).map((a: any) => (
               <div key={a.id} className="p-3.5 space-y-1">
                 <div className="flex justify-between">
@@ -634,8 +634,8 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
       </div>
 
       {/* Immutable Audit Trail */}
-      <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+      <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
           <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
             Immutable System Audit Log
           </h4>
@@ -643,7 +643,7 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
         <div className="overflow-x-auto max-h-80 overflow-y-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/60 dark:bg-[#123263] text-slate-500 dark:text-slate-400">
+              <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50/60 dark:bg-[#242046] text-slate-500 dark:text-slate-400">
                 <th className="py-2 px-4 font-medium">Timestamp</th>
                 <th className="py-2 px-4 font-medium">Actor</th>
                 <th className="py-2 px-4 font-medium">Role</th>
@@ -651,7 +651,7 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
                 <th className="py-2 px-4 font-medium">Resource</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
+            <tbody className="divide-y divide-slate-100 dark:divide-[#242046]">
               {(adminData?.auditLogs || []).map((log: any) => (
                 <tr key={log.id}>
                   <td className="py-2 px-4 font-mono tabular-nums text-slate-500 dark:text-slate-400">{log.created_at}</td>
@@ -669,9 +669,9 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
       </div>
 
       {showNewUser && (
-        <div className="fixed inset-0 bg-[#041028]/70 z-50 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl max-w-md w-full p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+        <div className="fixed inset-0 bg-[#121028]/70 z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl max-w-md w-full p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-[#E6E4F0] dark:border-[#2C2854]">
               <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                 Provision Internal Staff Account
               </h3>
@@ -686,7 +686,7 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
                   required
                   value={userForm.fullName}
                   onChange={(e) => setUserForm({ ...userForm, fullName: e.target.value })}
-                  className="w-full px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#204D94] rounded-lg"
+                  className="w-full px-3 py-2 bg-white dark:bg-[#14122B] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#363169] rounded-lg"
                 />
               </div>
               <div>
@@ -696,7 +696,7 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
                   required
                   value={userForm.email}
                   onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
-                  className="w-full px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#204D94] rounded-lg"
+                  className="w-full px-3 py-2 bg-white dark:bg-[#14122B] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#363169] rounded-lg"
                 />
               </div>
               <div>
@@ -704,7 +704,7 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
                 <select
                   value={userForm.roleId}
                   onChange={(e) => setUserForm({ ...userForm, roleId: e.target.value })}
-                  className="w-full px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#204D94] rounded-lg"
+                  className="w-full px-3 py-2 bg-white dark:bg-[#14122B] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#363169] rounded-lg"
                 >
                   {(adminData?.roles || [])
                     .filter((r: any) => r.scope === 'internal')
@@ -723,18 +723,18 @@ export const AgentsSupportReportsAdmin: React.FC<AgentsSupportReportsAdminProps>
                   minLength={8}
                   value={userForm.password}
                   onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
-                  className="w-full px-3 py-2 bg-white dark:bg-[#071836] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#204D94] rounded-lg"
+                  className="w-full px-3 py-2 bg-white dark:bg-[#14122B] text-slate-900 dark:text-white border border-[#C4CAD4] dark:border-[#363169] rounded-lg"
                 />
               </div>
               <div className="pt-3 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowNewUser(false)}
-                  className="px-4 py-2 border border-[#C4CAD4] dark:border-[#204D94] rounded-lg text-slate-700 dark:text-slate-200"
+                  className="px-4 py-2 border border-[#C4CAD4] dark:border-[#363169] rounded-lg text-slate-700 dark:text-slate-200"
                 >
                   Cancel
                 </button>
-                <button type="submit" className="px-4 py-2 bg-[#2563EB] text-white rounded-lg hover:bg-[#1D4ED8]">
+                <button type="submit" className="px-4 py-2 bg-[#6355F6] text-white rounded-lg hover:bg-[#5143E0]">
                   Create Staff User
                 </button>
               </div>

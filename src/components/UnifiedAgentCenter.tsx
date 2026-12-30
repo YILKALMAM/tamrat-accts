@@ -240,7 +240,7 @@ function renderInlineFormatting(text: string): React.ReactNode[] {
       return (
         <code
           key={idx}
-          className="px-1 py-0.5 rounded bg-slate-100 dark:bg-[#123263] font-mono text-[10.5px] text-slate-800 dark:text-slate-100"
+          className="px-1 py-0.5 rounded bg-slate-100 dark:bg-[#242046] font-mono text-[10.5px] text-slate-800 dark:text-slate-100"
         >
           {part.slice(1, -1)}
         </code>
@@ -250,7 +250,7 @@ function renderInlineFormatting(text: string): React.ReactNode[] {
       return (
         <span
           key={idx}
-          className="inline-block px-1 py-0 mx-0.5 rounded bg-blue-50 dark:bg-blue-950/70 text-[#2563EB] dark:text-[#60A5FA] font-mono text-[10px] font-semibold"
+          className="inline-block px-1 py-0 mx-0.5 rounded bg-blue-50 dark:bg-blue-950/70 text-[#6355F6] dark:text-[#A8A0FC] font-mono text-[10px] font-semibold"
         >
           {part}
         </span>
@@ -343,7 +343,7 @@ function renderCraftedOutput(raw: string): React.ReactNode {
   const flushBullets = (key: string) => {
     if (bullets.length === 0) return;
     blocks.push(
-      <ul key={key} className="space-y-1 pl-4 list-disc marker:text-[#2563EB] dark:marker:text-[#60A5FA]">
+      <ul key={key} className="space-y-1 pl-4 list-disc marker:text-[#6355F6] dark:marker:text-[#A8A0FC]">
         {bullets.map((b, i) => (
           <li key={i} className="text-[12px] text-slate-700 dark:text-slate-200 leading-relaxed">
             {renderInlineFormatting(b)}
@@ -362,10 +362,10 @@ function renderCraftedOutput(raw: string): React.ReactNode {
     if (rows.length > 0) {
       const [header, ...body] = rows;
       blocks.push(
-        <div key={key} className="overflow-x-auto rounded-md border border-[#D4D8E0] dark:border-[#1B417D]">
+        <div key={key} className="overflow-x-auto rounded-md border border-[#E6E4F0] dark:border-[#2C2854]">
           <table className="w-full text-left border-collapse text-[11.5px]">
             <thead>
-              <tr className="bg-slate-50 dark:bg-[#0D254C] border-b border-[#D4D8E0] dark:border-[#1B417D] text-[10.5px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+              <tr className="bg-slate-50 dark:bg-[#1B1836] border-b border-[#E6E4F0] dark:border-[#2C2854] text-[10.5px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300">
                 {header.map((h, hi) => (
                   <th key={hi} className="py-1.5 px-2.5 whitespace-nowrap">
                     {h.replace(/\\\|/g, '|')}
@@ -373,7 +373,7 @@ function renderCraftedOutput(raw: string): React.ReactNode {
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-[#123263] bg-white dark:bg-[#081C3D]">
+            <tbody className="divide-y divide-slate-100 dark:divide-[#242046] bg-white dark:bg-[#131129]">
               {body.map((r, ri) => (
                 <tr key={ri} className="align-top">
                   {header.map((_, ci) => (
@@ -409,7 +409,7 @@ function renderCraftedOutput(raw: string): React.ReactNode {
       blocks.push(
         <h4
           key={`h-${idx}`}
-          className="text-[11px] font-bold uppercase tracking-wider text-[#0B2545] dark:text-[#93C5FD] pt-2.5 first:pt-0 border-b border-slate-200/80 dark:border-[#1B417D] pb-1"
+          className="text-[11px] font-bold uppercase tracking-wider text-[#0B2545] dark:text-[#CFC9FC] pt-2.5 first:pt-0 border-b border-slate-200/80 dark:border-[#2C2854] pb-1"
         >
           {title}
         </h4>
@@ -853,10 +853,10 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
   if (loading && !overview) {
     return (
       <div className="space-y-3">
-        <div className="h-10 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg animate-pulse" />
+        <div className="h-10 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg animate-pulse" />
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
           {[1, 2, 3, 4, 5, 6, 7].map((i) => (
-            <div key={i} className="h-44 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg animate-pulse" />
+            <div key={i} className="h-44 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg animate-pulse" />
           ))}
         </div>
       </div>
@@ -866,14 +866,14 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
   return (
     <div className="space-y-3">
       {/* Compact Header Mode Switcher */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg px-3 py-2">
-        <div className="flex flex-wrap items-center gap-1 p-0.5 bg-[#EAECEF] dark:bg-[#081C3D] rounded-md">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg px-3 py-2">
+        <div className="flex flex-wrap items-center gap-1 p-0.5 bg-[#ECEBF7] dark:bg-[#131129] rounded-md">
           <button
             type="button"
             onClick={() => setViewMode('center')}
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium transition-colors ${
               viewMode === 'center'
-                ? 'bg-white dark:bg-[#153A75] text-[#2563EB] dark:text-white shadow-xs'
+                ? 'bg-white dark:bg-[#2E2960] text-[#6355F6] dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -885,14 +885,14 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
             onClick={() => setViewMode('orchestrator')}
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium transition-colors ${
               viewMode === 'orchestrator'
-                ? 'bg-white dark:bg-[#153A75] text-[#2563EB] dark:text-white shadow-xs'
+                ? 'bg-white dark:bg-[#2E2960] text-[#6355F6] dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             <Network className="w-3.5 h-3.5" />
             Central Orchestrator
             {pendingApprovals.length > 0 && (
-              <span className="font-mono text-[10px] px-1 py-0.5 rounded bg-blue-100 dark:bg-blue-950/70 text-[#2563EB] dark:text-[#60A5FA] leading-none">
+              <span className="font-mono text-[10px] px-1 py-0.5 rounded bg-blue-100 dark:bg-blue-950/70 text-[#6355F6] dark:text-[#A8A0FC] leading-none">
                 {pendingApprovals.length}
               </span>
             )}
@@ -902,7 +902,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
             onClick={() => setViewMode('matrix')}
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium transition-colors ${
               viewMode === 'matrix'
-                ? 'bg-white dark:bg-[#153A75] text-[#2563EB] dark:text-white shadow-xs'
+                ? 'bg-white dark:bg-[#2E2960] text-[#6355F6] dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -914,7 +914,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
             onClick={() => setViewMode('audit')}
             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded text-xs font-medium transition-colors ${
               viewMode === 'audit'
-                ? 'bg-white dark:bg-[#153A75] text-[#2563EB] dark:text-white shadow-xs'
+                ? 'bg-white dark:bg-[#2E2960] text-[#6355F6] dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -944,7 +944,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
           <button
             type="button"
             onClick={load}
-            className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+            className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046]"
           >
             <RefreshCw className="w-3 h-3" />
             Refresh
@@ -978,16 +978,16 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                 return (
                   <div
                     key={agent.agentKey}
-                    className={`bg-white dark:bg-[#0D254C] border rounded-lg p-3.5 flex flex-col justify-between gap-3 transition-colors ${
+                    className={`bg-white dark:bg-[#1B1836] border rounded-lg p-3.5 flex flex-col justify-between gap-3 transition-colors ${
                       agent.isOrchestrator
-                        ? 'border-[#2563EB]/60 dark:border-[#3B82F6] md:col-span-2 lg:col-span-3'
-                        : 'border-[#D4D8E0] dark:border-[#1B417D] hover:border-[#2563EB]/60 dark:hover:border-[#3B82F6]'
+                        ? 'border-[#6355F6]/60 dark:border-[#7A6FF8] md:col-span-2 lg:col-span-3'
+                        : 'border-[#E6E4F0] dark:border-[#2C2854] hover:border-[#6355F6]/60 dark:hover:border-[#7A6FF8]'
                     }`}
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="w-8 h-8 rounded-md bg-[#EFF6FF] dark:bg-[#123263] text-[#2563EB] dark:text-[#60A5FA] flex items-center justify-center shrink-0">
+                          <span className="w-8 h-8 rounded-md bg-[#F2F0FD] dark:bg-[#242046] text-[#6355F6] dark:text-[#A8A0FC] flex items-center justify-center shrink-0">
                             <Icon className="w-4 h-4" />
                           </span>
                           <div className="min-w-0">
@@ -996,7 +996,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                                 {agent.name}
                               </h3>
                               {agent.isOrchestrator && (
-                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#2563EB] dark:text-[#60A5FA]">
+                                <span className="text-[10px] font-mono uppercase tracking-wider text-[#6355F6] dark:text-[#A8A0FC]">
                                   Coordinator Only
                                 </span>
                               )}
@@ -1026,7 +1026,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                         {agent.description}
                       </p>
 
-                      <div className={`grid gap-2 pt-2 border-t border-slate-100 dark:border-[#123263] text-[10.5px] ${agent.isOrchestrator ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-7' : 'grid-cols-3'}`}>
+                      <div className={`grid gap-2 pt-2 border-t border-slate-100 dark:border-[#242046] text-[10.5px] ${agent.isOrchestrator ? 'grid-cols-2 sm:grid-cols-4 lg:grid-cols-7' : 'grid-cols-3'}`}>
                         <div>
                           <p className="text-slate-400">Assigned Tasks</p>
                           <p className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums">
@@ -1079,7 +1079,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                             Tools: {(agent.tools || []).length} connected · {agent.totalRuns || 0} runs
                           </span>
                           {agent.pendingApprovals > 0 && (
-                            <span className="text-[#2563EB] dark:text-[#60A5FA] font-medium shrink-0">
+                            <span className="text-[#6355F6] dark:text-[#A8A0FC] font-medium shrink-0">
                               {agent.pendingApprovals} pending approval
                             </span>
                           )}
@@ -1092,7 +1092,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                         type="button"
                         disabled={controlBusy === agent.agentKey}
                         onClick={() => handleToggleStatus(agent.agentKey as UnifiedAgentKey, agent.status)}
-                        className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263] disabled:opacity-50"
+                        className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046] disabled:opacity-50"
                       >
                         {isPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
                         {isPaused ? 'Resume' : 'Pause'}
@@ -1102,7 +1102,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                           <button
                             type="button"
                             onClick={() => setViewMode('orchestrator')}
-                            className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#2563EB]/40 text-[#2563EB] dark:text-[#60A5FA] text-[11px] font-medium hover:bg-blue-50 dark:hover:bg-blue-950/40"
+                            className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#6355F6]/40 text-[#6355F6] dark:text-[#A8A0FC] text-[11px] font-medium hover:bg-blue-50 dark:hover:bg-blue-950/40"
                           >
                             <Network className="w-3 h-3" />
                             Open Coordinator
@@ -1114,7 +1114,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                             setSelectedKey(agent.agentKey as UnifiedAgentKey);
                             setDetailTab(agent.isOrchestrator ? 'contract' : 'run');
                           }}
-                          className="h-7 inline-flex items-center gap-1 px-3 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-medium"
+                          className="h-7 inline-flex items-center gap-1 px-3 rounded-md bg-[#6355F6] hover:bg-[#5143E0] text-white text-[11px] font-medium"
                         >
                           View Details
                           <ArrowRight className="w-3 h-3" />
@@ -1127,13 +1127,13 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
             </div>
           ) : (
             /* Shared Unified Agent Management Interface */
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg overflow-hidden">
-              <div className="px-4 py-3 border-b border-[#D4D8E0] dark:border-[#1B417D] flex flex-wrap items-center justify-between gap-3 bg-[#F4F5F7]/70 dark:bg-[#081C3D]">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg overflow-hidden">
+              <div className="px-4 py-3 border-b border-[#E6E4F0] dark:border-[#2C2854] flex flex-wrap items-center justify-between gap-3 bg-[#F5F4FC]/70 dark:bg-[#131129]">
                 <div className="flex items-center gap-3 min-w-0">
                   <button
                     type="button"
                     onClick={() => setSelectedKey(null)}
-                    className="h-7 inline-flex items-center gap-1 px-2 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#0D254C] text-[11px] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+                    className="h-7 inline-flex items-center gap-1 px-2 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] bg-white dark:bg-[#1B1836] text-[11px] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046]"
                   >
                     <ArrowLeft className="w-3 h-3" />
                     All 7 Agents
@@ -1163,7 +1163,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                   type="button"
                   disabled={controlBusy === activeAgent.agentKey}
                   onClick={() => handleToggleStatus(activeAgent.agentKey as UnifiedAgentKey, activeAgent.status)}
-                  className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#123263] text-[11px] font-medium text-slate-800 dark:text-slate-100"
+                  className="h-7 inline-flex items-center gap-1.5 px-2.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] bg-white dark:bg-[#242046] text-[11px] font-medium text-slate-800 dark:text-slate-100"
                 >
                   {activeAgent.status === 'paused' ? (
                     <>
@@ -1178,7 +1178,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
               </div>
 
               {/* Detail Tabs */}
-              <div className="px-4 py-1.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex flex-wrap gap-1">
+              <div className="px-4 py-1.5 border-b border-[#E6E4F0] dark:border-[#2C2854] flex flex-wrap gap-1">
                 {(
                   [
                     { id: 'run', label: activeAgent.isOrchestrator ? 'Coordinate Task' : 'Run Agent', icon: Play },
@@ -1197,8 +1197,8 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                       onClick={() => setDetailTab(t.id)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                         active
-                          ? 'bg-[#2563EB] text-white'
-                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#123263]'
+                          ? 'bg-[#6355F6] text-white'
+                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#242046]'
                       }`}
                     >
                       <TabIcon className="w-3.5 h-3.5" />
@@ -1219,22 +1219,22 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                         rows={3}
                         value={agentPrompt}
                         onChange={(e) => setAgentPrompt(e.target.value)}
-                        className="w-full p-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                        className="w-full p-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#6355F6]"
                       />
                       {activeAgent.agentKey === 'hardware_orchestration' && (
-                        <div className="p-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] space-y-2 text-[11px]">
+                        <div className="p-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] space-y-2 text-[11px]">
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                             <input
                               type="text"
                               placeholder="Target host, volume, or service (required)"
                               value={hwInputs.target}
                               onChange={(e) => setHwInputs((p) => ({ ...p, target: e.target.value }))}
-                              className="h-7 px-2 rounded border border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#0D254C] text-slate-900 dark:text-slate-100"
+                              className="h-7 px-2 rounded border border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#1B1836] text-slate-900 dark:text-slate-100"
                             />
                             <select
                               value={hwInputs.environment}
                               onChange={(e) => setHwInputs((p) => ({ ...p, environment: e.target.value as any }))}
-                              className="h-7 px-2 rounded border border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#0D254C] text-slate-900 dark:text-slate-100"
+                              className="h-7 px-2 rounded border border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#1B1836] text-slate-900 dark:text-slate-100"
                             >
                               <option value="production">production</option>
                               <option value="staging">staging</option>
@@ -1245,7 +1245,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                               placeholder="Time window (e.g. Last 15 minutes)"
                               value={hwInputs.timeWindow}
                               onChange={(e) => setHwInputs((p) => ({ ...p, timeWindow: e.target.value }))}
-                              className="h-7 px-2 rounded border border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#0D254C] text-slate-900 dark:text-slate-100"
+                              className="h-7 px-2 rounded border border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#1B1836] text-slate-900 dark:text-slate-100"
                             />
                           </div>
                           <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
@@ -1254,21 +1254,21 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                               placeholder="Optional task_id"
                               value={hwInputs.taskId}
                               onChange={(e) => setHwInputs((p) => ({ ...p, taskId: e.target.value }))}
-                              className="h-7 px-2 rounded border border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#0D254C] text-slate-900 dark:text-slate-100 font-mono"
+                              className="h-7 px-2 rounded border border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#1B1836] text-slate-900 dark:text-slate-100 font-mono"
                             />
                             <input
                               type="text"
                               placeholder="Optional execution_id"
                               value={hwInputs.executionId}
                               onChange={(e) => setHwInputs((p) => ({ ...p, executionId: e.target.value }))}
-                              className="h-7 px-2 rounded border border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#0D254C] text-slate-900 dark:text-slate-100 font-mono"
+                              className="h-7 px-2 rounded border border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#1B1836] text-slate-900 dark:text-slate-100 font-mono"
                             />
                             <input
                               type="text"
                               placeholder="Optional approval_id (for changes)"
                               value={hwInputs.approvalId}
                               onChange={(e) => setHwInputs((p) => ({ ...p, approvalId: e.target.value }))}
-                              className="h-7 px-2 rounded border border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#0D254C] text-slate-900 dark:text-slate-100 font-mono"
+                              className="h-7 px-2 rounded border border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#1B1836] text-slate-900 dark:text-slate-100 font-mono"
                             />
                           </div>
                           <div className="flex flex-wrap items-center gap-4 text-slate-600 dark:text-slate-300">
@@ -1303,7 +1303,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                         <button
                           type="submit"
                           disabled={agentBusy || activeAgent.status === 'paused'}
-                          className="h-8 inline-flex items-center gap-1.5 px-4 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium disabled:opacity-50"
+                          className="h-8 inline-flex items-center gap-1.5 px-4 rounded-md bg-[#6355F6] hover:bg-[#5143E0] text-white font-medium disabled:opacity-50"
                         >
                           <Play className="w-3.5 h-3.5" />
                           {activeAgent.isOrchestrator
@@ -1317,17 +1317,17 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
 
                     {activeAgentResult && (
                       <div
-                        className={`mt-3 rounded-lg bg-white dark:bg-[#081C3D] border overflow-hidden text-xs shadow-xs ${
+                        className={`mt-3 rounded-lg bg-white dark:bg-[#131129] border overflow-hidden text-xs shadow-xs ${
                           activeAgentResult.status === 'blocked'
                             ? 'border-red-300 dark:border-red-700'
                             : activeAgentResult.status === 'handoff_returned'
                               ? 'border-amber-300 dark:border-amber-700'
                               : activeAgentResult.status === 'skipped_duplicate'
                                 ? 'border-blue-300 dark:border-blue-700'
-                                : 'border-[#D4D8E0] dark:border-[#1B417D]'
+                                : 'border-[#E6E4F0] dark:border-[#2C2854]'
                         }`}
                       >
-                        <div className="px-4 py-2.5 bg-slate-50 dark:bg-[#0D254C] border-b border-[#D4D8E0] dark:border-[#1B417D] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                        <div className="px-4 py-2.5 bg-slate-50 dark:bg-[#1B1836] border-b border-[#E6E4F0] dark:border-[#2C2854] flex flex-wrap items-center justify-between gap-2 text-[11px]">
                           <span className="font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
                             {activeAgentResult.status === 'blocked' ? (
                               <ShieldAlert className="w-3.5 h-3.5 text-red-500" />
@@ -1359,7 +1359,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleCopyText(activeAgentResult.summary)}
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#D4D8E0] dark:border-[#1B417D] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#123263]"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E6E4F0] dark:border-[#2C2854] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#242046]"
                               >
                                 {copiedOutput ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                                 {copiedOutput ? 'Copied' : 'Copy'}
@@ -1372,7 +1372,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                                     activeAgentResult.summary
                                   )
                                 }
-                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#D4D8E0] dark:border-[#1B417D] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#123263]"
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E6E4F0] dark:border-[#2C2854] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#242046]"
                               >
                                 <Download className="w-3 h-3" />
                                 Export .md
@@ -1405,9 +1405,9 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                           )}
 
                           {(activeAgentResult.ragChunks?.length > 0 || activeAgentResult.citations?.length > 0) && (
-                            <div className="pt-3 border-t border-slate-200/80 dark:border-[#1B417D] space-y-2">
+                            <div className="pt-3 border-t border-slate-200/80 dark:border-[#2C2854] space-y-2">
                               <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 inline-flex items-center gap-1.5">
-                                <BookOpen className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
+                                <BookOpen className="w-3.5 h-3.5 text-[#6355F6] dark:text-[#A8A0FC]" />
                                 Referenced Knowledge Base Sources ({activeAgentResult.ragChunks?.length || activeAgentResult.citations?.length})
                               </p>
                               {activeAgentResult.ragChunks?.length > 0 ? (
@@ -1415,10 +1415,10 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                                   {activeAgentResult.ragChunks.map((c: any, idx: number) => (
                                     <div
                                       key={`${c.citationTag}-${idx}`}
-                                      className="p-2.5 rounded-md bg-slate-50 dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] space-y-1"
+                                      className="p-2.5 rounded-md bg-slate-50 dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] space-y-1"
                                     >
                                       <div className="flex items-center justify-between gap-1">
-                                        <span className="font-mono text-[10px] font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                                        <span className="font-mono text-[10px] font-semibold text-[#6355F6] dark:text-[#A8A0FC]">
                                           {c.citationTag}
                                         </span>
                                         <span className="text-[10px] uppercase text-slate-400">{c.sourceType}</span>
@@ -1445,7 +1445,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                           )}
 
                           {activeAgentResult.proposedAction && (
-                            <div className="p-2.5 rounded-md bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 text-[11px] text-[#1D4ED8] dark:text-[#93C5FD]">
+                            <div className="p-2.5 rounded-md bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 text-[11px] text-[#5143E0] dark:text-[#CFC9FC]">
                               Submitted to Human Approval Gate: <strong>{activeAgentResult.proposedAction.title}</strong>
                             </div>
                           )}
@@ -1457,7 +1457,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
 
                 {detailTab === 'contract' && (
                   <div className="space-y-4 text-xs">
-                    <div className="p-3 rounded-md bg-slate-50 dark:bg-[#081C3D] border border-[#D4D8E0] dark:border-[#1B417D] space-y-1">
+                    <div className="p-3 rounded-md bg-slate-50 dark:bg-[#131129] border border-[#E6E4F0] dark:border-[#2C2854] space-y-1">
                       <p className="text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                         Exclusive Ownership
                       </p>
@@ -1493,7 +1493,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      <div className="p-3 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] space-y-1.5">
+                      <div className="p-3 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] space-y-1.5">
                         <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                           Required Inputs
                         </h4>
@@ -1503,7 +1503,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                           ))}
                         </ul>
                       </div>
-                      <div className="p-3 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] space-y-1.5">
+                      <div className="p-3 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] space-y-1.5">
                         <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                           Connected Tools &amp; Permissions
                         </h4>
@@ -1512,13 +1512,13 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                             <li key={`tool-${i}`}>{item}</li>
                           ))}
                         </ul>
-                        <div className="pt-2 border-t border-slate-100 dark:border-[#123263] space-y-1 text-[10.5px] text-slate-500 dark:text-slate-400">
+                        <div className="pt-2 border-t border-slate-100 dark:border-[#242046] space-y-1 text-[10.5px] text-slate-500 dark:text-slate-400">
                           {(activeAgent.permissions || []).map((p: string, i: number) => (
                             <p key={`perm-${i}`}>• {p}</p>
                           ))}
                         </div>
                       </div>
-                      <div className="p-3 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] space-y-1.5">
+                      <div className="p-3 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] space-y-1.5">
                         <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                           Expected Output
                         </h4>
@@ -1531,15 +1531,15 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                     </div>
 
                     {(activeAgent.handoffConditions || []).length > 0 && (
-                      <div className="rounded-md border border-[#D4D8E0] dark:border-[#1B417D] overflow-hidden">
-                        <div className="px-3 py-2 bg-slate-50 dark:bg-[#081C3D] border-b border-[#D4D8E0] dark:border-[#1B417D] text-[11px] font-semibold text-slate-900 dark:text-white">
+                      <div className="rounded-md border border-[#E6E4F0] dark:border-[#2C2854] overflow-hidden">
+                        <div className="px-3 py-2 bg-slate-50 dark:bg-[#131129] border-b border-[#E6E4F0] dark:border-[#2C2854] text-[11px] font-semibold text-slate-900 dark:text-white">
                           Structured Handoff Conditions (Rule 9)
                         </div>
-                        <div className="divide-y divide-slate-100 dark:divide-[#123263]">
+                        <div className="divide-y divide-slate-100 dark:divide-[#242046]">
                           {activeAgent.handoffConditions.map((hc: any, i: number) => (
                             <div key={i} className="px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
                               <span className="text-slate-700 dark:text-slate-200">{hc.trigger}</span>
-                              <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] text-[#2563EB] dark:text-[#60A5FA]">
+                              <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] text-[#6355F6] dark:text-[#A8A0FC]">
                                 <ArrowRight className="w-3 h-3" />
                                 {getShortName(hc.targetAgentKey)}
                               </span>
@@ -1555,7 +1555,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/70 dark:bg-[#081C3D] text-[11px] text-slate-500 dark:text-slate-400">
+                        <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50/70 dark:bg-[#131129] text-[11px] text-slate-500 dark:text-slate-400">
                           <th className="py-2 px-3 font-medium">Timestamp</th>
                           <th className="py-2 px-3 font-medium">Task / Role</th>
                           <th className="py-2 px-3 font-medium">Summary</th>
@@ -1564,7 +1564,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                           <th className="py-2 px-3 font-medium">Status</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
+                      <tbody className="divide-y divide-slate-100 dark:divide-[#242046]">
                         {(activeAgent.recentExecutions || []).length === 0 ? (
                           <tr>
                             <td colSpan={6} className="py-6 text-center text-slate-500 dark:text-slate-400">
@@ -1645,7 +1645,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                           step={256}
                           value={permForm.maxTokensPerRun}
                           onChange={(e) => setPermForm({ ...permForm, maxTokensPerRun: Number(e.target.value) })}
-                          className="w-full h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] font-mono tabular-nums"
+                          className="w-full h-8 px-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] font-mono tabular-nums"
                         />
                       </div>
                     </div>
@@ -1657,13 +1657,13 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                         value={permForm.notes}
                         onChange={(e) => setPermForm({ ...permForm, notes: e.target.value })}
                         placeholder="Optional approval boundary note..."
-                        className="w-full h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                        className="w-full h-8 px-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]"
                       />
                     </div>
                     <button
                       type="submit"
                       disabled={controlBusy === activeAgent.agentKey}
-                      className="h-8 px-4 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium disabled:opacity-50"
+                      className="h-8 px-4 rounded-md bg-[#6355F6] hover:bg-[#5143E0] text-white font-medium disabled:opacity-50"
                     >
                       Save Permissions
                     </button>
@@ -1673,25 +1673,25 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                 {detailTab === 'tokens' && (
                   <div className="space-y-3">
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                      <div className="rounded-md bg-slate-50 dark:bg-[#081C3D] border border-[#D4D8E0] dark:border-[#1B417D] p-3">
+                      <div className="rounded-md bg-slate-50 dark:bg-[#131129] border border-[#E6E4F0] dark:border-[#2C2854] p-3">
                         <p className="text-[10.5px] text-slate-500 dark:text-slate-400">Total Tokens</p>
                         <p className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
                           {formatTokens(activeAgent.totalTokens || 0)}
                         </p>
                       </div>
-                      <div className="rounded-md bg-slate-50 dark:bg-[#081C3D] border border-[#D4D8E0] dark:border-[#1B417D] p-3">
+                      <div className="rounded-md bg-slate-50 dark:bg-[#131129] border border-[#E6E4F0] dark:border-[#2C2854] p-3">
                         <p className="text-[10.5px] text-slate-500 dark:text-slate-400">Total Runs</p>
                         <p className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
                           {activeAgent.totalRuns || 0}
                         </p>
                       </div>
-                      <div className="rounded-md bg-slate-50 dark:bg-[#081C3D] border border-[#D4D8E0] dark:border-[#1B417D] p-3">
+                      <div className="rounded-md bg-slate-50 dark:bg-[#131129] border border-[#E6E4F0] dark:border-[#2C2854] p-3">
                         <p className="text-[10.5px] text-slate-500 dark:text-slate-400">Avg Latency</p>
                         <p className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
                           {activeAgent.avgLatencyMs ? `${activeAgent.avgLatencyMs}ms` : '—'}
                         </p>
                       </div>
-                      <div className="rounded-md bg-slate-50 dark:bg-[#081C3D] border border-[#D4D8E0] dark:border-[#1B417D] p-3">
+                      <div className="rounded-md bg-slate-50 dark:bg-[#131129] border border-[#E6E4F0] dark:border-[#2C2854] p-3">
                         <p className="text-[10.5px] text-slate-500 dark:text-slate-400">Blocked Requests</p>
                         <p className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
                           {activeAgent.blockedRuns || 0}
@@ -1700,7 +1700,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                     </div>
 
                     {(activeAgent.dailySeries || []).length === 0 ? (
-                      <div className="h-44 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400 border border-[#D4D8E0] dark:border-[#1B417D] rounded-md">
+                      <div className="h-44 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400 border border-[#E6E4F0] dark:border-[#2C2854] rounded-md">
                         Run this agent to populate daily token consumption charts.
                       </div>
                     ) : (
@@ -1711,8 +1711,8 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                             <XAxis dataKey="day" tick={{ fontSize: 10, fill: '#64748B' }} />
                             <YAxis tick={{ fontSize: 10, fill: '#64748B' }} tickFormatter={(v) => formatTokens(v)} />
                             <Tooltip />
-                            <Bar dataKey="inputTokens" name="Input Tokens" fill="#2563EB" radius={[2, 2, 0, 0]} />
-                            <Bar dataKey="outputTokens" name="Output Tokens" fill="#60A5FA" radius={[2, 2, 0, 0]} />
+                            <Bar dataKey="inputTokens" name="Input Tokens" fill="#6355F6" radius={[2, 2, 0, 0]} />
+                            <Bar dataKey="outputTokens" name="Output Tokens" fill="#A8A0FC" radius={[2, 2, 0, 0]} />
                           </BarChart>
                         </ResponsiveContainer>
                       </div>
@@ -1729,7 +1729,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
       {viewMode === 'orchestrator' && (
         <div className="space-y-3">
           {/* Visual Pipeline Flow */}
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3.5">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
               <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
                 Strict Single-Owner Coordination Pipeline
@@ -1749,10 +1749,10 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
               ].map((s, idx) => (
                 <div
                   key={s.step}
-                  className="relative rounded-md bg-slate-50 dark:bg-[#081C3D] border border-[#D4D8E0] dark:border-[#1B417D] px-2.5 py-2"
+                  className="relative rounded-md bg-slate-50 dark:bg-[#131129] border border-[#E6E4F0] dark:border-[#2C2854] px-2.5 py-2"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[10px] font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                    <span className="font-mono text-[10px] font-semibold text-[#6355F6] dark:text-[#A8A0FC]">
                       {s.step}
                     </span>
                     {idx < 5 && (
@@ -1768,7 +1768,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
             {/* Launch Orchestration */}
-            <div className="lg:col-span-7 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3.5 space-y-3">
+            <div className="lg:col-span-7 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg p-3.5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
                   Coordinate Workflow Execution
@@ -1776,7 +1776,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                 <select
                   value={routingStrategy}
                   onChange={(e) => setRoutingStrategy(e.target.value as any)}
-                  className="h-7 px-2 text-[11px] rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                  className="h-7 px-2 text-[11px] rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]"
                 >
                   <option value="auto_routed">Auto-Routed (Single Primary Owner)</option>
                   <option value="single_agent">Selected Specialists</option>
@@ -1795,7 +1795,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                       setTaskPrompt(ex.prompt);
                       handleClassifyPreview(ex.prompt);
                     }}
-                    className="h-6 px-2 rounded border border-[#D4D8E0] dark:border-[#1B417D] text-[10.5px] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+                    className="h-6 px-2 rounded border border-[#E6E4F0] dark:border-[#2C2854] text-[10.5px] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046]"
                   >
                     {ex.label}
                   </button>
@@ -1807,7 +1807,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                   rows={3}
                   value={taskPrompt}
                   onChange={(e) => setTaskPrompt(e.target.value)}
-                  className="w-full p-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full p-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#6355F6]"
                   placeholder="Describe the request for the Central Orchestrator to classify and route..."
                 />
                 {routingStrategy === 'single_agent' && (
@@ -1817,7 +1817,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                       return (
                         <label
                           key={a.key}
-                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[#D4D8E0] dark:border-[#1B417D] text-[11px] cursor-pointer"
+                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded border border-[#E6E4F0] dark:border-[#2C2854] text-[11px] cursor-pointer"
                         >
                           <input
                             type="checkbox"
@@ -1849,15 +1849,15 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                       type="button"
                       disabled={classifying}
                       onClick={() => handleClassifyPreview()}
-                      className="h-8 inline-flex items-center gap-1.5 px-3 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263] font-medium disabled:opacity-50"
+                      className="h-8 inline-flex items-center gap-1.5 px-3 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046] font-medium disabled:opacity-50"
                     >
-                      <Sparkles className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
+                      <Sparkles className="w-3.5 h-3.5 text-[#6355F6] dark:text-[#A8A0FC]" />
                       {classifying ? 'Classifying...' : 'Classify Task'}
                     </button>
                     <button
                       type="submit"
                       disabled={orchBusy}
-                      className="h-8 inline-flex items-center gap-1.5 px-4 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium disabled:opacity-50"
+                      className="h-8 inline-flex items-center gap-1.5 px-4 rounded-md bg-[#6355F6] hover:bg-[#5143E0] text-white font-medium disabled:opacity-50"
                     >
                       <Play className="w-3.5 h-3.5" />
                       {orchBusy ? 'Coordinating...' : 'Run Orchestrator'}
@@ -1870,7 +1870,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
               {classificationPreview && (
                 <div className="rounded-md bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-800/60 p-3 text-xs space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-semibold text-[#0B2545] dark:text-[#93C5FD]">
+                    <span className="font-semibold text-[#0B2545] dark:text-[#CFC9FC]">
                       Routing Plan: {classificationPreview.taskLabel}
                     </span>
                     <span className="font-mono text-[10.5px] text-slate-600 dark:text-slate-300">
@@ -1902,13 +1902,13 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
               {orchResult && (
                 <div className="space-y-3 text-xs">
                   <div
-                    className={`rounded-md bg-slate-50 dark:bg-[#081C3D] border overflow-hidden ${
+                    className={`rounded-md bg-slate-50 dark:bg-[#131129] border overflow-hidden ${
                       orchResult.duplicateDetected
                         ? 'border-blue-300 dark:border-blue-700'
-                        : 'border-[#D4D8E0] dark:border-[#1B417D]'
+                        : 'border-[#E6E4F0] dark:border-[#2C2854]'
                     }`}
                   >
-                    <div className="px-3.5 py-2 bg-white dark:bg-[#0D254C] border-b border-[#D4D8E0] dark:border-[#1B417D] flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <div className="px-3.5 py-2 bg-white dark:bg-[#1B1836] border-b border-[#E6E4F0] dark:border-[#2C2854] flex flex-wrap items-center justify-between gap-2 text-[11px]">
                       <span className="font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
                         {orchResult.duplicateDetected ? (
                           <AlertTriangle className="w-3.5 h-3.5 text-blue-500" />
@@ -1929,7 +1929,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                         <button
                           type="button"
                           onClick={() => handleCopyText(orchResult.consolidatedBrief)}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#D4D8E0] dark:border-[#1B417D] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#123263]"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E6E4F0] dark:border-[#2C2854] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#242046]"
                         >
                           {copiedOutput ? <Check className="w-3 h-3 text-emerald-500" /> : <Copy className="w-3 h-3" />}
                           {copiedOutput ? 'Copied' : 'Copy'}
@@ -1942,7 +1942,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                               orchResult.consolidatedBrief
                             )
                           }
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#D4D8E0] dark:border-[#1B417D] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#123263]"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E6E4F0] dark:border-[#2C2854] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#242046]"
                         >
                           <Download className="w-3 h-3" />
                           Export .md
@@ -1962,12 +1962,12 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                           <details
                             key={`${out.agentKey}-${idx}`}
                             open={idx === 0}
-                            className="rounded-md bg-white dark:bg-[#081C3D] border border-[#D4D8E0] dark:border-[#1B417D] overflow-hidden"
+                            className="rounded-md bg-white dark:bg-[#131129] border border-[#E6E4F0] dark:border-[#2C2854] overflow-hidden"
                           >
-                            <summary className="px-3.5 py-2 cursor-pointer flex items-center justify-between gap-2 text-[11.5px] font-semibold text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-[#0D254C]">
+                            <summary className="px-3.5 py-2 cursor-pointer flex items-center justify-between gap-2 text-[11.5px] font-semibold text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-[#1B1836]">
                               <span>
                                 {out.agentName || out.agentKey}{' '}
-                                <span className="font-normal text-[10.5px] text-[#2563EB] dark:text-[#60A5FA]">
+                                <span className="font-normal text-[10.5px] text-[#6355F6] dark:text-[#A8A0FC]">
                                   ({idx === 0 ? 'Primary Owner' : 'Supporting'})
                                 </span>
                               </span>
@@ -1975,14 +1975,14 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                                 {out.ragSources?.length || 0} KB refs · {out.latencyMs || 0}ms
                               </span>
                             </summary>
-                            <div className="px-3.5 py-3 border-t border-slate-100 dark:border-[#1B417D] space-y-2">
+                            <div className="px-3.5 py-3 border-t border-slate-100 dark:border-[#2C2854] space-y-2">
                               {renderCraftedOutput(out.answer)}
                               {(out.ragSources || []).length > 0 && (
-                                <div className="pt-2 border-t border-slate-100 dark:border-[#1B417D] flex flex-wrap gap-1.5">
+                                <div className="pt-2 border-t border-slate-100 dark:border-[#2C2854] flex flex-wrap gap-1.5">
                                   {out.ragSources.map((s: string, si: number) => (
                                     <span
                                       key={si}
-                                      className="text-[10px] px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-[#2563EB] dark:text-[#93C5FD]"
+                                      className="text-[10px] px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-[#6355F6] dark:text-[#CFC9FC]"
                                     >
                                       {s}
                                     </span>
@@ -2000,14 +2000,14 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
             </div>
 
             {/* Human Approval Queue */}
-            <div className="lg:col-span-5 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg overflow-hidden flex flex-col">
-              <div className="px-3.5 py-2.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex items-center justify-between">
+            <div className="lg:col-span-5 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg overflow-hidden flex flex-col">
+              <div className="px-3.5 py-2.5 border-b border-[#E6E4F0] dark:border-[#2C2854] flex items-center justify-between">
                 <h3 className="text-xs font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
-                  <ShieldCheck className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#6355F6] dark:text-[#A8A0FC]" />
                   Human Approval Gate ({pendingApprovals.length})
                 </h3>
               </div>
-              <div className="divide-y divide-slate-100 dark:divide-[#123263] max-h-[380px] overflow-y-auto flex-1">
+              <div className="divide-y divide-slate-100 dark:divide-[#242046] max-h-[380px] overflow-y-auto flex-1">
                 {pendingApprovals.length === 0 ? (
                   <p className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
                     No pending approvals awaiting authorization.
@@ -2030,14 +2030,14 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                         value={reviewNotes[a.id] || ''}
                         onChange={(e) => setReviewNotes((prev) => ({ ...prev, [a.id]: e.target.value }))}
                         placeholder="Optional review note..."
-                        className="w-full h-7 px-2 text-[11px] rounded bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                        className="w-full h-7 px-2 text-[11px] rounded bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]"
                       />
                       <div className="flex items-center gap-1.5 pt-0.5">
                         <button
                           type="button"
                           disabled={busyApprovalId === a.id}
                           onClick={() => handleReviewApproval(a.id, 'approve')}
-                          className="h-7 inline-flex items-center gap-1 px-2.5 rounded bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-medium disabled:opacity-50"
+                          className="h-7 inline-flex items-center gap-1 px-2.5 rounded bg-[#6355F6] hover:bg-[#5143E0] text-white text-[11px] font-medium disabled:opacity-50"
                         >
                           <Check className="w-3 h-3" /> Approve
                         </button>
@@ -2058,8 +2058,8 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
           </div>
 
           {/* Execution History & Collaboration Log */}
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg overflow-hidden">
-            <div className="px-3.5 py-2.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
               <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
                 Orchestration Execution Monitor
               </h3>
@@ -2067,7 +2067,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/70 dark:bg-[#081C3D] text-[11px] text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50/70 dark:bg-[#131129] text-[11px] text-slate-500 dark:text-slate-400">
                     <th className="py-2 px-3 font-medium">Task</th>
                     <th className="py-2 px-3 font-medium">Routing</th>
                     <th className="py-2 px-3 font-medium text-right">Tokens</th>
@@ -2075,7 +2075,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                     <th className="py-2 px-3 font-medium">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
+                <tbody className="divide-y divide-slate-100 dark:divide-[#242046]">
                   {recentRuns.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-6 text-center text-slate-500 dark:text-slate-400">
@@ -2089,7 +2089,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                         <React.Fragment key={run.id}>
                           <tr
                             onClick={() => setExpandedRunId(isExpanded ? null : run.id)}
-                            className="hover:bg-slate-50 dark:hover:bg-[#123263] cursor-pointer"
+                            className="hover:bg-slate-50 dark:hover:bg-[#242046] cursor-pointer"
                           >
                             <td className="py-2 px-3 max-w-md truncate font-medium text-slate-900 dark:text-white">
                               {run.task_prompt}
@@ -2110,7 +2110,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                             </td>
                           </tr>
                           {isExpanded && (
-                            <tr className="bg-slate-50/70 dark:bg-[#081C3D]/70">
+                            <tr className="bg-slate-50/70 dark:bg-[#131129]/70">
                               <td colSpan={5} className="px-4 py-3 text-[11.5px] space-y-3">
                                 {renderCraftedOutput(run.consolidated_brief || 'No brief recorded for this run.')}
                               </td>
@@ -2130,8 +2130,8 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
       {/* VIEW 3: RESPONSIBILITY MATRIX */}
       {viewMode === 'matrix' && (
         <div className="space-y-3">
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg overflow-hidden">
-            <div className="px-3.5 py-2.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex flex-wrap items-center justify-between gap-2">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-[#E6E4F0] dark:border-[#2C2854] flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
                   Single-Owner Responsibility Matrix ({filteredMatrix.length} Tasks)
@@ -2143,7 +2143,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
               <select
                 value={matrixDomainFilter}
                 onChange={(e) => setMatrixDomainFilter(e.target.value)}
-                className="h-7 px-2 text-[11px] rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                className="h-7 px-2 text-[11px] rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]"
               >
                 <option value="all">All Domains</option>
                 {matrixDomains.map((d) => (
@@ -2156,7 +2156,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/70 dark:bg-[#081C3D] text-[11px] text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50/70 dark:bg-[#131129] text-[11px] text-slate-500 dark:text-slate-400">
                     <th className="py-2 px-3 font-medium">Task</th>
                     <th className="py-2 px-3 font-medium">Domain</th>
                     <th className="py-2 px-3 font-medium">Exclusive Owner</th>
@@ -2165,14 +2165,14 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                     <th className="py-2 px-3 font-medium">Legacy Source</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
+                <tbody className="divide-y divide-slate-100 dark:divide-[#242046]">
                   {filteredMatrix.map((row) => (
-                    <tr key={row.taskKey} className="hover:bg-slate-50/70 dark:hover:bg-[#123263]/50">
+                    <tr key={row.taskKey} className="hover:bg-slate-50/70 dark:hover:bg-[#242046]/50">
                       <td className="py-2 px-3 font-medium text-slate-900 dark:text-white">
                         {row.taskLabel}
                       </td>
                       <td className="py-2 px-3 text-slate-600 dark:text-slate-300">{row.domain}</td>
-                      <td className="py-2 px-3 font-semibold text-[#2563EB] dark:text-[#60A5FA]">
+                      <td className="py-2 px-3 font-semibold text-[#6355F6] dark:text-[#A8A0FC]">
                         {getShortName(row.ownerAgentKey)}
                       </td>
                       <td className="py-2 px-3 text-slate-600 dark:text-slate-300">
@@ -2199,7 +2199,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
             {COLLAB_EXAMPLES.map((ex, idx) => (
               <div
                 key={ex.label}
-                className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3 space-y-2 text-xs"
+                className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg p-3 space-y-2 text-xs"
               >
                 <p className="font-semibold text-slate-900 dark:text-white">Example {ex.label}</p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
@@ -2215,7 +2215,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                     setViewMode('orchestrator');
                     handleClassifyPreview(ex.prompt);
                   }}
-                  className="h-6 px-2.5 rounded border border-[#2563EB]/40 text-[#2563EB] dark:text-[#60A5FA] text-[10.5px] font-medium hover:bg-blue-50 dark:hover:bg-blue-950/40"
+                  className="h-6 px-2.5 rounded border border-[#6355F6]/40 text-[#6355F6] dark:text-[#A8A0FC] text-[10.5px] font-medium hover:bg-blue-50 dark:hover:bg-blue-950/40"
                 >
                   Test Routing
                 </button>
@@ -2239,7 +2239,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
             ].map((kpi) => (
               <div
                 key={kpi.label}
-                className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg px-3 py-2.5"
+                className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg px-3 py-2.5"
               >
                 <p className="text-[10.5px] text-slate-500 dark:text-slate-400">{kpi.label}</p>
                 <p className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
@@ -2250,8 +2250,8 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
           </div>
 
           {/* Old-Agent-to-New-Agent Migration Table */}
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg overflow-hidden">
-            <div className="px-3.5 py-2.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
               <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
                 Old-Agent-to-New-Agent Migration &amp; Consolidation Audit ({migrationTable.length})
               </h3>
@@ -2259,7 +2259,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/70 dark:bg-[#081C3D] text-[11px] text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50/70 dark:bg-[#131129] text-[11px] text-slate-500 dark:text-slate-400">
                     <th className="py-2 px-3 font-medium">Legacy Agent</th>
                     <th className="py-2 px-3 font-medium">Action</th>
                     <th className="py-2 px-3 font-medium">New Canonical Owner(s)</th>
@@ -2267,14 +2267,14 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                     <th className="py-2 px-3 font-medium">Capabilities Preserved</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
+                <tbody className="divide-y divide-slate-100 dark:divide-[#242046]">
                   {migrationTable.map((m) => (
                     <tr key={m.legacyKey} className="align-top">
                       <td className="py-2 px-3">
                         <p className="font-medium text-slate-900 dark:text-white">{m.legacyName}</p>
                         <p className="font-mono text-[10px] text-slate-500 dark:text-slate-400">{m.legacyKey}</p>
                       </td>
-                      <td className="py-2 px-3 font-mono text-[10.5px] uppercase text-[#2563EB] dark:text-[#60A5FA] whitespace-nowrap">
+                      <td className="py-2 px-3 font-mono text-[10.5px] uppercase text-[#6355F6] dark:text-[#A8A0FC] whitespace-nowrap">
                         {String(m.migrationAction || '').replace('_', ' ')}
                       </td>
                       <td className="py-2 px-3 text-slate-800 dark:text-slate-200 whitespace-nowrap">
@@ -2295,8 +2295,8 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
           </div>
 
           {/* Duplicate & Handoff Detections */}
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg overflow-hidden">
-            <div className="px-3.5 py-2.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
               <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
                 Duplicate-Task &amp; Boundary Handoff Detections ({duplicateDetections.length})
               </h3>
@@ -2304,7 +2304,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/70 dark:bg-[#081C3D] text-[11px] text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50/70 dark:bg-[#131129] text-[11px] text-slate-500 dark:text-slate-400">
                     <th className="py-2 px-3 font-medium">Timestamp</th>
                     <th className="py-2 px-3 font-medium">Agent</th>
                     <th className="py-2 px-3 font-medium">Event</th>
@@ -2312,7 +2312,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                     <th className="py-2 px-3 font-medium">Prompt</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
+                <tbody className="divide-y divide-slate-100 dark:divide-[#242046]">
                   {duplicateDetections.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-5 text-center text-slate-500 dark:text-slate-400">
@@ -2350,8 +2350,8 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
           </div>
 
           {/* Traceable Task Execution Ledger */}
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg overflow-hidden">
-            <div className="px-3.5 py-2.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
               <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
                 Traceable Task Execution Ledger ({taskExecutions.length})
               </h3>
@@ -2359,7 +2359,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/70 dark:bg-[#081C3D] text-[11px] text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50/70 dark:bg-[#131129] text-[11px] text-slate-500 dark:text-slate-400">
                     <th className="py-2 px-3 font-medium">Task ID</th>
                     <th className="py-2 px-3 font-medium">Agent</th>
                     <th className="py-2 px-3 font-medium">Role</th>
@@ -2369,7 +2369,7 @@ export const UnifiedAgentCenter: React.FC<UnifiedAgentCenterProps> = ({
                     <th className="py-2 px-3 font-medium">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
+                <tbody className="divide-y divide-slate-100 dark:divide-[#242046]">
                   {taskExecutions.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="py-5 text-center text-slate-500 dark:text-slate-400">

@@ -311,7 +311,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
 
   if (!overview || !pipelineOverview) {
     return (
-      <div className="h-64 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg animate-pulse" />
+      <div className="h-64 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg animate-pulse" />
     );
   }
 
@@ -322,7 +322,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
     <div className="space-y-3">
       {/* Compact 4-KPI Strip */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg px-3.5 py-2.5">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg px-3.5 py-2.5">
           <p className="text-[11px] text-slate-500 dark:text-slate-400">Indexed Documents</p>
           <p className="text-lg font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
             {(overview.documents || []).length}
@@ -331,7 +331,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
             {(overview.sources || []).length} connected source(s)
           </p>
         </div>
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg px-3.5 py-2.5">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg px-3.5 py-2.5">
           <p className="text-[11px] text-slate-500 dark:text-slate-400">Embedded Chunks</p>
           <p className="text-lg font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
             {embStats.embedded_chunks ?? overview.stats?.total_chunks ?? 0}
@@ -341,16 +341,16 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
             Internal {overview.stats?.internal_chunks || 0} · External {overview.stats?.external_chunks || 0}
           </p>
         </div>
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg px-3.5 py-2.5">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg px-3.5 py-2.5">
           <p className="text-[11px] text-slate-500 dark:text-slate-400">RAG Groundedness</p>
-          <p className="text-lg font-bold tabular-nums text-[#2563EB] dark:text-[#60A5FA] mt-0.5">
+          <p className="text-lg font-bold tabular-nums text-[#6355F6] dark:text-[#A8A0FC] mt-0.5">
             {runMetrics.total_runs > 0 ? `${runMetrics.avg_groundedness_pct}%` : 'Ready'}
           </p>
           <p className="text-[10.5px] text-slate-500 dark:text-slate-400">
             {runMetrics.total_runs || 0} pipeline run(s)
           </p>
         </div>
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg px-3.5 py-2.5">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg px-3.5 py-2.5">
           <p className="text-[11px] text-slate-500 dark:text-slate-400">Retrieval Strategy</p>
           <p className="text-lg font-bold uppercase text-slate-900 dark:text-white mt-0.5">
             {pipelineOverview.config?.retrieval_mode || 'hybrid'}
@@ -362,7 +362,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
       </div>
 
       {/* Strictly 3 Main Tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg px-2.5 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg px-2.5 py-2">
         <div className="flex flex-wrap gap-1">
           {(
             [
@@ -380,8 +380,8 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                 onClick={() => setActiveTab(t.id)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
                   active
-                    ? 'bg-[#2563EB] text-white'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#123263]'
+                    ? 'bg-[#6355F6] text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#242046]'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -393,7 +393,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
         <button
           type="button"
           onClick={() => load().catch(() => {})}
-          className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] text-[11px] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+          className="h-7 inline-flex items-center gap-1 px-2.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] text-[11px] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046]"
         >
           <RefreshCw className="w-3 h-3" />
           Refresh
@@ -433,8 +433,8 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                   onClick={() => setSourceSubView(s.id as any)}
                   className={`h-8 inline-flex items-center gap-1.5 px-3 rounded-md border text-xs font-medium transition-colors ${
                     active
-                      ? 'bg-[#EFF6FF] dark:bg-[#123263] border-[#2563EB] text-[#2563EB] dark:text-[#60A5FA]'
-                      : 'bg-white dark:bg-[#0D254C] border-[#D4D8E0] dark:border-[#1B417D] text-slate-700 dark:text-slate-300 hover:border-[#2563EB]/60'
+                      ? 'bg-[#F2F0FD] dark:bg-[#242046] border-[#6355F6] text-[#6355F6] dark:text-[#A8A0FC]'
+                      : 'bg-white dark:bg-[#1B1836] border-[#E6E4F0] dark:border-[#2C2854] text-slate-700 dark:text-slate-300 hover:border-[#6355F6]/60'
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
@@ -446,7 +446,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
 
           {sourceSubView === 'files' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-              <div className="lg:col-span-6 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3.5 space-y-3">
+              <div className="lg:col-span-6 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg p-3.5 space-y-3">
                 <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
                   Upload Files (.md, .txt, .csv, .json, .pdf)
                 </h3>
@@ -465,8 +465,8 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                     onClick={() => fileInputRef.current?.click()}
                     className={`cursor-pointer border border-dashed rounded-md p-5 text-center transition-colors ${
                       isDraggingFiles
-                        ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/40'
-                        : 'border-[#C4CAD4] dark:border-[#204D94] bg-slate-50 dark:bg-[#071836] hover:border-[#2563EB]'
+                        ? 'border-[#6355F6] bg-blue-50/70 dark:bg-blue-950/40'
+                        : 'border-[#C4CAD4] dark:border-[#363169] bg-slate-50 dark:bg-[#14122B] hover:border-[#6355F6]'
                     }`}
                   >
                     <input
@@ -477,7 +477,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                       onChange={(e) => handleQueueFiles(e.target.files)}
                       className="hidden"
                     />
-                    <Upload className="w-5 h-5 mx-auto mb-1.5 text-[#2563EB] dark:text-[#60A5FA]" />
+                    <Upload className="w-5 h-5 mx-auto mb-1.5 text-[#6355F6] dark:text-[#A8A0FC]" />
                     <p className="font-medium text-slate-900 dark:text-white">
                       Drop files here or click to browse
                     </p>
@@ -491,7 +491,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                       {selectedFiles.map((f, idx) => (
                         <span
                           key={`${f.name}-${idx}`}
-                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-100 dark:bg-[#081C3D] text-[11px] font-mono"
+                          className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-slate-100 dark:bg-[#131129] text-[11px] font-mono"
                         >
                           {f.name}
                           <button
@@ -510,7 +510,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                     <select
                       value={uploadMeta.sourceType}
                       onChange={(e) => setUploadMeta({ ...uploadMeta, sourceType: e.target.value as any })}
-                      className="h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                      className="h-8 px-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]"
                     >
                       <option value="external">External Source</option>
                       <option value="internal">Internal Document</option>
@@ -518,7 +518,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                     <select
                       value={uploadMeta.visibility}
                       onChange={(e) => setUploadMeta({ ...uploadMeta, visibility: e.target.value as any })}
-                      className="h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                      className="h-8 px-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]"
                     >
                       <option value="public">Public (Customers + Staff)</option>
                       <option value="internal">Internal (Staff Only)</option>
@@ -529,7 +529,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                     <button
                       type="submit"
                       disabled={busyUpload || selectedFiles.length === 0}
-                      className="h-8 px-4 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium disabled:opacity-50"
+                      className="h-8 px-4 rounded-md bg-[#6355F6] hover:bg-[#5143E0] text-white font-medium disabled:opacity-50"
                     >
                       {busyUpload ? 'Uploading...' : 'Upload & Index'}
                     </button>
@@ -537,7 +537,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                 </form>
               </div>
 
-              <div className="lg:col-span-6 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3.5 space-y-2.5">
+              <div className="lg:col-span-6 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg p-3.5 space-y-2.5">
                 <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
                   Paste Internal Policy / Document
                 </h3>
@@ -547,13 +547,13 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                     value={docForm.title}
                     onChange={(e) => setDocForm({ ...docForm, title: e.target.value })}
                     placeholder="Document title"
-                    className="w-full h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                    className="w-full h-8 px-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]"
                   />
                   <div className="grid grid-cols-2 gap-2">
                     <select
                       value={docForm.visibility}
                       onChange={(e) => setDocForm({ ...docForm, visibility: e.target.value })}
-                      className="h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                      className="h-8 px-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]"
                     >
                       <option value="public">Public (Customers + Staff)</option>
                       <option value="internal">Internal (Staff Only)</option>
@@ -562,7 +562,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                       value={docForm.sourceRef}
                       onChange={(e) => setDocForm({ ...docForm, sourceRef: e.target.value })}
                       placeholder="docs/ref.md"
-                      className="h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] font-mono"
+                      className="h-8 px-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] font-mono"
                     />
                   </div>
                   <textarea
@@ -571,12 +571,12 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                     value={docForm.content}
                     onChange={(e) => setDocForm({ ...docForm, content: e.target.value })}
                     placeholder="Paste documentation or policy content..."
-                    className="w-full p-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                    className="w-full p-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]"
                   />
                   <div className="flex justify-end">
                     <button
                       type="submit"
-                      className="h-8 inline-flex items-center gap-1 px-4 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium"
+                      className="h-8 inline-flex items-center gap-1 px-4 rounded-md bg-[#6355F6] hover:bg-[#5143E0] text-white font-medium"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       Index Document
@@ -588,7 +588,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
           )}
 
           {sourceSubView === 'external' && (
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3.5 space-y-2.5">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg p-3.5 space-y-2.5">
               <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
                 Connect External Knowledge Source
               </h3>
@@ -599,18 +599,18 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                     value={extForm.name}
                     onChange={(e) => setExtForm({ ...extForm, name: e.target.value })}
                     placeholder="Source name"
-                    className="h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                    className="h-8 px-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]"
                   />
                   <input
                     value={extForm.endpointUrl}
                     onChange={(e) => setExtForm({ ...extForm, endpointUrl: e.target.value })}
                     placeholder="https://example.com/docs"
-                    className="h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] font-mono"
+                    className="h-8 px-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] font-mono"
                   />
                   <select
                     value={extForm.visibility}
                     onChange={(e) => setExtForm({ ...extForm, visibility: e.target.value })}
-                    className="h-8 px-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                    className="h-8 px-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]"
                   >
                     <option value="public">Public (Customers + Staff)</option>
                     <option value="internal">Internal (Staff Only)</option>
@@ -621,12 +621,12 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                   value={extForm.inlineContent}
                   onChange={(e) => setExtForm({ ...extForm, inlineContent: e.target.value })}
                   placeholder="Optional inline content to index immediately..."
-                  className="w-full p-2.5 rounded-md bg-white dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]"
+                  className="w-full p-2.5 rounded-md bg-white dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]"
                 />
                 <div className="flex justify-end">
                   <button
                     type="submit"
-                    className="h-8 px-4 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium"
+                    className="h-8 px-4 rounded-md bg-[#6355F6] hover:bg-[#5143E0] text-white font-medium"
                   >
                     Validate &amp; Sync Source
                   </button>
@@ -640,8 +640,8 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
           )}
 
           {/* Indexed Documents & Permissions Table */}
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg overflow-hidden">
-            <div className="px-3.5 py-2.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex items-center justify-between">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-[#E6E4F0] dark:border-[#2C2854] flex items-center justify-between">
               <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
                 Indexed Documents &amp; Access Permissions
               </h3>
@@ -652,7 +652,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
             <div className="overflow-x-auto max-h-80 overflow-y-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/70 dark:bg-[#081C3D] text-[11px] text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50/70 dark:bg-[#131129] text-[11px] text-slate-500 dark:text-slate-400">
                     <th className="py-2 px-3 font-medium">Document</th>
                     <th className="py-2 px-3 font-medium">Source</th>
                     <th className="py-2 px-3 font-medium">Access</th>
@@ -660,7 +660,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                     <th className="py-2 px-3 font-medium text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
+                <tbody className="divide-y divide-slate-100 dark:divide-[#242046]">
                   {(overview.documents || []).map((d: any) => (
                     <tr key={d.id}>
                       <td className="py-2 px-3">
@@ -696,7 +696,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
       {/* TAB 2: INGESTION & PROCESSING (Secondary settings tucked inside expandable Advanced Settings) */}
       {activeTab === 'ingestion' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-          <div className="lg:col-span-8 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3.5 space-y-3">
+          <div className="lg:col-span-8 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg p-3.5 space-y-3">
             <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
               Chunking, Embedding &amp; Vector Indexing
             </h3>
@@ -710,7 +710,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                     max={2000}
                     value={cfgForm.chunkSizeChars}
                     onChange={(e) => setCfgForm({ ...cfgForm, chunkSizeChars: Number(e.target.value) })}
-                    className="w-full h-8 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836] font-mono tabular-nums"
+                    className="w-full h-8 px-2.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] bg-white dark:bg-[#14122B] font-mono tabular-nums"
                   />
                 </div>
                 <div>
@@ -721,7 +721,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                     max={400}
                     value={cfgForm.chunkOverlapChars}
                     onChange={(e) => setCfgForm({ ...cfgForm, chunkOverlapChars: Number(e.target.value) })}
-                    className="w-full h-8 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836] font-mono tabular-nums"
+                    className="w-full h-8 px-2.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] bg-white dark:bg-[#14122B] font-mono tabular-nums"
                   />
                 </div>
                 <div>
@@ -729,7 +729,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                   <select
                     value={cfgForm.retrievalMode}
                     onChange={(e) => setCfgForm({ ...cfgForm, retrievalMode: e.target.value as any })}
-                    className="w-full h-8 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836]"
+                    className="w-full h-8 px-2.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] bg-white dark:bg-[#14122B]"
                   >
                     <option value="hybrid">Hybrid (BM25 + Vector)</option>
                     <option value="bm25">BM25 Lexical Only</option>
@@ -739,11 +739,11 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
               </div>
 
               {/* Expandable Advanced Settings */}
-              <div className="border border-[#D4D8E0] dark:border-[#1B417D] rounded-md overflow-hidden">
+              <div className="border border-[#E6E4F0] dark:border-[#2C2854] rounded-md overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setShowAdvanced((prev) => !prev)}
-                  className="w-full px-3 py-2 flex items-center justify-between text-[11.5px] font-medium text-slate-700 dark:text-slate-200 bg-slate-50/70 dark:bg-[#081C3D]"
+                  className="w-full px-3 py-2 flex items-center justify-between text-[11.5px] font-medium text-slate-700 dark:text-slate-200 bg-slate-50/70 dark:bg-[#131129]"
                 >
                   <span className="inline-flex items-center gap-1.5">
                     {showAdvanced ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
@@ -752,7 +752,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                   <span className="text-[10.5px] text-slate-400">Top-K, thresholds, reranker &amp; embeddings</span>
                 </button>
                 {showAdvanced && (
-                  <div className="p-3 space-y-3 border-t border-[#D4D8E0] dark:border-[#1B417D]">
+                  <div className="p-3 space-y-3 border-t border-[#E6E4F0] dark:border-[#2C2854]">
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                       <div>
                         <label className="block text-[11px] text-slate-600 dark:text-slate-300 mb-1">Top-K Candidates</label>
@@ -762,7 +762,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                           max={30}
                           value={cfgForm.topKCandidates}
                           onChange={(e) => setCfgForm({ ...cfgForm, topKCandidates: Number(e.target.value) })}
-                          className="w-full h-8 px-2 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836] font-mono tabular-nums"
+                          className="w-full h-8 px-2 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] bg-white dark:bg-[#14122B] font-mono tabular-nums"
                         />
                       </div>
                       <div>
@@ -773,7 +773,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                           max={12}
                           value={cfgForm.finalTopK}
                           onChange={(e) => setCfgForm({ ...cfgForm, finalTopK: Number(e.target.value) })}
-                          className="w-full h-8 px-2 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836] font-mono tabular-nums"
+                          className="w-full h-8 px-2 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] bg-white dark:bg-[#14122B] font-mono tabular-nums"
                         />
                       </div>
                       <div>
@@ -785,7 +785,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                           max={5}
                           value={cfgForm.minScoreThreshold}
                           onChange={(e) => setCfgForm({ ...cfgForm, minScoreThreshold: Number(e.target.value) })}
-                          className="w-full h-8 px-2 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836] font-mono tabular-nums"
+                          className="w-full h-8 px-2 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] bg-white dark:bg-[#14122B] font-mono tabular-nums"
                         />
                       </div>
                       <div>
@@ -797,7 +797,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                           max={8000}
                           value={cfgForm.maxContextTokens}
                           onChange={(e) => setCfgForm({ ...cfgForm, maxContextTokens: Number(e.target.value) })}
-                          className="w-full h-8 px-2 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836] font-mono tabular-nums"
+                          className="w-full h-8 px-2 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] bg-white dark:bg-[#14122B] font-mono tabular-nums"
                         />
                       </div>
                     </div>
@@ -834,7 +834,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
               <div className="flex flex-wrap gap-2">
                 <button
                   type="submit"
-                  className="h-8 px-4 rounded-md bg-[#0B2545] dark:bg-[#2563EB] text-white font-medium hover:bg-[#133660] dark:hover:bg-[#1D4ED8]"
+                  className="h-8 px-4 rounded-md bg-[#0B2545] dark:bg-[#6355F6] text-white font-medium hover:bg-[#133660] dark:hover:bg-[#5143E0]"
                 >
                   Save Settings
                 </button>
@@ -842,7 +842,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                   type="button"
                   disabled={busyReindex}
                   onClick={handleReindexCorpus}
-                  className="h-8 inline-flex items-center gap-1.5 px-4 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-[#123263] font-medium disabled:opacity-50"
+                  className="h-8 inline-flex items-center gap-1.5 px-4 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-[#242046] font-medium disabled:opacity-50"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${busyReindex ? 'animate-spin' : ''}`} />
                   {busyReindex ? 'Re-indexing...' : 'Re-index All Documents'}
@@ -851,12 +851,12 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
             </form>
           </div>
 
-          <div className="lg:col-span-4 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3.5 space-y-2 text-xs">
+          <div className="lg:col-span-4 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg p-3.5 space-y-2 text-xs">
             <h4 className="font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
-              <Cpu className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
+              <Cpu className="w-3.5 h-3.5 text-[#6355F6] dark:text-[#A8A0FC]" />
               Ingestion Status
             </h4>
-            <div className="divide-y divide-slate-100 dark:divide-[#123263]">
+            <div className="divide-y divide-slate-100 dark:divide-[#242046]">
               <div className="flex justify-between py-2">
                 <span className="text-slate-500 dark:text-slate-400">Total Chunks</span>
                 <span className="font-mono tabular-nums font-semibold">{embStats.total_chunks || 0}</span>
@@ -881,7 +881,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
       {/* TAB 3: RETRIEVAL & MONITORING */}
       {activeTab === 'retrieval' && (
         <div className="space-y-3">
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-3.5 space-y-3">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg p-3.5 space-y-3">
             <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
               Search Testing, Strategy &amp; Cited Retrieval
             </h3>
@@ -889,7 +889,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
               <select
                 value={sourceScope}
                 onChange={(e) => setSourceScope(e.target.value as any)}
-                className="h-8 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836]"
+                className="h-8 px-2.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] bg-white dark:bg-[#14122B]"
               >
                 <option value="all">All Sources</option>
                 <option value="internal">Internal Only</option>
@@ -898,7 +898,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
               <select
                 value={retrievalMode}
                 onChange={(e) => setRetrievalMode(e.target.value as any)}
-                className="h-8 px-2.5 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836]"
+                className="h-8 px-2.5 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] bg-white dark:bg-[#14122B]"
               >
                 <option value="hybrid">Hybrid (BM25 + Vector)</option>
                 <option value="bm25">BM25 Only</option>
@@ -908,13 +908,13 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                 value={queryText}
                 onChange={(e) => setQueryText(e.target.value)}
                 placeholder="Enter a test query..."
-                className="flex-1 min-w-[220px] h-8 px-3 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] bg-white dark:bg-[#071836]"
+                className="flex-1 min-w-[220px] h-8 px-3 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] bg-white dark:bg-[#14122B]"
               />
               <button
                 type="button"
                 disabled={busyChunks}
                 onClick={handleInspectChunks}
-                className="h-8 inline-flex items-center gap-1 px-3 rounded-md border border-[#D4D8E0] dark:border-[#1B417D] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+                className="h-8 inline-flex items-center gap-1 px-3 rounded-md border border-[#E6E4F0] dark:border-[#2C2854] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046]"
               >
                 <Search className="w-3.5 h-3.5" />
                 {busyChunks ? 'Searching...' : 'Test Chunks'}
@@ -922,7 +922,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
               <button
                 type="submit"
                 disabled={busyPipeline}
-                className="h-8 inline-flex items-center gap-1 px-3.5 rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium disabled:opacity-50"
+                className="h-8 inline-flex items-center gap-1 px-3.5 rounded-md bg-[#6355F6] hover:bg-[#5143E0] text-white font-medium disabled:opacity-50"
               >
                 <Play className="w-3.5 h-3.5" />
                 {busyPipeline ? 'Running...' : 'Run Pipeline'}
@@ -930,7 +930,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
             </form>
 
             {pipelineResult && (
-              <div className="p-3 rounded-md bg-slate-50 dark:bg-[#081C3D] border border-[#D4D8E0] dark:border-[#1B417D] space-y-2 text-xs">
+              <div className="p-3 rounded-md bg-slate-50 dark:bg-[#131129] border border-[#E6E4F0] dark:border-[#2C2854] space-y-2 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                   <span className="font-semibold text-slate-900 dark:text-white">
                     Grounded Answer ({pipelineResult.groundednessScore ?? pipelineResult.groundedness_score ?? 0}% accuracy)
@@ -941,9 +941,9 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                   {pipelineResult.answer}
                 </p>
                 {(pipelineResult.citations || pipelineResult.retrievedChunks || []).length > 0 && (
-                  <div className="pt-2 border-t border-[#D4D8E0] dark:border-[#1B417D] flex flex-wrap gap-2 text-[10.5px]">
+                  <div className="pt-2 border-t border-[#E6E4F0] dark:border-[#2C2854] flex flex-wrap gap-2 text-[10.5px]">
                     {(pipelineResult.citations || pipelineResult.retrievedChunks || []).map((c: any, idx: number) => (
-                      <span key={idx} className="font-mono text-[#2563EB] dark:text-[#60A5FA]">
+                      <span key={idx} className="font-mono text-[#6355F6] dark:text-[#A8A0FC]">
                         [{idx + 1}] {c.title || c.documentTitle || 'Source'}
                       </span>
                     ))}
@@ -957,7 +957,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                 {(rawChunkResult.chunks || rawChunkResult.results || []).map((ch: any, idx: number) => (
                   <div
                     key={idx}
-                    className="p-2.5 rounded-md bg-slate-50 dark:bg-[#081C3D] border border-[#D4D8E0] dark:border-[#1B417D]"
+                    className="p-2.5 rounded-md bg-slate-50 dark:bg-[#131129] border border-[#E6E4F0] dark:border-[#2C2854]"
                   >
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="font-semibold text-slate-900 dark:text-white">{ch.title}</span>
@@ -975,8 +975,8 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
           </div>
 
           {/* Pipeline History & Audit Log */}
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg overflow-hidden">
-            <div className="px-3.5 py-2.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
               <h3 className="text-xs font-semibold text-slate-900 dark:text-white">
                 Pipeline Execution History &amp; Audit Logs
               </h3>
@@ -984,7 +984,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50/70 dark:bg-[#081C3D] text-[11px] text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50/70 dark:bg-[#131129] text-[11px] text-slate-500 dark:text-slate-400">
                     <th className="py-2 px-3 font-medium">Query</th>
                     <th className="py-2 px-3 font-medium">Strategy</th>
                     <th className="py-2 px-3 font-medium text-right">Chunks</th>
@@ -993,7 +993,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                     <th className="py-2 px-3 font-medium">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
+                <tbody className="divide-y divide-slate-100 dark:divide-[#242046]">
                   {(pipelineOverview.recentRuns || []).length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-6 text-center text-slate-500 dark:text-slate-400">
@@ -1012,7 +1012,7 @@ export const RagKnowledgeModule: React.FC<RagKnowledgeModuleProps> = ({ initialT
                         <td className="py-2 px-3 text-right font-mono tabular-nums">
                           {r.reranked_chunks}/{r.candidate_chunks}
                         </td>
-                        <td className="py-2 px-3 text-right font-mono tabular-nums text-[#2563EB] dark:text-[#60A5FA] font-semibold">
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-[#6355F6] dark:text-[#A8A0FC] font-semibold">
                           {r.groundedness_score}%
                         </td>
                         <td className="py-2 px-3 text-right font-mono tabular-nums">{r.total_latency_ms}ms</td>

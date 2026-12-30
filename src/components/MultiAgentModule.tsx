@@ -192,7 +192,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
 
   if (!overview) {
     return (
-      <div className="h-72 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl animate-pulse" />
+      <div className="h-72 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl animate-pulse" />
     );
   }
 
@@ -218,38 +218,38 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
     <div className="space-y-6">
       {/* Top KPI Row */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Coordinated Agents</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-[#0B2545] dark:text-white">
             {overview.metrics?.totalAgents || 6}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Defined tools &amp; scoped access</p>
         </div>
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Multi-Agent Communication</p>
           <p className="mt-1 text-2xl font-semibold text-slate-900 dark:text-white">Orchestrated</p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">No unrestricted cross-access</p>
         </div>
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Authority &amp; Approval Queue</p>
-          <p className="mt-1 text-2xl font-semibold tabular-nums text-[#2563EB] dark:text-[#60A5FA]">
+          <p className="mt-1 text-2xl font-semibold tabular-nums text-[#6355F6] dark:text-[#A8A0FC]">
             {overview.metrics?.pendingApprovals || 0}
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Human authorization required</p>
         </div>
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4">
           <p className="text-xs text-slate-500 dark:text-slate-400">Workflow Approval Rate</p>
           <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
             {workflowMetrics.approvalRatePct ?? 100}%
           </p>
-          <p className="mt-1 text-xs text-[#2563EB] dark:text-[#60A5FA] font-medium">
+          <p className="mt-1 text-xs text-[#6355F6] dark:text-[#A8A0FC] font-medium">
             {workflowMetrics.executedCount ?? 0} executed · {overview.metrics?.totalRuns || 0} orchestrator runs
           </p>
         </div>
       </div>
 
       {/* Sub-navigation */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-2">
         <div className="flex flex-wrap gap-1.5">
           {[
             { id: 'orchestrator', label: 'Central Orchestrator', icon: Network },
@@ -268,8 +268,8 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                 onClick={() => setTab(t.id as MultiAgentTab)}
                 className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                   active
-                    ? 'bg-[#2563EB] text-white'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-[#E2E5EB] dark:hover:bg-[#123263] hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-[#6355F6] text-white'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-[#E2E5EB] dark:hover:bg-[#242046] hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <Icon className="w-3.5 h-3.5" />
@@ -282,7 +282,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={() => load().catch(() => {})}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046]"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Refresh State
@@ -308,7 +308,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
       {/* TAB 1: CENTRAL MULTI-AGENT ORCHESTRATOR */}
       {tab === 'orchestrator' && (
         <div className="space-y-6">
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-4">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -330,7 +330,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                   key={preset}
                   type="button"
                   onClick={() => setTaskPrompt(preset)}
-                  className="px-3 py-1.5 bg-[#E2E5EB] dark:bg-[#123263] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg text-slate-700 dark:text-slate-300 hover:border-[#2563EB] text-left"
+                  className="px-3 py-1.5 bg-[#E2E5EB] dark:bg-[#242046] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg text-slate-700 dark:text-slate-300 hover:border-[#6355F6] text-left"
                 >
                   {preset.slice(0, 78)}...
                 </button>
@@ -342,7 +342,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                 <select
                   value={routingStrategy}
                   onChange={(e) => setRoutingStrategy(e.target.value as any)}
-                  className="px-3 py-2 border border-[#C4CAD4] dark:border-[#204D94] rounded-lg bg-slate-50 dark:bg-[#071836] text-slate-900 dark:text-white"
+                  className="px-3 py-2 border border-[#C4CAD4] dark:border-[#363169] rounded-lg bg-slate-50 dark:bg-[#14122B] text-slate-900 dark:text-white"
                 >
                   <option value="full_council">Full 6-Agent Executive Council</option>
                   <option value="auto_routed">Auto-Route Relevant Specialists + CBIO</option>
@@ -352,12 +352,12 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                   value={taskPrompt}
                   onChange={(e) => setTaskPrompt(e.target.value)}
                   placeholder="Enter a multi-domain directive for the Central Orchestrator..."
-                  className="flex-1 min-w-64 px-3.5 py-2 border border-[#C4CAD4] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-white"
+                  className="flex-1 min-w-64 px-3.5 py-2 border border-[#C4CAD4] dark:border-[#363169] rounded-lg bg-white dark:bg-[#14122B] text-slate-900 dark:text-white"
                 />
                 <button
                   type="submit"
                   disabled={orchBusy}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] text-white font-medium rounded-lg hover:bg-[#1D4ED8] disabled:opacity-50 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#6355F6] text-white font-medium rounded-lg hover:bg-[#5143E0] disabled:opacity-50 whitespace-nowrap"
                 >
                   <Play className="w-3.5 h-3.5" />
                   {orchBusy ? 'Coordinating Agents...' : 'Run Orchestrator'}
@@ -365,7 +365,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
               </div>
 
               {routingStrategy === 'single_agent' && (
-                <div className="flex flex-wrap gap-3 p-3 bg-slate-50 dark:bg-[#123263] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg">
+                <div className="flex flex-wrap gap-3 p-3 bg-slate-50 dark:bg-[#242046] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg">
                   {agents.map((a: any) => (
                     <label key={a.agent_key} className="inline-flex items-center gap-1.5 cursor-pointer text-slate-700 dark:text-slate-200">
                       <input
@@ -382,8 +382,8 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
 
             {orchResult && (
               <div className="space-y-5 pt-2">
-                <div className="border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-                  <div className="bg-[#0B2545] dark:bg-[#123263] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+                  <div className="bg-[#0B2545] dark:bg-[#242046] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="w-4 h-4 text-sky-300" />
                       <span className="font-semibold">Consolidated Executive BI Brief</span>
@@ -393,7 +393,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                       <span>Proposals Queued: {orchResult.proposalsCreated.length}</span>
                     </div>
                   </div>
-                  <div className="p-4 bg-white dark:bg-[#071836] text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+                  <div className="p-4 bg-white dark:bg-[#14122B] text-xs text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
                     {orchResult.consolidatedBrief}
                   </div>
                 </div>
@@ -407,13 +407,13 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                       {orchResult.interAgentMessages.map((msg: any) => (
                         <div
                           key={msg.id}
-                          className="p-3.5 bg-[#E2E5EB] dark:bg-[#123263] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg text-xs space-y-1.5"
+                          className="p-3.5 bg-[#E2E5EB] dark:bg-[#242046] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg text-xs space-y-1.5"
                         >
                           <div className="flex items-center justify-between gap-2 text-[11px] text-[#0B2545] dark:text-white font-semibold">
                             <span>
                               {msg.fromAgent} → {msg.toAgent}
                             </span>
-                            <span className="text-[#2563EB] dark:text-[#60A5FA]">{msg.mediatedBy}</span>
+                            <span className="text-[#6355F6] dark:text-[#A8A0FC]">{msg.mediatedBy}</span>
                           </div>
                           <p className="text-slate-700 dark:text-slate-300 leading-relaxed">{msg.sharedSummary}</p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -433,7 +433,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                     {orchResult.agentOutputs.map((out: any) => (
                       <div
                         key={out.agentKey}
-                        className="p-4 bg-white dark:bg-[#123263] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl text-xs space-y-2"
+                        className="p-4 bg-white dark:bg-[#242046] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl text-xs space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div>
@@ -443,11 +443,11 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                             </p>
                           </div>
                         </div>
-                        <div className="p-3 bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+                        <div className="p-3 bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
                           {out.answer}
                         </div>
                         {out.authorizedDatasets?.length > 0 && (
-                          <p className="text-[11px] text-[#2563EB] dark:text-[#60A5FA]">
+                          <p className="text-[11px] text-[#6355F6] dark:text-[#A8A0FC]">
                             Authorized Data: {out.authorizedDatasets.join(', ')}
                           </p>
                         )}
@@ -457,7 +457,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                           </p>
                         )}
                         {out.proposedAction && (
-                          <div className="pt-1 flex items-center justify-between text-[11px] text-[#2563EB] dark:text-[#60A5FA] font-medium">
+                          <div className="pt-1 flex items-center justify-between text-[11px] text-[#6355F6] dark:text-[#A8A0FC] font-medium">
                             <span>Authority Proposal: {out.proposedAction.title}</span>
                             <button type="button" onClick={() => setTab('approvals')} className="underline shrink-0">
                               Review
@@ -474,7 +474,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
 
           {/* 6-Agent Performance Comparison Chart */}
           {comparisonSeries.length > 0 && (
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-4">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
@@ -495,14 +495,14 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                       <Tooltip
                         contentStyle={{
                           backgroundColor: '#0B2545',
-                          border: '1px solid #1B417D',
+                          border: '1px solid #2C2854',
                           borderRadius: '8px',
                           fontSize: '12px',
                           color: '#fff',
                         }}
                       />
-                      <Bar dataKey="runs" name="Executed Runs" fill="#2563EB" radius={[4, 4, 0, 0]} />
-                      <Bar dataKey="avgLatencyMs" name="Avg Response (ms)" fill="#60A5FA" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="runs" name="Executed Runs" fill="#6355F6" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="avgLatencyMs" name="Avg Response (ms)" fill="#A8A0FC" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -515,13 +515,13 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                       <Tooltip
                         contentStyle={{
                           backgroundColor: '#0B2545',
-                          border: '1px solid #1B417D',
+                          border: '1px solid #2C2854',
                           borderRadius: '8px',
                           fontSize: '12px',
                           color: '#fff',
                         }}
                       />
-                      <Bar dataKey="approvedImpactUsd" name="Approved Financial Impact (ETB)" fill="#1D4ED8" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="approvedImpactUsd" name="Approved Financial Impact (ETB)" fill="#5143E0" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -530,8 +530,8 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
           )}
 
           {/* Orchestrator Run History */}
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex items-center justify-between">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854] flex items-center justify-between">
               <h4 className="text-xs font-semibold text-slate-900 dark:text-white">
                 Recent Multi-Agent Orchestrator Runs (Click row to inspect brief)
               </h4>
@@ -539,7 +539,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#123263] text-slate-500 dark:text-slate-400">
+                  <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#242046] text-slate-500 dark:text-slate-400">
                     <th className="py-2.5 px-4 font-medium">Directive</th>
                     <th className="py-2.5 px-4 font-medium">Routing Mode</th>
                     <th className="py-2.5 px-4 font-medium">Agents</th>
@@ -547,7 +547,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                     <th className="py-2.5 px-4 font-medium text-right">Response Time</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-[#123263]">
+                <tbody className="divide-y divide-slate-100 dark:divide-[#242046]">
                   {recentRuns.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-6 text-center text-slate-500 dark:text-slate-400">
@@ -568,7 +568,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                         <React.Fragment key={r.id}>
                           <tr
                             onClick={() => setExpandedRunId(isExpanded ? null : r.id)}
-                            className="cursor-pointer hover:bg-slate-50 dark:hover:bg-[#123263]"
+                            className="cursor-pointer hover:bg-slate-50 dark:hover:bg-[#242046]"
                           >
                             <td className="py-2.5 px-4 max-w-md truncate font-medium text-slate-900 dark:text-white">
                               {r.task_prompt}
@@ -577,15 +577,15 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                             <td className="py-2.5 px-4 font-mono tabular-nums text-slate-700 dark:text-slate-300">
                               {count} agents
                             </td>
-                            <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#2563EB] dark:text-[#60A5FA]">
+                            <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#6355F6] dark:text-[#A8A0FC]">
                               {r.proposals_created_count}
                             </td>
                             <td className="py-2.5 px-4 text-right font-mono tabular-nums">{r.total_latency_ms}ms</td>
                           </tr>
                           {isExpanded && (
-                            <tr className="bg-slate-50 dark:bg-[#071836]">
+                            <tr className="bg-slate-50 dark:bg-[#14122B]">
                               <td colSpan={5} className="p-4 text-xs space-y-2">
-                                <p className="font-semibold text-[#0B2545] dark:text-[#60A5FA]">Consolidated Brief</p>
+                                <p className="font-semibold text-[#0B2545] dark:text-[#A8A0FC]">Consolidated Brief</p>
                                 <p className="whitespace-pre-wrap text-slate-700 dark:text-slate-300 leading-relaxed">
                                   {r.consolidated_brief}
                                 </p>
@@ -620,12 +620,12 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                   }}
                   className={`w-full text-left p-4 rounded-xl border transition-colors ${
                     isSelected
-                      ? 'bg-[#2563EB] border-[#2563EB] text-white'
-                      : 'bg-white dark:bg-[#0D254C] border-[#D4D8E0] dark:border-[#1B417D] text-slate-900 dark:text-white hover:bg-[#E2E5EB] dark:hover:bg-[#123263]'
+                      ? 'bg-[#6355F6] border-[#6355F6] text-white'
+                      : 'bg-white dark:bg-[#1B1836] border-[#E6E4F0] dark:border-[#2C2854] text-slate-900 dark:text-white hover:bg-[#E2E5EB] dark:hover:bg-[#242046]'
                   }`}
                 >
                   <div className="flex items-start gap-3">
-                    <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${isSelected ? 'text-blue-100' : 'text-[#2563EB] dark:text-[#60A5FA]'}`} />
+                    <Icon className={`w-4 h-4 mt-0.5 shrink-0 ${isSelected ? 'text-blue-100' : 'text-[#6355F6] dark:text-[#A8A0FC]'}`} />
                     <div className="min-w-0 flex-1">
                       <p className="text-xs font-semibold">{a.name}</p>
                       <p className={`text-[11px] mt-0.5 ${isSelected ? 'text-blue-100' : 'text-slate-500 dark:text-slate-400'}`}>
@@ -653,16 +653,16 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
           </div>
 
           {activeDef && (
-            <div className="lg:col-span-8 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-5 text-xs">
-              <div className="border-b border-[#D4D8E0] dark:border-[#1B417D] pb-4 space-y-2">
+            <div className="lg:col-span-8 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 space-y-5 text-xs">
+              <div className="border-b border-[#E6E4F0] dark:border-[#2C2854] pb-4 space-y-2">
                 <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                  <span className="font-semibold text-[#2563EB] dark:text-[#60A5FA]">{activeDef.persona_title}</span>
+                  <span className="font-semibold text-[#6355F6] dark:text-[#A8A0FC]">{activeDef.persona_title}</span>
                   <span className="text-slate-400">·</span>
                   <span className="text-slate-500 dark:text-slate-400">Department: {activeDef.department}</span>
                 </div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">{activeDef.name}</h3>
-                <div className="p-3 rounded-lg bg-[#E2E5EB]/80 dark:bg-[#123263] border border-[#D4D8E0] dark:border-[#1B417D]">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0B2545] dark:text-[#60A5FA]">
+                <div className="p-3 rounded-lg bg-[#E2E5EB]/80 dark:bg-[#242046] border border-[#E6E4F0] dark:border-[#2C2854]">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-[#0B2545] dark:text-[#A8A0FC]">
                     Primary Objective
                   </p>
                   <p className="text-slate-800 dark:text-slate-100 mt-0.5 leading-relaxed">
@@ -675,16 +675,16 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
               {activePerf && (
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]">
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]">
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">Executed Runs</p>
                       <p className="text-lg font-semibold tabular-nums text-slate-900 dark:text-white mt-0.5">
                         {activePerf.totalRuns}
                       </p>
-                      <p className="text-[11px] text-[#2563EB] dark:text-[#60A5FA]">
+                      <p className="text-[11px] text-[#6355F6] dark:text-[#A8A0FC]">
                         {activePerf.successRatePct}% completion rate
                       </p>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]">
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]">
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">Avg Response Time</p>
                       <p className="text-lg font-semibold tabular-nums text-slate-900 dark:text-white mt-0.5">
                         {activePerf.avgLatencyMs}ms
@@ -693,7 +693,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                         P95: {activePerf.p95LatencyMs}ms
                       </p>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]">
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]">
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">Workflows Executed</p>
                       <p className="text-lg font-semibold tabular-nums text-slate-900 dark:text-white mt-0.5">
                         {activePerf.proposalsExecuted}/{activePerf.proposalsTotal}
@@ -702,9 +702,9 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                         Approved actions
                       </p>
                     </div>
-                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]">
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]">
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">Approved Impact</p>
-                      <p className="text-lg font-semibold tabular-nums text-[#2563EB] dark:text-[#60A5FA] mt-0.5">
+                      <p className="text-lg font-semibold tabular-nums text-[#6355F6] dark:text-[#A8A0FC] mt-0.5">
                         {formatCurrencyExact(activePerf.approvedFinancialImpactUsd)}
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -718,7 +718,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                       {activePerf.domainMetrics.map((dm: any) => (
                         <div
                           key={dm.label}
-                          className="p-3 rounded-xl bg-[#E2E5EB]/70 dark:bg-[#123263] border border-[#D4D8E0] dark:border-[#1B417D]"
+                          className="p-3 rounded-xl bg-[#E2E5EB]/70 dark:bg-[#242046] border border-[#E6E4F0] dark:border-[#2C2854]"
                         >
                           <p className="text-[11px] text-slate-600 dark:text-slate-300">{dm.label}</p>
                           <p className="text-base font-semibold text-[#0B2545] dark:text-white tabular-nums mt-0.5">
@@ -731,10 +731,10 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                   )}
 
                   {activePerf.dailySeries?.length > 0 && (
-                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] space-y-2">
+                    <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                          <Activity className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
+                          <Activity className="w-3.5 h-3.5 text-[#6355F6] dark:text-[#A8A0FC]" />
                           Activity &amp; Response Performance Trend
                         </span>
                         <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -750,7 +750,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                             <Tooltip
                               contentStyle={{
                                 backgroundColor: '#0B2545',
-                                border: '1px solid #1B417D',
+                                border: '1px solid #2C2854',
                                 borderRadius: '8px',
                                 fontSize: '12px',
                                 color: '#fff',
@@ -760,8 +760,8 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                               type="monotone"
                               dataKey="runs"
                               name="Executed Tasks"
-                              stroke="#2563EB"
-                              fill="#2563EB"
+                              stroke="#6355F6"
+                              fill="#6355F6"
                               fillOpacity={0.25}
                             />
                             <Area
@@ -780,8 +780,8 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[#D4D8E0] dark:border-[#1B417D]">
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-[#E6E4F0] dark:border-[#2C2854]">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]">
                   <h4 className="font-semibold text-slate-900 dark:text-white mb-1.5">Defined Responsibilities</h4>
                   <ul className="space-y-1 text-slate-600 dark:text-slate-300 list-disc list-inside">
                     {parseJsonArr(activeDef.responsibilities_json).map((item) => (
@@ -790,9 +790,9 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                   </ul>
                 </div>
                 <div className="space-y-3">
-                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]">
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]">
                     <h4 className="font-semibold text-slate-900 dark:text-white mb-1.5 flex items-center gap-1.5">
-                      <Wrench className="w-3.5 h-3.5 text-[#2563EB] dark:text-[#60A5FA]" />
+                      <Wrench className="w-3.5 h-3.5 text-[#6355F6] dark:text-[#A8A0FC]" />
                       Analytical Tools
                     </h4>
                     <ul className="space-y-1 text-slate-600 dark:text-slate-300 list-disc list-inside">
@@ -801,7 +801,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                       ))}
                     </ul>
                   </div>
-                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]">
+                  <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]">
                     <h4 className="font-semibold text-slate-900 dark:text-white mb-1.5">Key Performance Indicators</h4>
                     <ul className="space-y-1 text-slate-600 dark:text-slate-300 list-disc list-inside">
                       {parseJsonArr(activeDef.kpis_json).map((item) => (
@@ -813,15 +813,15 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
-                <div className="p-3.5 rounded-xl bg-blue-50/70 dark:bg-[#123263] border border-blue-200 dark:border-[#1B417D]">
-                  <h4 className="font-semibold text-[#2563EB] dark:text-[#60A5FA] mb-1.5">Authorized Data Access</h4>
+                <div className="p-3.5 rounded-xl bg-blue-50/70 dark:bg-[#242046] border border-blue-200 dark:border-[#2C2854]">
+                  <h4 className="font-semibold text-[#6355F6] dark:text-[#A8A0FC] mb-1.5">Authorized Data Access</h4>
                   <ul className="space-y-1 text-slate-700 dark:text-slate-200 list-disc list-inside">
                     {parseJsonArr(activeDef.authorized_domains_json).map((item) => (
                       <li key={item}>{item}</li>
                     ))}
                   </ul>
                 </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D]">
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854]">
                   <h4 className="font-semibold text-slate-900 dark:text-white mb-1.5">Decision-Making Boundaries</h4>
                   <ul className="space-y-1 text-slate-700 dark:text-slate-300 list-disc list-inside">
                     {parseJsonArr(activeDef.decision_boundaries_json).map((item) => (
@@ -829,7 +829,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                     ))}
                   </ul>
                 </div>
-                <div className="p-3.5 rounded-xl bg-red-50/60 dark:bg-[#071836] border border-red-200 dark:border-red-900/60">
+                <div className="p-3.5 rounded-xl bg-red-50/60 dark:bg-[#14122B] border border-red-200 dark:border-red-900/60">
                   <h4 className="font-semibold text-red-700 dark:text-red-400 mb-1.5 flex items-center gap-1.5">
                     <Lock className="w-3.5 h-3.5" />
                     Security Restrictions
@@ -845,7 +845,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                 </div>
               </div>
 
-              <form onSubmit={handleConsultAgent} className="pt-3 border-t border-[#D4D8E0] dark:border-[#1B417D] space-y-2.5">
+              <form onSubmit={handleConsultAgent} className="pt-3 border-t border-[#E6E4F0] dark:border-[#2C2854] space-y-2.5">
                 <label className="block font-semibold text-slate-900 dark:text-white">
                   Consult {activeDef.name} Directly
                 </label>
@@ -854,12 +854,12 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                     value={directPrompt}
                     onChange={(e) => setDirectPrompt(e.target.value)}
                     placeholder={`Ask ${activeDef.name} a business or operational question...`}
-                    className="flex-1 px-3.5 py-2 border border-[#C4CAD4] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-white"
+                    className="flex-1 px-3.5 py-2 border border-[#C4CAD4] dark:border-[#363169] rounded-lg bg-white dark:bg-[#14122B] text-slate-900 dark:text-white"
                   />
                   <button
                     type="submit"
                     disabled={directBusy}
-                    className="px-4 py-2 bg-[#2563EB] text-white font-medium rounded-lg hover:bg-[#1D4ED8] disabled:opacity-50 whitespace-nowrap"
+                    className="px-4 py-2 bg-[#6355F6] text-white font-medium rounded-lg hover:bg-[#5143E0] disabled:opacity-50 whitespace-nowrap"
                   >
                     {directBusy ? 'Running...' : 'Ask Agent'}
                   </button>
@@ -867,7 +867,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
               </form>
 
               {directResult && (
-                <div className="p-4 bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg">
+                <div className="p-4 bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg">
                   <div className="text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
                     {directResult.answer}
                   </div>
@@ -882,7 +882,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
       {tab === 'approvals' && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4">
               <p className="text-xs text-slate-500 dark:text-slate-400">Total Workflow Actions</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
                 {workflowMetrics.totalWorkflows ?? approvals.length}
@@ -891,21 +891,21 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                 {workflowMetrics.executedCount ?? 0} executed · {workflowMetrics.rejectedCount ?? 0} rejected
               </p>
             </div>
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4">
               <p className="text-xs text-slate-500 dark:text-slate-400">Workflow Approval Rate</p>
-              <p className="mt-1 text-2xl font-semibold tabular-nums text-[#2563EB] dark:text-[#60A5FA]">
+              <p className="mt-1 text-2xl font-semibold tabular-nums text-[#6355F6] dark:text-[#A8A0FC]">
                 {workflowMetrics.approvalRatePct ?? 100}%
               </p>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Human-in-the-loop review</p>
             </div>
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4">
               <p className="text-xs text-slate-500 dark:text-slate-400">Approved Financial Impact</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900 dark:text-white">
                 {formatCurrencyExact(Number(workflowMetrics.totalApprovedImpactUsd || 0))}
               </p>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Verified executed value</p>
             </div>
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4">
               <p className="text-xs text-slate-500 dark:text-slate-400">Pending Queue Impact</p>
               <p className="mt-1 text-2xl font-semibold tabular-nums text-[#0B2545] dark:text-white">
                 {formatCurrencyExact(Number(workflowMetrics.pendingImpactUsd || 0))}
@@ -916,8 +916,8 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
             </div>
           </div>
 
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-[#D4D8E0] dark:border-[#1B417D] flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-[#E6E4F0] dark:border-[#2C2854] flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   Authority &amp; Approval System
@@ -928,7 +928,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
               </div>
             </div>
 
-            <div className="divide-y divide-slate-100 dark:divide-[#123263]">
+            <div className="divide-y divide-slate-100 dark:divide-[#242046]">
             {approvals.length === 0 ? (
               <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
                 No authority approval items queued.
@@ -943,7 +943,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div className="space-y-1 max-w-3xl">
                         <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                          <span className="font-semibold text-[#0B2545] dark:text-[#60A5FA]">
+                          <span className="font-semibold text-[#0B2545] dark:text-[#A8A0FC]">
                             {item.source_agent_name || item.source_agent_key}
                           </span>
                           <span>·</span>
@@ -966,7 +966,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                         <span
                           className={`inline-block px-2.5 py-1 rounded text-[11px] font-medium capitalize ${
                             item.status === 'executed'
-                              ? 'bg-blue-50 dark:bg-blue-950/50 text-[#2563EB] dark:text-[#60A5FA]'
+                              ? 'bg-blue-50 dark:bg-blue-950/50 text-[#6355F6] dark:text-[#A8A0FC]'
                               : item.status === 'rejected'
                                 ? 'bg-red-50 dark:bg-red-950/50 text-red-700 dark:text-red-300'
                                 : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
@@ -983,12 +983,12 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                           value={reviewNotesById[item.id] || ''}
                           onChange={(e) => setReviewNotesById({ ...reviewNotesById, [item.id]: e.target.value })}
                           placeholder="Optional approval notes..."
-                          className="flex-1 min-w-56 px-3 py-1.5 border border-[#C4CAD4] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-white"
+                          className="flex-1 min-w-56 px-3 py-1.5 border border-[#C4CAD4] dark:border-[#363169] rounded-lg bg-white dark:bg-[#14122B] text-slate-900 dark:text-white"
                         />
                         <button
                           disabled={busyApprovalId === item.id}
                           onClick={() => handleReviewApproval(item.id, 'approve')}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#2563EB] text-white font-medium rounded-lg hover:bg-[#1D4ED8] disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#6355F6] text-white font-medium rounded-lg hover:bg-[#5143E0] disabled:opacity-50"
                         >
                           <Check className="w-3.5 h-3.5" />
                           Approve &amp; Execute
@@ -996,7 +996,7 @@ export const MultiAgentModule: React.FC<MultiAgentModuleProps> = ({
                         <button
                           disabled={busyApprovalId === item.id}
                           onClick={() => handleReviewApproval(item.id, 'reject')}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 border border-[#C4CAD4] dark:border-[#204D94] text-slate-700 dark:text-slate-200 font-medium rounded-lg hover:bg-slate-50 dark:hover:bg-[#123263] disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 border border-[#C4CAD4] dark:border-[#363169] text-slate-700 dark:text-slate-200 font-medium rounded-lg hover:bg-slate-50 dark:hover:bg-[#242046] disabled:opacity-50"
                         >
                           <X className="w-3.5 h-3.5" />
                           Reject

@@ -222,7 +222,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
   return createPortal(
     <div
       id="invoice-receipt-print-portal"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#041028]/70 backdrop-blur-[2px] p-3 sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#121028]/70 backdrop-blur-[2px] p-3 sm:p-5"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -230,9 +230,9 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
       aria-modal="true"
       aria-label={`Invoice Receipt ${inv.invoice_number}`}
     >
-      <div className="receipt-modal-shell bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div className="receipt-modal-shell bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
         {/* Top Modal Action Bar */}
-        <div className="no-print px-4 sm:px-5 py-3 border-b border-[#D4D8E0] dark:border-[#1B417D] bg-[#F4F5F7] dark:bg-[#081C3D] flex flex-wrap items-center justify-between gap-2">
+        <div className="no-print px-4 sm:px-5 py-3 border-b border-[#E6E4F0] dark:border-[#2C2854] bg-[#F5F4FC] dark:bg-[#131129] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
               Invoice Receipt · <span className="font-mono">{inv.invoice_number}</span>
@@ -248,7 +248,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
             <button
               type="button"
               onClick={handleCopySummary}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#C4CAD4] dark:border-[#204D94] bg-white dark:bg-[#0D254C] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-[#C4CAD4] dark:border-[#363169] bg-white dark:bg-[#1B1836] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046]"
             >
               {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
               {copied ? 'Copied' : 'Copy'}
@@ -260,7 +260,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors ${
                 showEmailPanel
                   ? 'bg-[#0B2545] border-[#0B2545] text-white'
-                  : 'border-[#C4CAD4] dark:border-[#204D94] bg-white dark:bg-[#0D254C] text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-[#123263]'
+                  : 'border-[#C4CAD4] dark:border-[#363169] bg-white dark:bg-[#1B1836] text-slate-800 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-[#242046]'
               }`}
             >
               <Mail className="w-3.5 h-3.5" />
@@ -270,7 +270,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
             <button
               type="button"
               onClick={handlePrintPdf}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-[#6355F6] hover:bg-[#5143E0] text-white"
             >
               <Printer className="w-3.5 h-3.5" />
               Print / Save PDF
@@ -280,7 +280,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Close invoice receipt"
-              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-[#123263]"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-[#242046]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -288,11 +288,11 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
         </div>
 
         {/* Scrollable Content */}
-        <div className="receipt-scroll-area flex-1 overflow-y-auto p-4 sm:p-6 bg-[#EAECEF] dark:bg-[#06152E] space-y-4">
+        <div className="receipt-scroll-area flex-1 overflow-y-auto p-4 sm:p-6 bg-[#ECEBF7] dark:bg-[#0D0C1D] space-y-4">
           {/* Email Composer (Hidden on Print) */}
           {showEmailPanel && (
-            <div className="no-print bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4 sm:p-5 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+            <div className="no-print bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4 sm:p-5 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-[#E6E4F0] dark:border-[#2C2854]">
                 <div>
                   <h4 className="text-xs font-semibold text-slate-900 dark:text-white uppercase tracking-wider">
                     Send Invoice Receipt by Email
@@ -324,7 +324,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
                       value={toEmail}
                       onChange={(e) => setToEmail(e.target.value)}
                       placeholder="billing@company.com, finance@company.com"
-                      className="w-full px-3 py-2 rounded-lg border border-[#C4CAD4] dark:border-[#204D94] bg-white dark:bg-[#071836] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                      className="w-full px-3 py-2 rounded-lg border border-[#C4CAD4] dark:border-[#363169] bg-white dark:bg-[#14122B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6355F6]"
                     />
                   </div>
                   <div>
@@ -336,7 +336,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
                       value={ccEmail}
                       onChange={(e) => setCcEmail(e.target.value)}
                       placeholder="accounts@company.com"
-                      className="w-full px-3 py-2 rounded-lg border border-[#C4CAD4] dark:border-[#204D94] bg-white dark:bg-[#071836] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                      className="w-full px-3 py-2 rounded-lg border border-[#C4CAD4] dark:border-[#363169] bg-white dark:bg-[#14122B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6355F6]"
                     />
                   </div>
                 </div>
@@ -347,7 +347,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
                     type="text"
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-[#C4CAD4] dark:border-[#204D94] bg-white dark:bg-[#071836] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                    className="w-full px-3 py-2 rounded-lg border border-[#C4CAD4] dark:border-[#363169] bg-white dark:bg-[#14122B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6355F6]"
                   />
                 </div>
 
@@ -359,7 +359,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
                     rows={3}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    className="w-full px-3 py-2 rounded-lg border border-[#C4CAD4] dark:border-[#204D94] bg-white dark:bg-[#071836] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                    className="w-full px-3 py-2 rounded-lg border border-[#C4CAD4] dark:border-[#363169] bg-white dark:bg-[#14122B] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#6355F6]"
                   />
                 </div>
 
@@ -386,7 +386,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
                       <div className="flex flex-wrap items-center gap-2 pt-1">
                         <a
                           href={emailFeedback.mailtoUrl}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-medium"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#6355F6] hover:bg-[#5143E0] text-white font-medium"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />
                           Open in Email App
@@ -394,7 +394,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
                         <button
                           type="button"
                           onClick={handleCopySummary}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#C4CAD4] dark:border-[#204D94] bg-white dark:bg-[#0D254C] text-slate-800 dark:text-slate-100 font-medium"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#C4CAD4] dark:border-[#363169] bg-white dark:bg-[#1B1836] text-slate-800 dark:text-slate-100 font-medium"
                         >
                           <Copy className="w-3.5 h-3.5" />
                           Copy Receipt Text
@@ -408,7 +408,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
                   <button
                     type="submit"
                     disabled={sending}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] disabled:opacity-60 text-white font-medium"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#6355F6] hover:bg-[#5143E0] disabled:opacity-60 text-white font-medium"
                   >
                     <Send className="w-3.5 h-3.5" />
                     {sending
@@ -421,7 +421,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
               </form>
 
               {receipt.emailLogs.length > 0 && (
-                <div className="mt-4 pt-3 border-t border-[#D4D8E0] dark:border-[#1B417D]">
+                <div className="mt-4 pt-3 border-t border-[#E6E4F0] dark:border-[#2C2854]">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2">
                     Recent Dispatch History
                   </p>
@@ -429,7 +429,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
                     {receipt.emailLogs.map((log: any) => (
                       <div
                         key={log.id}
-                        className="flex items-center justify-between gap-3 py-1 px-2 rounded bg-slate-50 dark:bg-[#081C3D]"
+                        className="flex items-center justify-between gap-3 py-1 px-2 rounded bg-slate-50 dark:bg-[#131129]"
                       >
                         <span className="text-slate-700 dark:text-slate-200 truncate">
                           {log.recipient_email}
@@ -447,7 +447,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
           )}
 
           {/* Printable Paper Receipt Sheet (Always White for PDF Fidelity) */}
-          <div className="receipt-paper bg-white text-[#0A1929] border border-[#D4D8E0] rounded-xl shadow-sm p-6 sm:p-8 max-w-3xl mx-auto">
+          <div className="receipt-paper bg-white text-[#18162B] border border-[#E6E4F0] rounded-xl shadow-sm p-6 sm:p-8 max-w-3xl mx-auto">
             {/* Brand & Invoice Header */}
             <div className="flex flex-wrap items-start justify-between gap-4 pb-5 border-b-2 border-[#0B2545]">
               <div>
@@ -580,7 +580,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-600">Prepaid Credits Applied</span>
-                  <span className="font-mono tabular-nums text-[#2563EB]">
+                  <span className="font-mono tabular-nums text-[#6355F6]">
                     -{formatCurrencyExact(inv.credits_applied_usd)}
                   </span>
                 </div>
@@ -596,7 +596,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
                 </div>
                 <div className="flex justify-between font-semibold text-sm bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 mt-1">
                   <span className="text-[#0B2545]">Balance Due</span>
-                  <span className="font-mono tabular-nums text-[#2563EB]">
+                  <span className="font-mono tabular-nums text-[#6355F6]">
                     {formatCurrencyExact(balanceDue)}
                   </span>
                 </div>
@@ -638,7 +638,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
         </div>
 
         {/* Bottom Action Footer (Hidden on Print) */}
-        <div className="no-print px-4 sm:px-5 py-3 border-t border-[#D4D8E0] dark:border-[#1B417D] bg-[#F4F5F7] dark:bg-[#081C3D] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="no-print px-4 sm:px-5 py-3 border-t border-[#E6E4F0] dark:border-[#2C2854] bg-[#F5F4FC] dark:bg-[#131129] flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-slate-500 dark:text-slate-400">
             Tip: In Print preview, choose <strong>Save as PDF</strong> as the destination to download a PDF receipt.
           </span>
@@ -656,7 +656,7 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 rounded-lg border border-[#C4CAD4] dark:border-[#204D94] bg-white dark:bg-[#0D254C] text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-50 dark:hover:bg-[#123263]"
+              className="px-3 py-1.5 rounded-lg border border-[#C4CAD4] dark:border-[#363169] bg-white dark:bg-[#1B1836] text-slate-700 dark:text-slate-200 font-medium hover:bg-slate-50 dark:hover:bg-[#242046]"
             >
               Close
             </button>

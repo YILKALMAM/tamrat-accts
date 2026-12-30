@@ -2,15 +2,15 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --color-brand-blue: #2563EB;
-  --color-brand-blue-hover: #1D4ED8;
-  --color-brand-navy: #0B2545;
-  --color-brand-navy-soft: #133660;
-  --color-brand-accent-blue: #3B82F6;
-  --color-brand-accent-dark: #1E40AF;
-  --color-brand-blue-soft: #EFF6FF;
-  --color-canvas: #EAECEF;
-  --color-hairline: #D4D8E0;
+  --color-brand-blue: #6355F6;
+  --color-brand-blue-hover: #5143E0;
+  --color-brand-navy: #18162B;
+  --color-brand-navy-soft: #262344;
+  --color-brand-accent-blue: #7A6FF8;
+  --color-brand-accent-dark: #4B3ED2;
+  --color-brand-blue-soft: #F1EFFD;
+  --color-canvas: #ECEBF7;
+  --color-hairline: #E6E4F0;
 }
 
 @layer base {
@@ -27,13 +27,13 @@
 
   body {
     font-family: var(--font-sans);
-    background-color: #EAECEF;
-    color: #0A1929;
+    background-color: #ECEBF7;
+    color: #18162B;
   }
 
   :root.dark body {
-    background-color: #06152E;
-    color: #F1F5F9;
+    background-color: #0D0C1D;
+    color: #F2F1FA;
   }
 
   h1, h2, h3, h4 {
@@ -59,20 +59,20 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #C4CAD4;
+  background: #D5D2E8;
   border-radius: 3px;
 }
 
 :root.dark ::-webkit-scrollbar-thumb {
-  background: #204D94;
+  background: #2E2A55;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #9CA3AF;
+  background: #B8B3D8;
 }
 
 :root.dark ::-webkit-scrollbar-thumb:hover {
-  background: #2563EB;
+  background: #6355F6;
 }
 
 @media print {

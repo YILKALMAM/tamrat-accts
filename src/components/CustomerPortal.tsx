@@ -266,7 +266,7 @@ function getAlertText(level: ResourceCardData['alertLevel']): { label: string; c
       return {
         label: 'Within quota',
         colorClass: 'text-emerald-700 dark:text-emerald-300',
-        barClass: 'bg-[#2563EB]',
+        barClass: 'bg-[#6355F6]',
       };
     default:
       return {
@@ -708,7 +708,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
   if (loadError) {
     return (
-      <div className="bg-white dark:bg-[#0D254C] border border-red-200 dark:border-red-800/60 rounded-xl p-6 text-sm text-red-700 dark:text-red-300">
+      <div className="bg-white dark:bg-[#1B1836] border border-red-200 dark:border-red-800/60 rounded-xl p-6 text-sm text-red-700 dark:text-red-300">
         {loadError}
       </div>
     );
@@ -717,10 +717,10 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   if (!portalData || !resourcesData) {
     return (
       <div className="space-y-4">
-        <div className="h-20 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl animate-pulse" />
+        <div className="h-20 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl animate-pulse" />
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="h-44 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl animate-pulse" />
+            <div key={i} className="h-44 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl animate-pulse" />
           ))}
         </div>
       </div>
@@ -732,8 +732,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[230px_minmax(0,1fr)] gap-5 items-start">
-      <aside className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-3 lg:sticky lg:top-4">
-        <div className="px-3 py-3 border-b border-[#E5E7EB] dark:border-[#1B417D]">
+      <aside className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-3 lg:sticky lg:top-4">
+        <div className="px-3 py-3 border-b border-[#E5E7EB] dark:border-[#2C2854]">
           <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
             {isInternalPreview ? 'Staff Preview' : 'Customer Portal'}
           </p>
@@ -759,11 +759,11 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 aria-current={active ? 'page' : undefined}
                 className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-left text-xs font-medium transition-colors whitespace-nowrap ${
                   active
-                    ? 'bg-blue-50 dark:bg-[#123263] text-[#1D4ED8] dark:text-blue-200'
-                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#123263]/70'
+                    ? 'bg-blue-50 dark:bg-[#242046] text-[#5143E0] dark:text-blue-200'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#242046]/70'
                 }`}
               >
-                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#2563EB] dark:text-blue-300' : 'text-slate-400'}`} />
+                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#6355F6] dark:text-blue-300' : 'text-slate-400'}`} />
                 <span>{label}</span>
               </button>
             );
@@ -772,7 +772,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       </aside>
 
       <div className="min-w-0 space-y-5">
-        <header className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <header className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               AACTS AI Solutions · {isInternalPreview ? 'Staff Portal Preview' : 'Self-Service Portal'}
@@ -797,7 +797,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               value={resourcesData.customer.id}
               onChange={(e) => onChangePreviewCustomer(e.target.value)}
               aria-label="Select customer for portal preview"
-              className="px-3 py-2 text-xs border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-slate-50 dark:bg-[#071836] text-slate-900 dark:text-slate-100"
+              className="px-3 py-2 text-xs border border-[#E6E4F0] dark:border-[#363169] rounded-lg bg-slate-50 dark:bg-[#14122B] text-slate-900 dark:text-slate-100"
             >
               {availableCustomers.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -824,7 +824,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
             {/* Active 80% / 95% / Over-quota / Expired Alerts */}
             {resourcesData.alerts.length > 0 && (
-              <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-4 space-y-2.5">
+              <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-4 space-y-2.5">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-white">
                   <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                   <span>Capacity &amp; Subscription Alerts ({resourcesData.alerts.length})</span>
@@ -868,15 +868,15 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         setSelectedResource(res.resourceType);
                       }
                     }}
-                    className={`bg-white dark:bg-[#0D254C] border rounded-xl p-5 cursor-pointer transition-colors ${
+                    className={`bg-white dark:bg-[#1B1836] border rounded-xl p-5 cursor-pointer transition-colors ${
                       isSelected
-                        ? 'border-[#2563EB] dark:border-[#60A5FA]'
-                        : 'border-[#D4D8E0] dark:border-[#1B417D] hover:border-slate-300 dark:hover:border-[#2B5FA8]'
+                        ? 'border-[#6355F6] dark:border-[#A8A0FC]'
+                        : 'border-[#E6E4F0] dark:border-[#2C2854] hover:border-slate-300 dark:hover:border-[#2B5FA8]'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-2.5">
-                        <Icon className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0" />
+                        <Icon className="w-4 h-4 text-[#6355F6] dark:text-[#A8A0FC] shrink-0" />
                         <div>
                           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{res.label}</h3>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -898,7 +898,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                       </p>
                     </div>
 
-                    <div className="mt-2 h-2 w-full bg-slate-100 dark:bg-[#071836] rounded-full overflow-hidden">
+                    <div className="mt-2 h-2 w-full bg-slate-100 dark:bg-[#14122B] rounded-full overflow-hidden">
                       <div
                         className={`h-full rounded-full transition-all ${alertMeta.barClass}`}
                         style={{ width: `${clampedWidth}%` }}
@@ -962,7 +962,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             </div>
 
             {/* Usage History Chart with 80% & 95% Threshold Lines */}
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -974,7 +974,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="flex items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#071836] rounded-lg">
+                  <div className="flex items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#14122B] rounded-lg">
                     {resourcesData.resources.map((r) => (
                       <button
                         key={r.resourceType}
@@ -982,7 +982,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         onClick={() => setSelectedResource(r.resourceType)}
                         className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                           selectedResource === r.resourceType
-                            ? 'bg-white dark:bg-[#2563EB] text-[#0068B7] dark:text-white shadow-sm'
+                            ? 'bg-white dark:bg-[#6355F6] text-[#0068B7] dark:text-white shadow-sm'
                             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
@@ -990,7 +990,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                       </button>
                     ))}
                   </div>
-                  <div className="flex items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#071836] rounded-lg">
+                  <div className="flex items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#14122B] rounded-lg">
                     {([7, 30, 90, 180] as const).map((d) => (
                       <button
                         key={d}
@@ -998,7 +998,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         onClick={() => setWindowDays(d)}
                         className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap font-mono ${
                           windowDays === d
-                            ? 'bg-white dark:bg-[#2563EB] text-[#0068B7] dark:text-white shadow-sm'
+                            ? 'bg-white dark:bg-[#6355F6] text-[#0068B7] dark:text-white shadow-sm'
                             : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
@@ -1010,7 +1010,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               </div>
 
               {activeChartResource.history.length === 0 ? (
-                <div className="h-56 flex flex-col items-center justify-center text-center border border-dashed border-[#D4D8E0] dark:border-[#1B417D] rounded-lg px-4">
+                <div className="h-56 flex flex-col items-center justify-center text-center border border-dashed border-[#E6E4F0] dark:border-[#2C2854] rounded-lg px-4">
                   <p className="text-sm font-medium text-slate-900 dark:text-white">
                     No {activeChartResource.label} usage history recorded yet
                   </p>
@@ -1035,8 +1035,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                       />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#071836',
-                          borderColor: '#1B417D',
+                          backgroundColor: '#14122B',
+                          borderColor: '#2C2854',
                           borderRadius: '8px',
                           color: '#F8FAFC',
                           fontSize: '12px',
@@ -1065,8 +1065,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         type="monotone"
                         dataKey="utilizationPct"
                         name={`${activeChartResource.label} (%)`}
-                        stroke="#2563EB"
-                        fill="#3B82F6"
+                        stroke="#6355F6"
+                        fill="#7A6FF8"
                         fillOpacity={0.22}
                       />
                     </AreaChart>
@@ -1076,8 +1076,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             </div>
 
             {/* Subscriptions Table (Active & Expired) */}
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex flex-wrap items-center justify-between gap-2">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854] flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   Subscriptions &amp; Renewal Dates
                 </h3>
@@ -1093,7 +1093,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#071836] text-slate-500 dark:text-slate-400">
+                      <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#14122B] text-slate-500 dark:text-slate-400">
                         <th className="py-2.5 px-4 font-medium">Package</th>
                         <th className="py-2.5 px-4 font-medium">Capacity Included</th>
                         <th className="py-2.5 px-4 font-medium text-right">Monthly Price</th>
@@ -1103,7 +1103,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-[#183B73] text-slate-700 dark:text-slate-300">
                       {resourcesData.subscriptions.map((sub) => (
-                        <tr key={sub.id} className="hover:bg-slate-50/70 dark:hover:bg-[#123263]/40">
+                        <tr key={sub.id} className="hover:bg-slate-50/70 dark:hover:bg-[#242046]/40">
                           <td className="py-2.5 px-4 font-medium text-slate-900 dark:text-white">
                             {sub.productName}
                             {sub.quantityMultiplier > 1 && (
@@ -1191,7 +1191,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 return (
                   <div
                     key={pkg.productId}
-                    className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 flex flex-col justify-between gap-4"
+                    className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-3">
@@ -1255,7 +1255,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                                 quantity: Math.max(1, Math.min(100, Math.floor(Number(e.target.value) || 1))),
                               })
                             }
-                            className="w-full px-2.5 py-1.5 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-slate-50 dark:bg-[#071836] font-mono tabular-nums text-slate-900 dark:text-slate-100"
+                            className="w-full px-2.5 py-1.5 border border-[#E6E4F0] dark:border-[#363169] rounded-lg bg-slate-50 dark:bg-[#14122B] font-mono tabular-nums text-slate-900 dark:text-slate-100"
                           />
                         </label>
                         <label className="block">
@@ -1267,7 +1267,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                                 billingCycle: e.target.value === 'annual' ? 'annual' : 'monthly',
                               })
                             }
-                            className="w-full px-2.5 py-1.5 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-slate-50 dark:bg-[#071836] text-slate-900 dark:text-slate-100"
+                            className="w-full px-2.5 py-1.5 border border-[#E6E4F0] dark:border-[#363169] rounded-lg bg-slate-50 dark:bg-[#14122B] text-slate-900 dark:text-slate-100"
                           >
                             <option value="monthly">Monthly (1 mo)</option>
                             <option value="annual">Annual (12 mo)</option>
@@ -1280,7 +1280,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                           type="button"
                           disabled={outOfStock || isBusyQuote || isBusyOrder}
                           onClick={() => handleRequestQuote(pkg)}
-                          className="flex-1 px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263] rounded-lg text-xs font-medium disabled:opacity-50"
+                          className="flex-1 px-3 py-2 border border-[#E6E4F0] dark:border-[#363169] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046] rounded-lg text-xs font-medium disabled:opacity-50"
                         >
                           {isBusyQuote ? 'Creating...' : 'Request Quote'}
                         </button>
@@ -1288,7 +1288,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                           type="button"
                           disabled={outOfStock || isBusyQuote || isBusyOrder}
                           onClick={() => handlePlaceDirectOrder(pkg)}
-                          className="flex-1 px-3 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-medium disabled:opacity-50"
+                          className="flex-1 px-3 py-2 bg-[#6355F6] hover:bg-[#5143E0] text-white rounded-lg text-xs font-medium disabled:opacity-50"
                         >
                           {isBusyOrder ? 'Submitting...' : 'Place Order'}
                         </button>
@@ -1300,8 +1300,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             </div>
 
             {/* My Quotes */}
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex items-center justify-between gap-2">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854] flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">My Quotes</h3>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
                   Prices are recalculated by the server when a quote is converted to an order.
@@ -1315,7 +1315,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#071836] text-slate-500 dark:text-slate-400">
+                      <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#14122B] text-slate-500 dark:text-slate-400">
                         <th className="py-2.5 px-4 font-medium">Quote #</th>
                         <th className="py-2.5 px-4 font-medium">Package</th>
                         <th className="py-2.5 px-4 font-medium text-right">Total Incl. VAT</th>
@@ -1349,7 +1349,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                                 type="button"
                                 disabled={commerceBusy === `convert_${q.id}`}
                                 onClick={() => handleConvertQuote(q.id)}
-                                className="px-2.5 py-1 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded font-medium disabled:opacity-50"
+                                className="px-2.5 py-1 bg-[#6355F6] hover:bg-[#5143E0] text-white rounded font-medium disabled:opacity-50"
                               >
                                 {commerceBusy === `convert_${q.id}` ? 'Ordering...' : 'Convert to Order'}
                               </button>
@@ -1366,8 +1366,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             </div>
 
             {/* My Orders & Reservations */}
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex items-center justify-between gap-2">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854] flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   My Orders &amp; Capacity Reservations
                 </h3>
@@ -1383,7 +1383,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#071836] text-slate-500 dark:text-slate-400">
+                      <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#14122B] text-slate-500 dark:text-slate-400">
                         <th className="py-2.5 px-4 font-medium">Order #</th>
                         <th className="py-2.5 px-4 font-medium">Package</th>
                         <th className="py-2.5 px-4 font-medium text-right">Total Incl. VAT</th>
@@ -1455,8 +1455,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         )}
 
         {tab === 'sales' && (
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl flex flex-col min-h-[540px]">
-            <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl flex flex-col min-h-[540px]">
+            <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854] flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   Sales Agent (English · አማርኛ · Afaan Oromo)
@@ -1465,7 +1465,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   Recommends CPU, RAM, storage, and connectivity packages with server-calculated ETB + 15% VAT quotes. Orders submit only after your confirmation.
                 </p>
               </div>
-              <div className="flex items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#071836] rounded-lg">
+              <div className="flex items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#14122B] rounded-lg">
                 {([
                   { id: 'en', label: 'English' },
                   { id: 'am', label: 'አማርኛ' },
@@ -1477,7 +1477,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     onClick={() => setSalesLang(l.id)}
                     className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                       salesLang === l.id
-                        ? 'bg-white dark:bg-[#2563EB] text-[#0068B7] dark:text-white shadow-sm'
+                        ? 'bg-white dark:bg-[#6355F6] text-[#0068B7] dark:text-white shadow-sm'
                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                   >
@@ -1515,7 +1515,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         key={preset}
                         type="button"
                         onClick={() => handleSendSalesMessage(undefined, preset)}
-                        className="px-3 py-1.5 rounded-lg border border-[#D4D8E0] dark:border-[#204D94] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263]"
+                        className="px-3 py-1.5 rounded-lg border border-[#E6E4F0] dark:border-[#363169] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046]"
                       >
                         {preset}
                       </button>
@@ -1529,14 +1529,14 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   <div
                     className={`max-w-[85%] rounded-xl px-4 py-3 space-y-2 ${
                       t.role === 'user'
-                        ? 'bg-[#2563EB] text-white'
-                        : 'bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] text-slate-800 dark:text-slate-100'
+                        ? 'bg-[#6355F6] text-white'
+                        : 'bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] text-slate-800 dark:text-slate-100'
                     }`}
                   >
                     <p className="whitespace-pre-wrap leading-relaxed">{t.text}</p>
 
                     {t.draftQuote && (
-                      <div className="mt-2 p-3 rounded-lg bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] space-y-2">
+                      <div className="mt-2 p-3 rounded-lg bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2 font-mono tabular-nums text-[11px]">
                           <span className="font-semibold text-slate-900 dark:text-white">
                             {t.draftQuote.quote_number}
@@ -1595,7 +1595,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
             <form
               onSubmit={(e) => handleSendSalesMessage(e)}
-              className="p-3.5 border-t border-[#D4D8E0] dark:border-[#1B417D] flex items-center gap-2"
+              className="p-3.5 border-t border-[#E6E4F0] dark:border-[#2C2854] flex items-center gap-2"
             >
               <input
                 value={salesInput}
@@ -1607,12 +1607,12 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                       ? 'Waa\'ee CPU, RAM, kuusaa ykn interneetii gaafadhaa...'
                       : 'Ask about CPU, RAM, storage, connectivity, or request a quote...'
                 }
-                className="flex-1 px-3 py-2 text-xs border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100"
+                className="flex-1 px-3 py-2 text-xs border border-[#E6E4F0] dark:border-[#363169] rounded-lg bg-white dark:bg-[#14122B] text-slate-900 dark:text-slate-100"
               />
               <button
                 type="submit"
                 disabled={salesBusy || !salesInput.trim()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-medium disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#6355F6] hover:bg-[#5143E0] text-white rounded-lg text-xs font-medium disabled:opacity-50"
               >
                 <Send className="w-3.5 h-3.5" />
                 Send
@@ -1622,8 +1622,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         )}
 
         {tab === 'billing' && (
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D] flex flex-wrap items-center justify-between gap-2">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854] flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                 Organization Invoices
               </h3>
@@ -1639,7 +1639,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#071836] text-slate-500 dark:text-slate-400">
+                    <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#14122B] text-slate-500 dark:text-slate-400">
                       <th className="py-2.5 px-4 font-medium">Invoice #</th>
                       <th className="py-2.5 px-4 font-medium">Due Date</th>
                       <th className="py-2.5 px-4 font-medium text-right">Total</th>
@@ -1665,7 +1665,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                             <button
                               type="button"
                               onClick={() => handleOpenReceipt(inv.id)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#C4CAD4] dark:border-[#204D94] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#123263]"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#C4CAD4] dark:border-[#363169] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#242046]"
                             >
                               <FileText className="w-3 h-3" />
                               Receipt
@@ -1674,7 +1674,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handlePayInvoice(inv.id)}
-                                className="px-2.5 py-1 bg-[#2563EB] text-white rounded hover:bg-[#1D4ED8]"
+                                className="px-2.5 py-1 bg-[#6355F6] text-white rounded hover:bg-[#5143E0]"
                               >
                                 Mark Paid
                               </button>
@@ -1692,8 +1692,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
         {tab === 'support' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <div className="lg:col-span-7 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl flex flex-col h-[460px]">
-              <div className="px-5 py-3.5 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+            <div className="lg:col-span-7 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl flex flex-col h-[460px]">
+              <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   Support Chat
                 </h3>
@@ -1712,8 +1712,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     key={i}
                     className={`p-3 rounded-lg ${
                       m.role === 'user'
-                        ? 'bg-[#2563EB] text-white ml-8'
-                        : 'bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] text-slate-800 dark:text-slate-200 mr-6'
+                        ? 'bg-[#6355F6] text-white ml-8'
+                        : 'bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] text-slate-800 dark:text-slate-200 mr-6'
                     }`}
                   >
                     <div className="whitespace-pre-wrap">{m.text}</div>
@@ -1726,20 +1726,20 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 ))}
                 {supBusy && <p className="text-xs text-slate-500 dark:text-slate-400">Checking knowledge base...</p>}
               </div>
-              <form onSubmit={handleAskSupport} className="p-3 border-t border-[#D4D8E0] dark:border-[#1B417D] flex gap-2">
+              <form onSubmit={handleAskSupport} className="p-3 border-t border-[#E6E4F0] dark:border-[#2C2854] flex gap-2">
                 <input
                   value={supQuestion}
                   onChange={(e) => setSupQuestion(e.target.value)}
                   placeholder="Ask about your resources, invoices, or renewal dates..."
-                  className="flex-1 px-3 py-2 text-xs border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100"
+                  className="flex-1 px-3 py-2 text-xs border border-[#E6E4F0] dark:border-[#363169] rounded-lg bg-white dark:bg-[#14122B] text-slate-900 dark:text-slate-100"
                 />
-                <button type="submit" className="px-3.5 py-2 bg-[#2563EB] text-white rounded-lg text-xs hover:bg-[#1D4ED8]">
+                <button type="submit" className="px-3.5 py-2 bg-[#6355F6] text-white rounded-lg text-xs hover:bg-[#5143E0]">
                   <Send className="w-3.5 h-3.5" />
                 </button>
               </form>
             </div>
 
-            <div className="lg:col-span-5 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-4">
+            <div className="lg:col-span-5 bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 space-y-4">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Submit Support Ticket</h3>
               <form onSubmit={handleCreateTicket} className="space-y-3 text-xs">
                 <input
@@ -1747,7 +1747,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   value={ticketSubject}
                   onChange={(e) => setTicketSubject(e.target.value)}
                   placeholder="Ticket subject"
-                  className="w-full px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 border border-[#E6E4F0] dark:border-[#363169] rounded-lg bg-white dark:bg-[#14122B] text-slate-900 dark:text-slate-100"
                 />
                 <textarea
                   required
@@ -1755,13 +1755,13 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   value={ticketDesc}
                   onChange={(e) => setTicketDesc(e.target.value)}
                   placeholder="Describe your infrastructure or billing request..."
-                  className="w-full px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 border border-[#E6E4F0] dark:border-[#363169] rounded-lg bg-white dark:bg-[#14122B] text-slate-900 dark:text-slate-100"
                 />
-                <button type="submit" className="w-full py-2 bg-[#2563EB] text-white rounded-lg font-medium hover:bg-[#1D4ED8]">
+                <button type="submit" className="w-full py-2 bg-[#6355F6] text-white rounded-lg font-medium hover:bg-[#5143E0]">
                   Submit Ticket
                 </button>
               </form>
-              <div className="pt-3 border-t border-[#D4D8E0] dark:border-[#1B417D] space-y-2 text-xs">
+              <div className="pt-3 border-t border-[#E6E4F0] dark:border-[#2C2854] space-y-2 text-xs">
                 {(portalData.tickets || []).length === 0 ? (
                   <p className="text-slate-500 dark:text-slate-400">No support tickets submitted yet.</p>
                 ) : (
@@ -1785,7 +1785,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               </div>
             )}
 
-            <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-4 max-w-2xl">
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 space-y-4 max-w-2xl">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -1795,10 +1795,10 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     Add a 6-digit verification code check when signing into your organization account.
                   </p>
                 </div>
-                <Lock className="w-4 h-4 text-[#2563EB] dark:text-[#60A5FA] shrink-0" />
+                <Lock className="w-4 h-4 text-[#6355F6] dark:text-[#A8A0FC] shrink-0" />
               </div>
 
-              <div className="p-3 bg-slate-50 dark:bg-[#071836] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg text-xs flex items-center justify-between text-slate-700 dark:text-slate-300">
+              <div className="p-3 bg-slate-50 dark:bg-[#14122B] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg text-xs flex items-center justify-between text-slate-700 dark:text-slate-300">
                 <span>
                   Status:{' '}
                   <strong className="text-slate-900 dark:text-white">
@@ -1809,7 +1809,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   <button
                     type="button"
                     onClick={handlePortalMfaEnroll}
-                    className="px-3 py-1.5 bg-[#2563EB] text-white rounded-md font-medium hover:bg-[#1D4ED8]"
+                    className="px-3 py-1.5 bg-[#6355F6] text-white rounded-md font-medium hover:bg-[#5143E0]"
                   >
                     Enroll Authenticator
                   </button>
@@ -1819,17 +1819,17 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               {mfaEnroll && (
                 <form
                   onSubmit={handlePortalMfaActivate}
-                  className="space-y-3 text-xs border-t border-[#D4D8E0] dark:border-[#1B417D] pt-3"
+                  className="space-y-3 text-xs border-t border-[#E6E4F0] dark:border-[#2C2854] pt-3"
                 >
                   <div>
                     <p className="font-medium text-slate-700 dark:text-slate-300">Authenticator Setup Secret</p>
-                    <p className="font-mono bg-slate-100 dark:bg-[#071836] text-slate-900 dark:text-slate-100 p-2 rounded mt-1 break-all">
+                    <p className="font-mono bg-slate-100 dark:bg-[#14122B] text-slate-900 dark:text-slate-100 p-2 rounded mt-1 break-all">
                       {mfaEnroll.secret}
                     </p>
                   </div>
                   <div>
                     <p className="font-medium text-slate-700 dark:text-slate-300">One-Time Backup Codes</p>
-                    <p className="font-mono text-[11px] bg-slate-100 dark:bg-[#071836] text-slate-900 dark:text-slate-100 p-2 rounded mt-1">
+                    <p className="font-mono text-[11px] bg-slate-100 dark:bg-[#14122B] text-slate-900 dark:text-slate-100 p-2 rounded mt-1">
                       {mfaEnroll.backupCodes.join('  ')}
                     </p>
                   </div>
@@ -1839,11 +1839,11 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                       value={mfaCode}
                       onChange={(e) => setMfaCode(e.target.value)}
                       placeholder="Enter 6-digit code"
-                      className="flex-1 px-3 py-2 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-white dark:bg-[#071836] text-slate-900 dark:text-slate-100 font-mono"
+                      className="flex-1 px-3 py-2 border border-[#E6E4F0] dark:border-[#363169] rounded-lg bg-white dark:bg-[#14122B] text-slate-900 dark:text-slate-100 font-mono"
                     />
                     <button
                       type="submit"
-                      className="px-4 py-2 bg-[#2563EB] text-white rounded-lg font-medium hover:bg-[#1D4ED8]"
+                      className="px-4 py-2 bg-[#6355F6] text-white rounded-lg font-medium hover:bg-[#5143E0]"
                     >
                       Activate
                     </button>

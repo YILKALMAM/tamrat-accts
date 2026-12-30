@@ -336,7 +336,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
 
   return (
     <div className="space-y-5">
-      <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
+      <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h3 className="text-base font-semibold text-slate-900 dark:text-white">
             Orders, Package Pricing &amp; Capacity Pools
@@ -347,7 +347,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#071836] rounded-lg">
+          <div className="flex items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#14122B] rounded-lg">
             {([
               { id: 'orders', label: `Order Approvals (${counts.pending})`, icon: ShoppingBag },
               { id: 'handovers', label: `Handovers (${handovers.length})`, icon: AlertTriangle },
@@ -360,7 +360,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                 onClick={() => setTab(id)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                   tab === id
-                    ? 'bg-white dark:bg-[#2563EB] text-[#0068B7] dark:text-white shadow-sm'
+                    ? 'bg-white dark:bg-[#6355F6] text-[#0068B7] dark:text-white shadow-sm'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -373,7 +373,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
           <button
             type="button"
             onClick={() => loadAll(filter)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#123263] whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#242046] whitespace-nowrap"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Refresh
@@ -445,7 +445,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
 
       {tab === 'orders' && (
         <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#071836] rounded-lg w-fit">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#14122B] rounded-lg w-fit">
             {([
               { id: 'pending_approval', label: `Pending (${counts.pending})` },
               { id: 'approved', label: `Approved (${counts.approved})` },
@@ -459,7 +459,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                 onClick={() => setFilter(item.id)}
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                   filter === item.id
-                    ? 'bg-white dark:bg-[#2563EB] text-[#0068B7] dark:text-white shadow-sm'
+                    ? 'bg-white dark:bg-[#6355F6] text-[#0068B7] dark:text-white shadow-sm'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -468,11 +468,11 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
             ))}
           </div>
 
-          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
+          <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
             {loading ? (
               <div className="p-6 space-y-3">
                 {[0, 1, 2].map((i) => (
-                  <div key={i} className="h-14 bg-slate-100 dark:bg-[#071836] rounded animate-pulse" />
+                  <div key={i} className="h-14 bg-slate-100 dark:bg-[#14122B] rounded animate-pulse" />
                 ))}
               </div>
             ) : orders.length === 0 ? (
@@ -562,7 +562,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                             }
                             placeholder="Optional decision note for audit log..."
                             aria-label={`Review note for order ${order.order_number}`}
-                            className="w-full px-3 py-2 text-xs border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-slate-50 dark:bg-[#071836] text-slate-900 dark:text-slate-100"
+                            className="w-full px-3 py-2 text-xs border border-[#E6E4F0] dark:border-[#363169] rounded-lg bg-slate-50 dark:bg-[#14122B] text-slate-900 dark:text-slate-100"
                           />
                           <div className="flex items-center gap-2">
                             <button
@@ -596,11 +596,11 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
       )}
 
       {tab === 'pricing' && (
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="border-b border-[#D4D8E0] dark:border-[#1B417D] bg-slate-50 dark:bg-[#071836] text-slate-500 dark:text-slate-400">
+                <tr className="border-b border-[#E6E4F0] dark:border-[#2C2854] bg-slate-50 dark:bg-[#14122B] text-slate-500 dark:text-slate-400">
                   <th className="py-3 px-4 font-medium">Package</th>
                   <th className="py-3 px-3 font-medium">Specs (CPU / RAM / Storage / Conn.)</th>
                   <th className="py-3 px-3 font-medium text-right">Monthly Price (ETB)</th>
@@ -647,7 +647,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                                   [pkg.productId]: { ...prev[pkg.productId], cpuCores: e.target.value },
                                 }))
                               }
-                              className="w-full px-2 py-1 border border-[#D4D8E0] dark:border-[#204D94] rounded bg-slate-50 dark:bg-[#071836] font-mono tabular-nums text-xs"
+                              className="w-full px-2 py-1 border border-[#E6E4F0] dark:border-[#363169] rounded bg-slate-50 dark:bg-[#14122B] font-mono tabular-nums text-xs"
                             />
                           </label>
                           <label className="block">
@@ -663,7 +663,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                                   [pkg.productId]: { ...prev[pkg.productId], ramGb: e.target.value },
                                 }))
                               }
-                              className="w-full px-2 py-1 border border-[#D4D8E0] dark:border-[#204D94] rounded bg-slate-50 dark:bg-[#071836] font-mono tabular-nums text-xs"
+                              className="w-full px-2 py-1 border border-[#E6E4F0] dark:border-[#363169] rounded bg-slate-50 dark:bg-[#14122B] font-mono tabular-nums text-xs"
                             />
                           </label>
                           <label className="block">
@@ -679,7 +679,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                                   [pkg.productId]: { ...prev[pkg.productId], storageTb: e.target.value },
                                 }))
                               }
-                              className="w-full px-2 py-1 border border-[#D4D8E0] dark:border-[#204D94] rounded bg-slate-50 dark:bg-[#071836] font-mono tabular-nums text-xs"
+                              className="w-full px-2 py-1 border border-[#E6E4F0] dark:border-[#363169] rounded bg-slate-50 dark:bg-[#14122B] font-mono tabular-nums text-xs"
                             />
                           </label>
                           <label className="block">
@@ -695,7 +695,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                                   [pkg.productId]: { ...prev[pkg.productId], connectivityMbps: e.target.value },
                                 }))
                               }
-                              className="w-full px-2 py-1 border border-[#D4D8E0] dark:border-[#204D94] rounded bg-slate-50 dark:bg-[#071836] font-mono tabular-nums text-xs"
+                              className="w-full px-2 py-1 border border-[#E6E4F0] dark:border-[#363169] rounded bg-slate-50 dark:bg-[#14122B] font-mono tabular-nums text-xs"
                             />
                           </label>
                         </div>
@@ -713,7 +713,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                             }))
                           }
                           aria-label={`Unit price ETB for ${pkg.name}`}
-                          className="w-28 px-2.5 py-1.5 text-right border border-[#D4D8E0] dark:border-[#204D94] rounded bg-slate-50 dark:bg-[#071836] font-mono tabular-nums"
+                          className="w-28 px-2.5 py-1.5 text-right border border-[#E6E4F0] dark:border-[#363169] rounded bg-slate-50 dark:bg-[#14122B] font-mono tabular-nums"
                         />
                       </td>
                       <td className="py-3 px-3 text-right">
@@ -730,7 +730,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                             }))
                           }
                           aria-label={`VAT percent for ${pkg.name}`}
-                          className="w-16 px-2 py-1.5 text-right border border-[#D4D8E0] dark:border-[#204D94] rounded bg-slate-50 dark:bg-[#071836] font-mono tabular-nums"
+                          className="w-16 px-2 py-1.5 text-right border border-[#E6E4F0] dark:border-[#363169] rounded bg-slate-50 dark:bg-[#14122B] font-mono tabular-nums"
                         />
                       </td>
                       <td className="py-3 px-3 text-right font-mono tabular-nums font-medium text-slate-900 dark:text-white whitespace-nowrap">
@@ -747,7 +747,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                             }))
                           }
                           aria-label={`${pkg.name} orderable`}
-                          className="w-4 h-4 accent-[#2563EB]"
+                          className="w-4 h-4 accent-[#6355F6]"
                         />
                       </td>
                       <td className="py-3 px-4 text-right whitespace-nowrap">
@@ -755,7 +755,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                           type="button"
                           disabled={isBusy}
                           onClick={() => handleSavePackage(pkg.productId)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-medium disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#6355F6] hover:bg-[#5143E0] text-white rounded-lg text-xs font-medium disabled:opacity-50"
                         >
                           <Save className="w-3.5 h-3.5" />
                           Save
@@ -782,7 +782,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
             return (
               <div
                 key={pool.id}
-                className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-4"
+                className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 space-y-4"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
@@ -801,9 +801,9 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                   </span>
                 </div>
 
-                <div className="h-2 w-full bg-slate-100 dark:bg-[#071836] rounded-full overflow-hidden">
+                <div className="h-2 w-full bg-slate-100 dark:bg-[#14122B] rounded-full overflow-hidden">
                   <div
-                    className={`h-full rounded-full ${utilizationPct >= 95 ? 'bg-red-600' : utilizationPct >= 80 ? 'bg-amber-500' : 'bg-[#2563EB]'}`}
+                    className={`h-full rounded-full ${utilizationPct >= 95 ? 'bg-red-600' : utilizationPct >= 80 ? 'bg-amber-500' : 'bg-[#6355F6]'}`}
                     style={{ width: `${utilizationPct}%` }}
                   />
                 </div>
@@ -842,14 +842,14 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                       onChange={(e) =>
                         setPoolDrafts((prev) => ({ ...prev, [pool.resourceType]: e.target.value }))
                       }
-                      className="w-full px-3 py-1.5 border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-slate-50 dark:bg-[#071836] font-mono tabular-nums text-slate-900 dark:text-slate-100"
+                      className="w-full px-3 py-1.5 border border-[#E6E4F0] dark:border-[#363169] rounded-lg bg-slate-50 dark:bg-[#14122B] font-mono tabular-nums text-slate-900 dark:text-slate-100"
                     />
                   </label>
                   <button
                     type="button"
                     disabled={isBusy}
                     onClick={() => handleSavePool(pool)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-lg text-xs font-medium disabled:opacity-50 whitespace-nowrap"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#6355F6] hover:bg-[#5143E0] text-white rounded-lg text-xs font-medium disabled:opacity-50 whitespace-nowrap"
                   >
                     <Save className="w-3.5 h-3.5" />
                     Save Total
@@ -862,7 +862,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
       )}
 
       {tab === 'handovers' && (
-        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl overflow-hidden">
+        <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
           {handovers.length === 0 ? (
             <p className="px-6 py-12 text-center text-xs text-slate-500 dark:text-slate-400">
               No open Sales Agent handovers right now. Discount, complaint, unclear, and escalated requests appear here.
