@@ -816,7 +816,7 @@ export async function executeSecuredAgent(
         details: { requestedCustomerId: params.requestedCustomerId },
         ipAddress: sourceIp,
       });
-      throw new AgentSecurityError(403, 'TENANT_ISOLATION_VIOLATION', 'Tenant isolation violation: cross-tenant agent invocation blocked.');
+      throw new AgentSecurityError(404, 'RESOURCE_NOT_FOUND', 'Resource not found.');
     }
     resolvedCustomerId = params.auth.customerId;
   } else if (params.requestedCustomerId) {

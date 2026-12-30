@@ -9,6 +9,17 @@ export function getSessionToken(): string | null {
   return sessionToken;
 }
 
+export class ApiError extends Error {
+  status: number;
+  data: any;
+
+  constructor(status: number, message: string, data?: any) {
+    super(message);
+    this.status = status;
+    this.data = data;
+  }
+}
+
 export async function apiFetch<T = any>(path: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers || {});
   if (!headers.has('Content-Type') && options.body) {
@@ -28,7 +39,7 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
 
   if (!res.ok) {
     const msg = typeof data === 'object' && data?.error ? data.error : `Request failed (${res.status})`;
-    throw new Error(msg);
+    throw new ApiError(res.status, msg, typeof data === 'object' ? data : undefined);
   }
 
   return data as T;

@@ -97,9 +97,9 @@ export const PLATFORM_NAV_GROUPS: NavGroupConfig[] = [
       },
       {
         id: 'comm_products',
-        label: 'Token Commerce',
+        label: 'Service Packages',
         icon: Package,
-        keywords: 'products packages bundles pricing catalog token commerce',
+        keywords: 'products packages cpu ram storage connectivity pricing catalog',
       },
     ],
   },
@@ -110,12 +110,6 @@ export const PLATFORM_NAV_GROUPS: NavGroupConfig[] = [
     icon: Cpu,
     items: [
       {
-        id: 'model_marketplace',
-        label: 'Models & AI Gateway',
-        icon: Boxes,
-        keywords: 'ai models providers routing config performance universal gateway api keys quotas rate limits playground',
-      },
-      {
         id: 'know_rag',
         label: 'RAG & Knowledge Base',
         icon: Database,
@@ -123,9 +117,9 @@ export const PLATFORM_NAV_GROUPS: NavGroupConfig[] = [
       },
       {
         id: 'infra_gpu',
-        label: 'Cloud & GPU Resources',
+        label: 'Cloud & Infrastructure',
         icon: Cpu,
-        keywords: 'gpu h100 h200 cloud compute storage allocation capacity clusters',
+        keywords: 'cloud compute cpu ram storage connectivity allocation capacity clusters',
       },
     ],
   },
@@ -202,7 +196,7 @@ const SECONDARY_ROUTE_META: Record<string, { groupTitle: string; label: string; 
   adm_users: { groupId: 'security_admin', groupTitle: 'Security & Administration', label: 'User Management' },
   adm_roles: { groupId: 'security_admin', groupTitle: 'Security & Administration', label: 'Roles & Permissions' },
   adm_integrations: { groupId: 'security_admin', groupTitle: 'Security & Administration', label: 'Platform Integrations' },
-  portal: { groupId: 'infrastructure', groupTitle: 'Platform & Infrastructure', label: 'API Playground' },
+  portal: { groupId: 'business', groupTitle: 'Business & Commerce', label: 'Customer Portal Preview' },
 };
 
 export function findNavMeta(id: NavSection): { group: NavGroupConfig; item: NavItemConfig } | null {

@@ -128,9 +128,12 @@ export function seedDatabaseIfEmpty(db: Database.Database): void {
       `INSERT INTO products (
         id, name, category, billing_model, monthly_fee_usd, included_tokens, included_gpu_hours,
         overage_multiplier, discount_pct, description, status
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
-    for (const p of products) insertProduct.run(...p);
+    for (const p of products) {
+      const prodStatus = p[0] === 'prod_payg' ? 'non_orderable' : 'active';
+      insertProduct.run(...p, prodStatus);
+    }
 
     // 5. 8 Realistic Multi-Segment Customers (clearly marked is_demo = 1)
     const customers = [
@@ -220,9 +223,9 @@ export function seedDatabaseIfEmpty(db: Database.Database): void {
       `INSERT INTO api_keys (
         id, customer_id, name, key_prefix, key_hash, allowed_models_json, ip_allowlist_json,
         rpm_limit, tpm_limit, monthly_token_quota, monthly_spend_limit_usd, status, expires_at, last_used_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now', '+180 days'), datetime('now', '-2 hours'))`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'revoked', datetime('now', '+180 days'), datetime('now', '-2 hours'))`
     );
-    for (const k of demoKeys) insertKey.run(...k);
+    for (const k of demoKeys) insertKey.run(...k.slice(0, 11));
 
     // 6. GPU & Cloud Infrastructure Clusters
     const gpus = [

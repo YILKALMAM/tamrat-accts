@@ -30,7 +30,6 @@ import { PLATFORM_NAV_GROUPS, findNavMeta } from './config/navigation';
 import { AuthGate } from './components/AuthGate';
 import { ExecutiveDashboard } from './components/ExecutiveDashboard';
 import { CustomersModule } from './components/CustomersModule';
-import { ModelsProductsModule } from './components/ModelsProductsModule';
 import { KeysAndBillingModule } from './components/KeysAndBillingModule';
 import { ForecastingPricingModule } from './components/ForecastingPricingModule';
 import { ChurnFraudInfraModule } from './components/ChurnFraudInfraModule';
@@ -39,6 +38,8 @@ import { CustomerPortal } from './components/CustomerPortal';
 import { SecurityLayerModule } from './components/SecurityLayerModule';
 import { RagKnowledgeModule } from './components/RagKnowledgeModule';
 import { UnifiedAgentCenter, UNIFIED_AGENTS } from './components/UnifiedAgentCenter';
+import { FlaggedRegistrationsAdmin } from './components/FlaggedRegistrationsAdmin';
+import { AdminOrdersCatalog } from './components/AdminOrdersCatalog';
 
 interface NotificationItem {
   id: string;
@@ -63,7 +64,7 @@ export default function App() {
   const [customersSub, setCustomersSub] = useState<'directory' | 'support' | 'churn'>('directory');
   const [billingSub, setBillingSub] = useState<'billing' | 'subscriptions'>('billing');
   const [modelsSub, setModelsSub] = useState<'models' | 'gateway' | 'playground'>('models');
-  const [securitySub, setSecuritySub] = useState<'governance' | 'threats'>('governance');
+  const [securitySub, setSecuritySub] = useState<'governance' | 'threats' | 'registrations'>('governance');
   const [settingsSub, setSettingsSub] = useState<'general' | 'integrations'>('general');
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -147,12 +148,11 @@ export default function App() {
   }, []);
 
   const refreshChromeTelemetry = async () => {
-    const [maRes, fraudRes, supRes, adminRes, modelsRes, ragRes, billRes] = await Promise.all([
+    const [maRes, fraudRes, supRes, adminRes, ragRes, billRes] = await Promise.all([
       apiFetch('/multi-agent/overview').catch(() => null),
       apiFetch('/fraud/overview').catch(() => null),
       apiFetch('/support/overview').catch(() => null),
       apiFetch('/admin/overview').catch(() => null),
-      apiFetch('/models').catch(() => null),
       apiFetch('/rag/overview').catch(() => null),
       apiFetch('/billing/overview').catch(() => null),
     ]);
@@ -161,7 +161,7 @@ export default function App() {
     const openTickets = (supRes?.tickets || []).filter((t: any) => t.status !== 'resolved' && t.status !== 'closed').length;
     setBadgeCounts({ approvals: pendingApprovals, alerts: openAlerts, tickets: openTickets });
     if (adminRes?.notifications) setNotifications(adminRes.notifications);
-    if (modelsRes?.models) setSearchModels(modelsRes.models);
+    setSearchModels([]);
     if (ragRes?.documents) setSearchDocs(ragRes.documents);
     if (billRes?.invoices) setSearchTransactions(billRes.invoices);
   };
@@ -204,15 +204,16 @@ export default function App() {
     else if (id === 'overview_performance') setAnalyticsSub('performance');
 
     if (id === 'token_gateway' || id === 'token_consumption' || id === 'token_keys' || id === 'token_quotas' || id === 'token_rate_limits') {
-      setModelsSub('gateway');
-    } else if (id === 'portal' && user?.scope === 'internal') {
-      setModelsSub('playground');
+      setActiveNav('comm_products');
+      return;
     } else if (id === 'model_marketplace' || id === 'model_providers' || id === 'model_config' || id === 'model_performance' || id === 'model_routing') {
-      setModelsSub('models');
+      setActiveNav('infra_gpu');
+      return;
     }
 
     if (id === 'sec_threats') setSecuritySub('threats');
-    else if (id === 'sec_center' || id === 'sec_identity' || id === 'sec_mfa_rbac' || id === 'sec_tenant' || id === 'sec_audit') {
+    else if (id === 'sec_identity') setSecuritySub('registrations');
+    else if (id === 'sec_center' || id === 'sec_mfa_rbac' || id === 'sec_tenant' || id === 'sec_audit') {
       setSecuritySub('governance');
     }
 
@@ -336,10 +337,10 @@ export default function App() {
       searchBlob: `transaction invoice billing ${inv.invoice_number || ''} ${inv.organization_name || ''} ${inv.status || ''}`.toLowerCase(),
     }));
 
-    const combined = [...navEntries, ...agentEntries, ...customerEntries, ...modelEntries, ...docEntries, ...txEntries];
+    const combined = [...navEntries, ...agentEntries, ...customerEntries, ...docEntries, ...txEntries];
     if (!q) return [...navEntries.slice(0, 8), ...agentEntries.slice(0, 4)];
     return combined.filter((entry) => entry.searchBlob.includes(q)).slice(0, 18);
-  }, [searchQuery, previewCustomers, searchModels, searchDocs, searchTransactions]);
+  }, [searchQuery, previewCustomers, searchDocs, searchTransactions]);
 
   const unreadCount = useMemo(() => notifications.filter((n) => !n.is_read).length, [notifications]);
 
@@ -739,7 +740,7 @@ export default function App() {
                       { label: 'Run Central Orchestrator', icon: Network, nav: 'agent_orchestrator' as NavSection },
                       { label: 'Open AI Agent Center', icon: Bot, nav: 'agent_command' as NavSection },
                       { label: 'Upload RAG Document', icon: Upload, nav: 'know_rag' as NavSection },
-                      { label: 'Manage API Keys', icon: KeyRound, nav: 'token_keys' as NavSection },
+                      { label: 'Flagged Registrations', icon: Users, nav: 'sec_identity' as NavSection },
                       { label: 'Review Security Alerts', icon: ShieldAlert, nav: 'sec_center' as NavSection },
                       { label: 'Connect Google Docs', icon: FileText, nav: 'adm_integrations' as NavSection },
                     ].map((qa) => {
@@ -1003,50 +1004,18 @@ export default function App() {
             </div>
           )}
 
-          {activeNav === 'comm_products' && <ModelsProductsModule mode="products" />}
+          {activeNav === 'comm_products' && (
+            <AdminOrdersCatalog onChanged={refreshChromeTelemetry} />
+          )}
 
-          {/* D. PLATFORM & INFRASTRUCTURE */}
-          {(activeNav === 'model_marketplace' ||
-            activeNav === 'model_providers' ||
-            activeNav === 'model_config' ||
-            activeNav === 'model_performance' ||
-            activeNav === 'model_routing' ||
-            activeNav === 'token_gateway' ||
-            activeNav === 'token_consumption' ||
-            activeNav === 'token_keys' ||
-            activeNav === 'token_quotas' ||
-            activeNav === 'token_rate_limits' ||
-            (activeNav === 'portal' && user.scope === 'internal')) && (
-            <div className="space-y-3">
-              <div className="flex flex-wrap gap-1 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-1.5 w-fit">
-                {[
-                  { id: 'models', label: 'AI Models & Providers' },
-                  { id: 'gateway', label: 'Gateway, API Keys & Quotas' },
-                  { id: 'playground', label: 'API Playground' },
-                ].map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() => setModelsSub(t.id as any)}
-                    className={`px-3 py-1 rounded text-xs font-medium transition-colors ${
-                      modelsSub === t.id ? 'bg-[#2563EB] text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#123263]'
-                    }`}
-                  >
-                    {t.label}
-                  </button>
-                ))}
-              </div>
-              {modelsSub === 'models' && <ModelsProductsModule mode="models" subView={activeNav} />}
-              {modelsSub === 'gateway' && <KeysAndBillingModule mode="keys" subView={activeNav} />}
-              {modelsSub === 'playground' && (
-                <CustomerPortal
-                  customerId={portalPreviewId}
-                  isInternalPreview
-                  availableCustomers={previewCustomers}
-                  onChangePreviewCustomer={setPortalPreviewId}
-                  initialTab="playground"
-                />
-              )}
-            </div>
+          {activeNav === 'portal' && user.scope === 'internal' && (
+            <CustomerPortal
+              customerId={portalPreviewId}
+              isInternalPreview
+              availableCustomers={previewCustomers}
+              onChangePreviewCustomer={setPortalPreviewId}
+              initialTab="overview"
+            />
           )}
 
           {(activeNav === 'know_rag' ||
@@ -1080,6 +1049,7 @@ export default function App() {
               <div className="flex flex-wrap gap-1 bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-lg p-1.5 w-fit">
                 {[
                   { id: 'governance', label: 'IAM, MFA, RBAC & Audit Logs' },
+                  { id: 'registrations', label: 'Flagged Registrations' },
                   { id: 'threats', label: 'Fraud & Threat Monitoring' },
                 ].map((t) => (
                   <button
@@ -1095,6 +1065,8 @@ export default function App() {
               </div>
               {securitySub === 'threats' ? (
                 <ChurnFraudInfraModule mode="fraud" />
+              ) : securitySub === 'registrations' ? (
+                <FlaggedRegistrationsAdmin onReviewed={refreshChromeTelemetry} />
               ) : (
                 <SecurityLayerModule
                   initialTab={
@@ -1102,9 +1074,7 @@ export default function App() {
                       ? 'mfa'
                       : activeNav === 'sec_audit'
                         ? 'compliance'
-                        : activeNav === 'sec_identity'
-                          ? 'metering'
-                          : 'policies'
+                        : 'policies'
                   }
                 />
               )}
@@ -1186,8 +1156,6 @@ export default function App() {
                       } else if (entry.kind === 'agent') {
                         setSelectedAgentDeepLink(entry.id);
                         navigateTo('agent_command', true);
-                      } else if (entry.kind === 'model') {
-                        navigateTo('model_marketplace', true);
                       } else if (entry.kind === 'doc') {
                         navigateTo('know_rag', true);
                       } else if (entry.kind === 'tx') {

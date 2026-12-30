@@ -6,6 +6,8 @@ export interface AuthContext {
   sessionId: string;
   userId: string;
   email: string;
+  phone?: string | null;
+  preferredLanguage?: 'en' | 'am' | 'om';
   fullName: string;
   roleId: string;
   roleName: string;
@@ -42,7 +44,7 @@ export function createAuthMiddleware(db: Database.Database) {
     const sessionRow = db
       .prepare(
         `SELECT s.id as session_id, s.expires_at,
-                u.id as user_id, u.email, u.full_name, u.customer_id, u.org_id, u.status, u.mfa_enabled,
+                u.id as user_id, u.email, u.phone, u.preferred_language, u.full_name, u.customer_id, u.org_id, u.status, u.mfa_enabled,
                 r.id as role_id, r.name as role_name, r.scope,
                 COALESCE(ss.mfa_verified, 0) as mfa_verified,
                 COALESCE(um.enabled, 0) as totp_enabled
@@ -59,6 +61,8 @@ export function createAuthMiddleware(db: Database.Database) {
           expires_at: string;
           user_id: string;
           email: string;
+          phone: string | null;
+          preferred_language: 'en' | 'am' | 'om' | null;
           full_name: string;
           customer_id: string | null;
           org_id: string;
@@ -92,6 +96,11 @@ export function createAuthMiddleware(db: Database.Database) {
       sessionId: sessionRow.session_id,
       userId: sessionRow.user_id,
       email: sessionRow.email,
+      phone: sessionRow.phone ?? null,
+      preferredLanguage:
+        sessionRow.preferred_language === 'am' || sessionRow.preferred_language === 'om'
+          ? sessionRow.preferred_language
+          : 'en',
       fullName: sessionRow.full_name,
       roleId: sessionRow.role_id,
       roleName: sessionRow.role_name,

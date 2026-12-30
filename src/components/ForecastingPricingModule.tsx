@@ -40,9 +40,12 @@ export const ForecastingPricingModule: React.FC<ForecastingPricingModuleProps> =
   };
 
   const loadPricing = async () => {
-    const [pRes, mRes] = await Promise.all([apiFetch('/pricing/overview'), apiFetch('/models')]);
+    const [pRes, mRes] = await Promise.all([
+      apiFetch('/pricing/overview'),
+      apiFetch('/models').catch(() => ({ models: [] })),
+    ]);
     setPricingData(pRes);
-    setModels(mRes.models);
+    setModels(mRes.models || []);
   };
 
   useEffect(() => {

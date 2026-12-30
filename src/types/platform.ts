@@ -64,6 +64,8 @@ export type NavSection =
 export interface AuthUser {
   userId: string;
   email: string;
+  phone?: string | null;
+  preferredLanguage?: 'en' | 'am' | 'om';
   fullName: string;
   roleName: string;
   scope: 'internal' | 'customer';

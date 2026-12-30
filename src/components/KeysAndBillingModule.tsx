@@ -44,14 +44,14 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
 
   const load = async () => {
     const [kRes, cRes, mRes, bRes] = await Promise.all([
-      apiFetch('/keys'),
+      apiFetch('/keys').catch(() => ({ keys: [] })),
       apiFetch('/customers'),
-      apiFetch('/models'),
+      apiFetch('/models').catch(() => ({ models: [] })),
       apiFetch('/billing/overview'),
     ]);
-    setKeys(kRes.keys);
-    setCustomers(cRes.customers);
-    setModels(mRes.models);
+    setKeys(kRes.keys || []);
+    setCustomers(cRes.customers || []);
+    setModels(mRes.models || []);
     setBillingData(bRes);
   };
 

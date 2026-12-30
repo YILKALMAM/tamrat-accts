@@ -1,4 +1,4 @@
-import { Router, type Request, type Response } from 'express';
+import { Router, type NextFunction, type Request, type Response } from 'express';
 import type Database from 'better-sqlite3';
 import crypto from 'crypto';
 import {
@@ -87,6 +87,38 @@ import {
   formatEtb,
 } from '../services/agentReportingFramework';
 import { generateHardwareCapacityForecast } from '../services/hardwareCapacityPlanning';
+import {
+  RegistrationError,
+  defaultOtpDeliveryAdapter,
+  findUserByEmailOrPhone,
+  maskEmail,
+  maskPhone,
+  recordTenantViolation,
+  registerPendingCustomer,
+  resendCustomerOtp,
+  verifyCustomerOtp,
+  type OtpDeliveryAdapter,
+} from '../services/registrationVerification';
+import { getCustomerResourceDashboard } from '../services/customerResourceDashboard';
+import {
+  CommerceError,
+  cancelCustomerOrder,
+  createCustomerOrder,
+  createCustomerQuote,
+  getCatalogOverview,
+  listAdminOrdersQueue,
+  listCustomerCommerceRecords,
+  reviewAdminOrder,
+  updateAdminCapacityPool,
+  updateAdminPackagePricing,
+  type CoreResourceType,
+} from '../services/catalogOrders';
+import {
+  confirmSalesAgentOrder,
+  listAdminSalesHandovers,
+  listSalesAgentHistory,
+  runCustomerSalesAgent,
+} from '../services/salesAgent';
 
 function issueSession(
   db: Database.Database,
@@ -156,9 +188,45 @@ function verifyUserMfaCode(db: Database.Database, userId: string, candidateCode:
   return { ok: false };
 }
 
-export function createApiRouter(db: Database.Database): Router {
+export interface ApiRouterOptions {
+  otpDeliveryAdapter?: OtpDeliveryAdapter;
+}
+
+export function createApiRouter(db: Database.Database, options: ApiRouterOptions = {}): Router {
   const router = Router();
   const requireAuth = createAuthMiddleware(db);
+  const otpDeliveryAdapter = options.otpDeliveryAdapter ?? defaultOtpDeliveryAdapter;
+
+  // Legacy token / API-key endpoints are disabled by default (HTTP 410 Gone) without deleting history.
+  const legacyTokenApiDisabled = (_req: Request, res: Response, next: NextFunction): void => {
+    if (process.env.ENABLE_LEGACY_TOKEN_API === 'true') {
+      next();
+      return;
+    }
+    res.status(410).json({
+      error:
+        'This legacy token or API-key endpoint has been permanently disabled. AACTS AI Solutions sells CPU, RAM, storage, and connectivity packages.',
+      code: 'LEGACY_TOKEN_API_DISABLED',
+    });
+  };
+
+  const rejectCrossTenant = (
+    req: Request,
+    res: Response,
+    resourceType: string,
+    requestedId: string | null | undefined,
+    action: string
+  ): void => {
+    recordTenantViolation(db, {
+      auth: req.auth!,
+      requestedCustomerId: requestedId ?? null,
+      resourceType,
+      resourceId: requestedId ?? null,
+      action,
+      ipAddress: getClientIp(req),
+    });
+    res.status(404).json({ error: 'Resource not found.' });
+  };
 
   // =========================================================================
   // 1. AUTHENTICATION & BOOTSTRAP (Passwordless Admin Access + Customer Auth)
@@ -352,21 +420,14 @@ export function createApiRouter(db: Database.Database): Router {
   });
 
   router.post('/auth/login', (req: Request, res: Response) => {
-    const { email, password } = req.body ?? {};
-    if (!email) {
-      res.status(400).json({ error: 'Email is required.' });
+    const { email, emailOrPhone, password } = req.body ?? {};
+    const identifier = String(emailOrPhone || email || '').trim();
+    if (!identifier) {
+      res.status(400).json({ error: 'Email or phone number is required.' });
       return;
     }
 
-    const cleanEmail = String(email).trim().toLowerCase();
-
-    const userRow = db
-      .prepare(
-        `SELECT u.*, r.name as role_name, r.scope
-         FROM users u JOIN roles r ON r.id = u.role_id
-         WHERE lower(u.email) = ?`
-      )
-      .get(cleanEmail) as any;
+    const userRow = findUserByEmailOrPhone(db, identifier);
 
     if (!userRow) {
       res.status(401).json({ error: 'Invalid credentials.' });
@@ -382,6 +443,32 @@ export function createApiRouter(db: Database.Database): Router {
     if (userRow.role_name !== 'Super Administrator') {
       if (!password || !verifyPassword(String(password), userRow.password_hash)) {
         res.status(401).json({ error: 'Invalid credentials.' });
+        return;
+      }
+    }
+
+    // Block unverified or fraud-flagged customer accounts from signing in
+    if (userRow.scope === 'customer') {
+      const verificationStatus = userRow.account_verification_status || 'verified';
+      const channel = userRow.verification_channel === 'phone' && userRow.phone ? 'phone' : 'email';
+      const destinationMasked =
+        channel === 'phone' ? maskPhone(String(userRow.phone || '')) : maskEmail(String(userRow.email || ''));
+      if (verificationStatus === 'pending') {
+        res.status(403).json({
+          error: 'Please verify your email or phone before signing in.',
+          verificationRequired: true,
+          channel,
+          destinationMasked,
+          emailOrPhone: channel === 'phone' ? userRow.phone : userRow.email,
+        });
+        return;
+      }
+      if (verificationStatus === 'flagged') {
+        res.status(403).json({
+          error: 'Your account is pending security review by our team before sign-in is enabled.',
+          verificationRequired: false,
+          securityReviewRequired: true,
+        });
         return;
       }
     }
@@ -448,6 +535,8 @@ export function createApiRouter(db: Database.Database): Router {
         roleName: userRow.role_name,
         scope: userRow.scope,
         customerId: userRow.customer_id,
+        phone: userRow.phone ?? null,
+        preferredLanguage: userRow.preferred_language || 'en',
         mfaEnabled,
         mfaVerified,
       },
@@ -527,85 +616,84 @@ export function createApiRouter(db: Database.Database): Router {
     });
   });
 
-  router.post('/auth/register-customer', (req: Request, res: Response) => {
-    const { organizationName, industry, country, fullName, email, password } = req.body ?? {};
-    if (!organizationName || !fullName || !email || !password || String(password).length < 8) {
-      res.status(400).json({
-        error: 'Organization name, contact name, email, and password (min 8 chars) are required.',
-      });
-      return;
-    }
-
-    const cleanEmail = String(email).trim().toLowerCase();
-    const existing = db.prepare('SELECT id FROM users WHERE lower(email) = ?').get(cleanEmail);
-    if (existing) {
-      res.status(409).json({ error: 'An account with this email already exists.' });
-      return;
-    }
-
-    const customerId = createId('cust');
-    const userId = createId('usr');
-    const pwHash = hashPassword(String(password));
-
-    const tx = db.transaction(() => {
-      db.prepare(
-        `INSERT INTO customers (
-          id, org_id, organization_name, category, industry, country, contact_name, contact_email,
-          account_manager, status, currency, tax_rate_pct, contract_value_usd, is_demo
-        ) VALUES (?, 'org_stratum', ?, 'SME', ?, ?, ?, ?, 'Self-Service Onboarding', 'active', 'ETB', 15.0, 0.0, 0)`
-      ).run(
-        customerId,
-        String(organizationName).trim(),
-        String(industry || 'Technology').trim(),
-        String(country || 'Ethiopia').trim(),
-        String(fullName).trim(),
-        cleanEmail
+  router.post('/auth/register-customer', async (req: Request, res: Response) => {
+    const {
+      organizationName,
+      industry,
+      country,
+      fullName,
+      email,
+      phone,
+      password,
+      preferredLanguage,
+      verificationChannel,
+    } = req.body ?? {};
+    try {
+      const result = await registerPendingCustomer(
+        db,
+        {
+          organizationName,
+          industry,
+          country,
+          fullName,
+          email,
+          phone,
+          password,
+          preferredLanguage,
+          verificationChannel,
+          ipAddress: getClientIp(req),
+        },
+        otpDeliveryAdapter
       );
+      res.status(201).json(result);
+    } catch (err: any) {
+      if (err instanceof RegistrationError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.extra || {}) });
+        return;
+      }
+      res.status(500).json({ error: 'Registration could not be completed. Please try again.' });
+    }
+  });
 
-      db.prepare(
-        `INSERT INTO customer_wallets (customer_id, prepaid_balance_usd, reserved_credits_usd, credit_limit_usd, auto_topup_enabled)
-         VALUES (?, 100.0, 0.0, 5000.0, 0)`
-      ).run(customerId);
-
-      db.prepare(
-        `INSERT INTO credit_transactions (id, customer_id, tx_type, amount_usd, balance_after_usd, description)
-         VALUES (?, ?, 'promo_credit', 100.0, 100.0, 'Welcome sandbox credit allocation')`
-      ).run(createId('ctx'), customerId);
-
-      db.prepare(
-        `INSERT INTO subscriptions (id, customer_id, product_id, billing_cycle, monthly_recurring_usd, committed_tokens, committed_gpu_hours, status, started_at, renews_at)
-         VALUES (?, ?, 'prod_payg', 'payg', 0, 0, 0, 'active', date('now'), date('now', '+30 days'))`
-      ).run(createId('sub'), customerId);
-
-      db.prepare(
-        `INSERT INTO users (id, org_id, customer_id, email, full_name, role_id, password_hash, mfa_enabled, status)
-         VALUES (?, 'org_stratum', ?, ?, ?, 'role_cust_admin', ?, 0, 'active')`
-      ).run(userId, customerId, cleanEmail, String(fullName).trim(), pwHash);
-
-      recordAuditEvent(db, {
-        actorUserId: userId,
-        actorEmail: cleanEmail,
-        actorRole: 'Customer Administrator',
-        action: 'CUSTOMER_SELF_REGISTERED',
-        resourceType: 'customer',
-        resourceId: customerId,
-        details: { organizationName },
+  router.post('/auth/verify-otp', (req: Request, res: Response) => {
+    const { emailOrPhone, email, phone, channel, code } = req.body ?? {};
+    try {
+      const result = verifyCustomerOtp(db, {
+        emailOrPhone: String(emailOrPhone || email || phone || '').trim(),
+        channel: channel ? String(channel) : undefined,
+        code: String(code || ''),
+        ipAddress: getClientIp(req),
       });
-    });
+      res.json(result);
+    } catch (err: any) {
+      if (err instanceof RegistrationError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.extra || {}) });
+        return;
+      }
+      res.status(500).json({ error: 'Verification failed. Please try again.' });
+    }
+  });
 
-    tx();
-    const token = issueSession(db, userId);
-    res.status(201).json({
-      token,
-      user: {
-        userId,
-        email: cleanEmail,
-        fullName: String(fullName).trim(),
-        roleName: 'Customer Administrator',
-        scope: 'customer',
-        customerId,
-      },
-    });
+  router.post('/auth/resend-otp', async (req: Request, res: Response) => {
+    const { emailOrPhone, email, phone, channel } = req.body ?? {};
+    try {
+      const result = await resendCustomerOtp(
+        db,
+        {
+          emailOrPhone: String(emailOrPhone || email || phone || '').trim(),
+          channel: channel ? String(channel) : undefined,
+          ipAddress: getClientIp(req),
+        },
+        otpDeliveryAdapter
+      );
+      res.json(result);
+    } catch (err: any) {
+      if (err instanceof RegistrationError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.extra || {}) });
+        return;
+      }
+      res.status(500).json({ error: 'Unable to resend verification code right now.' });
+    }
   });
 
   router.get('/auth/me', requireAuth, (req: Request, res: Response) => {
@@ -1162,7 +1250,7 @@ export function createApiRouter(db: Database.Database): Router {
   // =========================================================================
   // 4. AI PROVIDERS, MODELS, PRODUCTS & DYNAMIC PRICING ENGINE
   // =========================================================================
-  router.get('/models', requireAuth, (_req: Request, res: Response) => {
+  router.get('/models', legacyTokenApiDisabled, requireAuth, (_req: Request, res: Response) => {
     const providers = db.prepare('SELECT * FROM ai_providers ORDER BY name').all();
     const models = db
       .prepare(
@@ -1182,7 +1270,7 @@ export function createApiRouter(db: Database.Database): Router {
     res.json({ providers, models });
   });
 
-  router.post('/models', requireAuth, requireInternal, (req: Request, res: Response) => {
+  router.post('/models', legacyTokenApiDisabled, requireAuth, requireInternal, (req: Request, res: Response) => {
     const {
       providerId,
       name,
@@ -1235,7 +1323,7 @@ export function createApiRouter(db: Database.Database): Router {
     res.status(201).json({ model: db.prepare('SELECT * FROM ai_models WHERE id = ?').get(id) });
   });
 
-  router.patch('/models/:id', requireAuth, requireInternal, (req: Request, res: Response) => {
+  router.patch('/models/:id', legacyTokenApiDisabled, requireAuth, requireInternal, (req: Request, res: Response) => {
     const { wholesaleInputPer1M, wholesaleOutputPer1M, status } = req.body ?? {};
     const existing = db.prepare('SELECT * FROM ai_models WHERE id = ?').get(req.params.id) as any;
     if (!existing) {
@@ -1515,10 +1603,10 @@ export function createApiRouter(db: Database.Database): Router {
   // =========================================================================
   // 5. MODULE 7: API TOKEN & KEY MANAGEMENT + USAGE INGESTION + PLAYGROUND
   // =========================================================================
-  router.get('/keys', requireAuth, (req: Request, res: Response) => {
+  router.get('/keys', legacyTokenApiDisabled, requireAuth, (req: Request, res: Response) => {
     const scopedId = resolveScopedCustomerId(req, req.query.customerId ? String(req.query.customerId) : undefined);
     if (scopedId === '__FORBIDDEN__') {
-      res.status(403).json({ error: 'Cross-tenant API key access denied.' });
+      rejectCrossTenant(req, res, 'api_key', String(req.query.customerId || ''), 'GET /keys');
       return;
     }
 
@@ -1542,12 +1630,12 @@ export function createApiRouter(db: Database.Database): Router {
     res.json({ keys });
   });
 
-  router.post('/keys', requireAuth, (req: Request, res: Response) => {
+  router.post('/keys', legacyTokenApiDisabled, requireAuth, (req: Request, res: Response) => {
     const { customerId, name, allowedModels, ipAllowlist, rpmLimit, tpmLimit, monthlyTokenQuota, monthlySpendLimitUsd } =
       req.body ?? {};
     const scopedId = resolveScopedCustomerId(req, customerId);
     if (scopedId === '__FORBIDDEN__' || !scopedId) {
-      res.status(403).json({ error: 'Valid authorized customer tenant required.' });
+      rejectCrossTenant(req, res, 'api_key', customerId ? String(customerId) : null, 'POST /keys');
       return;
     }
 
@@ -1592,14 +1680,14 @@ export function createApiRouter(db: Database.Database): Router {
     });
   });
 
-  router.post('/keys/:id/rotate', requireAuth, (req: Request, res: Response) => {
+  router.post('/keys/:id/rotate', legacyTokenApiDisabled, requireAuth, (req: Request, res: Response) => {
     const keyRow = db.prepare('SELECT * FROM api_keys WHERE id = ?').get(req.params.id) as any;
     if (!keyRow) {
       res.status(404).json({ error: 'API key not found' });
       return;
     }
     if (req.auth!.scope === 'customer' && keyRow.customer_id !== req.auth!.customerId) {
-      res.status(403).json({ error: 'Cannot rotate another tenant API key.' });
+      rejectCrossTenant(req, res, 'api_key', keyRow.id, 'POST /keys/:id/rotate');
       return;
     }
 
@@ -1623,14 +1711,14 @@ export function createApiRouter(db: Database.Database): Router {
     res.json({ id: keyRow.id, keyPrefix: prefix, plaintextKeyOnce: rawKey });
   });
 
-  router.patch('/keys/:id', requireAuth, (req: Request, res: Response) => {
+  router.patch('/keys/:id', legacyTokenApiDisabled, requireAuth, (req: Request, res: Response) => {
     const keyRow = db.prepare('SELECT * FROM api_keys WHERE id = ?').get(req.params.id) as any;
     if (!keyRow) {
       res.status(404).json({ error: 'API key not found' });
       return;
     }
     if (req.auth!.scope === 'customer' && keyRow.customer_id !== req.auth!.customerId) {
-      res.status(403).json({ error: 'Cross-tenant access denied.' });
+      rejectCrossTenant(req, res, 'api_key', keyRow.id, 'PATCH /keys/:id');
       return;
     }
 
@@ -1659,12 +1747,12 @@ export function createApiRouter(db: Database.Database): Router {
   });
 
   // Idempotent Metered Usage Ingestion
-  router.post('/usage/ingest', requireAuth, (req: Request, res: Response) => {
+  router.post('/usage/ingest', legacyTokenApiDisabled, requireAuth, (req: Request, res: Response) => {
     const { idempotencyKey, customerId, apiKeyId, modelId, inputTokens, outputTokens, cachedTokens, sourceIp, countryCode } =
       req.body ?? {};
     const scopedId = resolveScopedCustomerId(req, customerId);
     if (scopedId === '__FORBIDDEN__' || !scopedId) {
-      res.status(403).json({ error: 'Unauthorized customer tenant.' });
+      rejectCrossTenant(req, res, 'usage_event', customerId ? String(customerId) : null, 'POST /usage/ingest');
       return;
     }
 
@@ -1699,7 +1787,7 @@ export function createApiRouter(db: Database.Database): Router {
   });
 
   // Live Testing Playground (protected by Security Layer + optional RAG grounding + failover control)
-  router.post('/gateway/playground', requireAuth, async (req: Request, res: Response) => {
+  router.post('/gateway/playground', legacyTokenApiDisabled, requireAuth, async (req: Request, res: Response) => {
     const { customerId, modelId, prompt, systemPrompt, useRag, sourceScope, simulatePrimaryFailure } = req.body ?? {};
     if (!prompt) {
       res.status(400).json({ error: 'Prompt is required.' });
@@ -1780,7 +1868,7 @@ export function createApiRouter(db: Database.Database): Router {
   router.get('/billing/overview', requireAuth, (req: Request, res: Response) => {
     const scopedId = resolveScopedCustomerId(req, req.query.customerId ? String(req.query.customerId) : undefined);
     if (scopedId === '__FORBIDDEN__') {
-      res.status(403).json({ error: 'Cross-tenant billing access denied.' });
+      rejectCrossTenant(req, res, 'billing', String(req.query.customerId || ''), 'GET /billing/overview');
       return;
     }
 
@@ -1845,7 +1933,7 @@ export function createApiRouter(db: Database.Database): Router {
       return;
     }
     if (req.auth!.scope === 'customer' && receipt.invoice.customer_id !== req.auth!.customerId) {
-      res.status(403).json({ error: 'Cannot view another tenant invoice.' });
+      rejectCrossTenant(req, res, 'invoice', receipt.invoice.id, 'GET /billing/invoices/:id');
       return;
     }
     res.json({ receipt });
@@ -1860,7 +1948,7 @@ export function createApiRouter(db: Database.Database): Router {
       return;
     }
     if (req.auth!.scope === 'customer' && inv.customer_id !== req.auth!.customerId) {
-      res.status(403).json({ error: 'Cannot email another tenant invoice.' });
+      rejectCrossTenant(req, res, 'invoice', inv.id, 'POST /billing/invoices/:id/email');
       return;
     }
     const { to, cc, subject, message } = req.body ?? {};
@@ -1888,7 +1976,7 @@ export function createApiRouter(db: Database.Database): Router {
       return;
     }
     if (req.auth!.scope === 'customer' && inv.customer_id !== req.auth!.customerId) {
-      res.status(403).json({ error: 'Cannot pay another tenant invoice.' });
+      rejectCrossTenant(req, res, 'invoice', inv.id, 'POST /billing/invoices/:id/pay');
       return;
     }
 
@@ -1918,11 +2006,11 @@ export function createApiRouter(db: Database.Database): Router {
     res.json({ ok: true, invoice: db.prepare('SELECT * FROM invoices WHERE id = ?').get(inv.id) });
   });
 
-  router.post('/billing/credits/purchase', requireAuth, (req: Request, res: Response) => {
+  router.post('/billing/credits/purchase', legacyTokenApiDisabled, requireAuth, (req: Request, res: Response) => {
     const { customerId, amountUsd, description } = req.body ?? {};
     const scopedId = resolveScopedCustomerId(req, customerId);
     if (scopedId === '__FORBIDDEN__' || !scopedId) {
-      res.status(403).json({ error: 'Unauthorized customer tenant.' });
+      rejectCrossTenant(req, res, 'wallet', customerId ? String(customerId) : null, 'POST /billing/credits/purchase');
       return;
     }
 
@@ -1961,7 +2049,7 @@ export function createApiRouter(db: Database.Database): Router {
     const { customerId, productId, billingCycle } = req.body ?? {};
     const scopedId = resolveScopedCustomerId(req, customerId);
     if (scopedId === '__FORBIDDEN__' || !scopedId) {
-      res.status(403).json({ error: 'Unauthorized customer tenant.' });
+      rejectCrossTenant(req, res, 'subscription', customerId ? String(customerId) : null, 'POST /subscriptions/change');
       return;
     }
 
@@ -2495,7 +2583,7 @@ export function createApiRouter(db: Database.Database): Router {
 
     const scopedId = resolveScopedCustomerId(req, customerId);
     if (scopedId === '__FORBIDDEN__') {
-      res.status(403).json({ error: 'Tenant isolation violation: cannot query another organization account.' });
+      rejectCrossTenant(req, res, 'support_agent', customerId ? String(customerId) : null, 'POST /agents/support');
       return;
     }
 
@@ -2671,7 +2759,7 @@ export function createApiRouter(db: Database.Database): Router {
   router.get('/support/overview', requireAuth, (req: Request, res: Response) => {
     const scopedId = resolveScopedCustomerId(req, req.query.customerId ? String(req.query.customerId) : undefined);
     if (scopedId === '__FORBIDDEN__') {
-      res.status(403).json({ error: 'Cross-tenant ticket access denied.' });
+      rejectCrossTenant(req, res, 'support_ticket', String(req.query.customerId || ''), 'GET /support/overview');
       return;
     }
 
@@ -2694,7 +2782,7 @@ export function createApiRouter(db: Database.Database): Router {
     const { customerId, subject, category, priority, description } = req.body ?? {};
     const scopedId = resolveScopedCustomerId(req, customerId);
     if (scopedId === '__FORBIDDEN__' || !scopedId) {
-      res.status(403).json({ error: 'Valid customer tenant required.' });
+      rejectCrossTenant(req, res, 'support_ticket', customerId ? String(customerId) : null, 'POST /support/tickets');
       return;
     }
     if (!subject || !description) {
@@ -2726,7 +2814,7 @@ export function createApiRouter(db: Database.Database): Router {
   router.get('/portal/overview', requireAuth, (req: Request, res: Response) => {
     const scopedId = resolveScopedCustomerId(req, req.query.customerId ? String(req.query.customerId) : undefined);
     if (scopedId === '__FORBIDDEN__' || !scopedId) {
-      res.status(403).json({ error: 'Tenant isolation check failed or no customer selected.' });
+      rejectCrossTenant(req, res, 'portal', String(req.query.customerId || ''), 'GET /portal/overview');
       return;
     }
 
@@ -2784,6 +2872,369 @@ export function createApiRouter(db: Database.Database): Router {
       tickets,
     });
   });
+
+  // Phase 2: Dedicated tenant-isolated CPU/RAM/Storage/Connectivity resource dashboard
+  router.get('/portal/resources', requireAuth, (req: Request, res: Response) => {
+    const requestedCustomerId = req.query.customerId ? String(req.query.customerId) : undefined;
+    const scopedId = resolveScopedCustomerId(req, requestedCustomerId);
+    if (scopedId === '__FORBIDDEN__' || !scopedId) {
+      rejectCrossTenant(req, res, 'portal_resources', requestedCustomerId || '', 'GET /portal/resources');
+      return;
+    }
+
+    const daysParam = req.query.days ? Number(req.query.days) : 30;
+    const todayParam =
+      req.auth?.scope === 'internal' && typeof req.query.asOfDate === 'string'
+        ? req.query.asOfDate
+        : undefined;
+
+    const payload = getCustomerResourceDashboard(db, scopedId, {
+      windowDays: Number.isFinite(daysParam) ? daysParam : 30,
+      todayIso: todayParam,
+    });
+
+    if (!payload) {
+      res.status(404).json({ error: 'Resource not found.' });
+      return;
+    }
+
+    res.json(payload);
+  });
+
+  // =========================================================================
+  // PHASE 3: CATALOG, EXPIRING QUOTES, IDEMPOTENT ORDERS & ATOMIC RESERVATIONS
+  // =========================================================================
+  const ORDER_APPROVAL_ROLES = [
+    'Super Administrator',
+    'Chief Executive Officer',
+    'Chief Financial Officer',
+    'Commercial Manager',
+    'Infrastructure Administrator',
+  ];
+
+  router.get('/catalog', requireAuth, (_req: Request, res: Response) => {
+    try {
+      res.json(getCatalogOverview(db));
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message || 'Unable to load service catalog.' });
+    }
+  });
+
+  router.get('/commerce/overview', requireAuth, (req: Request, res: Response) => {
+    const requestedCustomerId = req.query.customerId ? String(req.query.customerId) : undefined;
+    const scopedId = resolveScopedCustomerId(req, requestedCustomerId);
+    if (scopedId === '__FORBIDDEN__' || !scopedId) {
+      rejectCrossTenant(req, res, 'commerce_overview', requestedCustomerId || '', 'GET /commerce/overview');
+      return;
+    }
+
+    res.json(listCustomerCommerceRecords(db, scopedId));
+  });
+
+  router.post('/quotes', requireAuth, (req: Request, res: Response) => {
+    const requestedCustomerId = req.body?.customerId ? String(req.body.customerId) : undefined;
+    const scopedId = resolveScopedCustomerId(req, requestedCustomerId);
+    if (scopedId === '__FORBIDDEN__' || !scopedId) {
+      rejectCrossTenant(req, res, 'quote', requestedCustomerId || '', 'POST /quotes');
+      return;
+    }
+
+    try {
+      // Price, VAT, and capacity are NEVER accepted from client body
+      const quote = createCustomerQuote(db, {
+        customerId: scopedId,
+        productId: String(req.body?.productId || ''),
+        quantity: Number(req.body?.quantity || 1),
+        billingCycle: req.body?.billingCycle === 'annual' ? 'annual' : 'monthly',
+        notes: req.body?.notes ? String(req.body.notes) : undefined,
+        auth: req.auth!,
+        ipAddress: getClientIp(req),
+      });
+      res.status(201).json({ quote });
+    } catch (err: any) {
+      if (err instanceof CommerceError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.details || {}) });
+        return;
+      }
+      res.status(500).json({ error: 'Unable to create quote.' });
+    }
+  });
+
+  router.post('/orders', requireAuth, (req: Request, res: Response) => {
+    const requestedCustomerId = req.body?.customerId ? String(req.body.customerId) : undefined;
+    const scopedId = resolveScopedCustomerId(req, requestedCustomerId);
+    if (scopedId === '__FORBIDDEN__' || !scopedId) {
+      rejectCrossTenant(req, res, 'order', requestedCustomerId || '', 'POST /orders');
+      return;
+    }
+
+    try {
+      // Server ALWAYS recalculates prices, 15% VAT, and atomic capacity reservations
+      const headerIdem = req.headers['idempotency-key'];
+      const idempotencyKey = String(
+        req.body?.idempotencyKey || (typeof headerIdem === 'string' ? headerIdem : '')
+      ).trim();
+
+      const result = createCustomerOrder(db, {
+        customerId: scopedId,
+        quoteId: req.body?.quoteId ? String(req.body.quoteId) : undefined,
+        productId: req.body?.productId ? String(req.body.productId) : undefined,
+        quantity: req.body?.quantity !== undefined ? Number(req.body.quantity) : undefined,
+        billingCycle: req.body?.billingCycle === 'annual' ? 'annual' : 'monthly',
+        idempotencyKey,
+        auth: req.auth!,
+        ipAddress: getClientIp(req),
+      });
+
+      res.status(result.duplicate ? 200 : 201).json(result);
+    } catch (err: any) {
+      if (err instanceof CommerceError) {
+        if (err.code === 'QUOTE_NOT_FOUND' && req.body?.quoteId) {
+          rejectCrossTenant(req, res, 'quote', String(req.body.quoteId), 'POST /orders (quoteId)');
+          return;
+        }
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.details || {}) });
+        return;
+      }
+      res.status(500).json({ error: 'Unable to submit order.' });
+    }
+  });
+
+  router.post('/orders/:orderId/cancel', requireAuth, (req: Request, res: Response) => {
+    const orderId = String(req.params.orderId || '');
+    const orderRow = db.prepare('SELECT customer_id FROM orders WHERE id = ?').get(orderId) as
+      | { customer_id: string }
+      | undefined;
+
+    if (!orderRow) {
+      res.status(404).json({ error: 'Resource not found.' });
+      return;
+    }
+
+    const scopedId = resolveScopedCustomerId(req, orderRow.customer_id);
+    if (scopedId === '__FORBIDDEN__' || !scopedId) {
+      rejectCrossTenant(req, res, 'order', orderId, 'POST /orders/:orderId/cancel');
+      return;
+    }
+
+    try {
+      const result = cancelCustomerOrder(db, {
+        orderId,
+        customerId: orderRow.customer_id,
+        reason: req.body?.reason ? String(req.body.reason) : undefined,
+        auth: req.auth!,
+        ipAddress: getClientIp(req),
+      });
+      res.json(result);
+    } catch (err: any) {
+      if (err instanceof CommerceError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.details || {}) });
+        return;
+      }
+      res.status(500).json({ error: 'Unable to cancel order.' });
+    }
+  });
+
+  router.get(
+    '/admin/orders',
+    requireAuth,
+    requireRoles(ORDER_APPROVAL_ROLES),
+    (req: Request, res: Response) => {
+      const status = String(req.query.status || 'pending_approval');
+      res.json(listAdminOrdersQueue(db, status));
+    }
+  );
+
+  router.post(
+    '/admin/orders/:orderId/review',
+    requireAuth,
+    requireRoles(ORDER_APPROVAL_ROLES),
+    (req: Request, res: Response) => {
+      const decision = String(req.body?.decision || '').trim().toLowerCase();
+      if (decision !== 'approve' && decision !== 'reject') {
+        res.status(400).json({ error: "Decision must be 'approve' or 'reject'." });
+        return;
+      }
+      try {
+        const result = reviewAdminOrder(db, {
+          orderId: String(req.params.orderId || ''),
+          decision: decision as 'approve' | 'reject',
+          notes: req.body?.notes ? String(req.body.notes) : undefined,
+          acceptRecalculatedPrice: Boolean(req.body?.acceptRecalculatedPrice),
+          auth: req.auth!,
+          ipAddress: getClientIp(req),
+        });
+        res.json({ ok: true, ...result });
+      } catch (err: any) {
+        if (err instanceof CommerceError) {
+          res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.details || {}) });
+          return;
+        }
+        res.status(500).json({ error: 'Unable to review order.' });
+      }
+    }
+  );
+
+  router.patch(
+    '/admin/catalog/packages/:productId',
+    requireAuth,
+    requireRoles(ORDER_APPROVAL_ROLES),
+    (req: Request, res: Response) => {
+      try {
+        const updated = updateAdminPackagePricing(db, {
+          productId: String(req.params.productId || ''),
+          unitPriceEtb: req.body?.unitPriceEtb,
+          vatRatePct: req.body?.vatRatePct,
+          isOrderable: req.body?.isOrderable,
+          cpuCores: req.body?.cpuCores,
+          ramGb: req.body?.ramGb,
+          storageTb: req.body?.storageTb,
+          connectivityMbps: req.body?.connectivityMbps,
+          auth: req.auth!,
+          ipAddress: getClientIp(req),
+        });
+        res.json({ ok: true, package: updated });
+      } catch (err: any) {
+        if (err instanceof CommerceError) {
+          res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.details || {}) });
+          return;
+        }
+        res.status(500).json({ error: 'Unable to update package pricing.' });
+      }
+    }
+  );
+
+  router.patch(
+    '/admin/catalog/pools/:resourceType',
+    requireAuth,
+    requireRoles(ORDER_APPROVAL_ROLES),
+    (req: Request, res: Response) => {
+      const rType = String(req.params.resourceType || '').toLowerCase() as CoreResourceType;
+      if (!['cpu', 'ram', 'storage', 'connectivity'].includes(rType)) {
+        res.status(400).json({ error: 'Invalid resource type.' });
+        return;
+      }
+      try {
+        const pool = updateAdminCapacityPool(db, {
+          resourceType: rType,
+          totalCapacity: Number(req.body?.totalCapacity),
+          auth: req.auth!,
+          ipAddress: getClientIp(req),
+        });
+        res.json({ ok: true, pool });
+      } catch (err: any) {
+        if (err instanceof CommerceError) {
+          res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.details || {}) });
+          return;
+        }
+        res.status(500).json({ error: 'Unable to update capacity pool.' });
+      }
+    }
+  );
+
+  // =========================================================================
+  // 12B. PHASE 4: MULTILINGUAL SALES AGENT (VIA EXISTING ORCHESTRATOR)
+  // =========================================================================
+  router.get('/sales-agent/history', requireAuth, (req: Request, res: Response) => {
+    const requestedCustomerId = req.query.customerId ? String(req.query.customerId) : undefined;
+    const scopedId = resolveScopedCustomerId(req, requestedCustomerId);
+    if (scopedId === '__FORBIDDEN__' || !scopedId) {
+      rejectCrossTenant(req, res, 'sales_agent_history', requestedCustomerId || '', 'GET /sales-agent/history');
+      return;
+    }
+    res.json(listSalesAgentHistory(db, scopedId));
+  });
+
+  router.post('/sales-agent/chat', requireAuth, async (req: Request, res: Response) => {
+    const requestedCustomerId = req.body?.customerId ? String(req.body.customerId) : undefined;
+    const scopedId = resolveScopedCustomerId(req, requestedCustomerId);
+    if (scopedId === '__FORBIDDEN__' || !scopedId) {
+      rejectCrossTenant(req, res, 'sales_agent', requestedCustomerId || '', 'POST /sales-agent/chat');
+      return;
+    }
+    const message = String(req.body?.message || '').trim();
+    if (!message) {
+      res.status(400).json({ error: 'Please enter a message for the Sales Agent.' });
+      return;
+    }
+
+    try {
+      const cust = db
+        .prepare('SELECT preferred_language FROM customers WHERE id = ?')
+        .get(scopedId) as { preferred_language?: string } | undefined;
+
+      const reply = await runCustomerSalesAgent(db, {
+        customerId: scopedId,
+        message,
+        preferredLanguage: req.body?.language ? String(req.body.language) : cust?.preferred_language,
+        sessionId: req.body?.sessionId ? String(req.body.sessionId) : undefined,
+        autoDraftQuote: Boolean(req.body?.autoDraftQuote),
+        requestedQuantity: req.body?.quantity !== undefined ? Number(req.body.quantity) : undefined,
+        requestedBillingCycle: req.body?.billingCycle === 'annual' ? 'annual' : undefined,
+        simulateLlmFailure: Boolean(req.body?.simulateLlmFailure),
+        auth: req.auth!,
+        ipAddress: getClientIp(req),
+      });
+      res.json(reply);
+    } catch (err: any) {
+      if (err instanceof CommerceError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.details || {}) });
+        return;
+      }
+      res.status(500).json({ error: 'Sales Agent is temporarily unavailable. Your request can still be placed via Catalog & Orders.' });
+    }
+  });
+
+  router.post('/sales-agent/confirm-order', requireAuth, (req: Request, res: Response) => {
+    const requestedCustomerId = req.body?.customerId ? String(req.body.customerId) : undefined;
+    const scopedId = resolveScopedCustomerId(req, requestedCustomerId);
+    if (scopedId === '__FORBIDDEN__' || !scopedId) {
+      rejectCrossTenant(req, res, 'order', requestedCustomerId || '', 'POST /sales-agent/confirm-order');
+      return;
+    }
+
+    const quoteId = String(req.body?.quoteId || '').trim();
+    if (!quoteId) {
+      res.status(400).json({ error: 'quoteId is required to confirm a drafted order.' });
+      return;
+    }
+
+    const headerIdem = req.headers['idempotency-key'];
+    const idempotencyKey = String(
+      req.body?.idempotencyKey || (typeof headerIdem === 'string' ? headerIdem : '')
+    ).trim();
+
+    try {
+      const result = confirmSalesAgentOrder(db, {
+        customerId: scopedId,
+        quoteId,
+        confirmed: req.body?.confirmed === true,
+        idempotencyKey,
+        auth: req.auth!,
+        ipAddress: getClientIp(req),
+      });
+      res.status(result.duplicate ? 200 : 201).json(result);
+    } catch (err: any) {
+      if (err instanceof CommerceError) {
+        if (err.code === 'QUOTE_NOT_FOUND') {
+          rejectCrossTenant(req, res, 'quote', quoteId, 'POST /sales-agent/confirm-order (quoteId)');
+          return;
+        }
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.details || {}) });
+        return;
+      }
+      res.status(500).json({ error: 'Unable to confirm order.' });
+    }
+  });
+
+  router.get(
+    '/admin/sales-handovers',
+    requireAuth,
+    requireRoles(ORDER_APPROVAL_ROLES),
+    (req: Request, res: Response) => {
+      res.json(listAdminSalesHandovers(db, String(req.query.status || 'open')));
+    }
+  );
 
   // =========================================================================
   // 13. REPORTS & ANALYTICS + CSV EXPORT
@@ -2878,6 +3329,265 @@ export function createApiRouter(db: Database.Database): Router {
 
     res.json({ users, roles, approvals, auditLogs, notifications });
   });
+
+  // Phase 2: Admin review queue for flagged customer registrations
+  const REGISTRATION_REVIEW_ROLES = [
+    'Super Administrator',
+    'Security Administrator',
+    'Chief Executive Officer',
+  ];
+
+  router.get(
+    '/admin/registrations/flagged',
+    requireAuth,
+    requireRoles(REGISTRATION_REVIEW_ROLES),
+    (req: Request, res: Response) => {
+      const filter = String(req.query.status || 'flagged').toLowerCase();
+      const whereClause =
+        filter === 'all'
+          ? `WHERE (c.account_verification_status IN ('flagged', 'pending') OR EXISTS (SELECT 1 FROM registration_review_decisions rd WHERE rd.customer_id = c.id))`
+          : filter === 'pending'
+            ? `WHERE c.account_verification_status = 'pending'`
+            : filter === 'reviewed'
+              ? `WHERE EXISTS (SELECT 1 FROM registration_review_decisions rd WHERE rd.customer_id = c.id)`
+              : `WHERE c.account_verification_status = 'flagged'`;
+
+      const rows = db
+        .prepare(
+          `SELECT c.id as customer_id,
+                  c.organization_name,
+                  c.industry,
+                  c.country,
+                  c.contact_name,
+                  c.contact_email,
+                  c.phone,
+                  c.preferred_language,
+                  c.verification_channel,
+                  c.email_verified_at,
+                  c.phone_verified_at,
+                  c.account_verification_status,
+                  c.status as customer_status,
+                  c.registered_at,
+                  u.id as user_id,
+                  u.status as user_status,
+                  (
+                    SELECT MAX(t.risk_score)
+                    FROM security_threat_events t
+                    WHERE t.customer_id = c.id AND t.threat_type = 'suspicious_registration'
+                  ) as risk_score,
+                  (
+                    SELECT t.summary
+                    FROM security_threat_events t
+                    WHERE t.customer_id = c.id AND t.threat_type = 'suspicious_registration'
+                    ORDER BY t.created_at DESC LIMIT 1
+                  ) as risk_summary,
+                  (
+                    SELECT t.source_ip
+                    FROM security_threat_events t
+                    WHERE t.customer_id = c.id AND t.threat_type = 'suspicious_registration'
+                    ORDER BY t.created_at DESC LIMIT 1
+                  ) as source_ip,
+                  (
+                    SELECT rd.decision
+                    FROM registration_review_decisions rd
+                    WHERE rd.customer_id = c.id
+                    ORDER BY rd.decided_at DESC LIMIT 1
+                  ) as last_decision,
+                  (
+                    SELECT rd.reviewer_email
+                    FROM registration_review_decisions rd
+                    WHERE rd.customer_id = c.id
+                    ORDER BY rd.decided_at DESC LIMIT 1
+                  ) as last_reviewer_email,
+                  (
+                    SELECT rd.notes
+                    FROM registration_review_decisions rd
+                    WHERE rd.customer_id = c.id
+                    ORDER BY rd.decided_at DESC LIMIT 1
+                  ) as last_review_notes,
+                  (
+                    SELECT rd.decided_at
+                    FROM registration_review_decisions rd
+                    WHERE rd.customer_id = c.id
+                    ORDER BY rd.decided_at DESC LIMIT 1
+                  ) as last_decided_at
+           FROM customers c
+           LEFT JOIN users u ON u.customer_id = c.id
+           ${whereClause}
+           ORDER BY
+             CASE c.account_verification_status WHEN 'flagged' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END,
+             c.registered_at DESC`
+        )
+        .all();
+
+      const counts = db
+        .prepare(
+          `SELECT
+             SUM(CASE WHEN account_verification_status = 'flagged' THEN 1 ELSE 0 END) as flagged_count,
+             SUM(CASE WHEN account_verification_status = 'pending' THEN 1 ELSE 0 END) as pending_count,
+             (SELECT COUNT(DISTINCT customer_id) FROM registration_review_decisions) as reviewed_count
+           FROM customers`
+        )
+        .get() as { flagged_count: number; pending_count: number; reviewed_count: number };
+
+      const recentDecisions = db
+        .prepare(
+          `SELECT rd.*, c.organization_name, c.contact_email
+           FROM registration_review_decisions rd
+           JOIN customers c ON c.id = rd.customer_id
+           ORDER BY rd.decided_at DESC
+           LIMIT 25`
+        )
+        .all();
+
+      res.json({
+        registrations: rows,
+        counts: {
+          flagged: Number(counts?.flagged_count || 0),
+          pending: Number(counts?.pending_count || 0),
+          reviewed: Number(counts?.reviewed_count || 0),
+        },
+        recentDecisions,
+      });
+    }
+  );
+
+  router.post(
+    '/admin/registrations/:customerId/review',
+    requireAuth,
+    requireRoles(REGISTRATION_REVIEW_ROLES),
+    (req: Request, res: Response) => {
+      const customerId = String(req.params.customerId || '').trim();
+      const decision = String(req.body?.decision || '').trim().toLowerCase();
+      const notes = String(req.body?.notes || '').trim().slice(0, 1000);
+
+      if (decision !== 'approve' && decision !== 'reject') {
+        res.status(400).json({ error: "Decision must be either 'approve' or 'reject'." });
+        return;
+      }
+
+      const customer = db
+        .prepare(
+          `SELECT id, organization_name, contact_email, account_verification_status, status,
+                  email_verified_at, phone_verified_at
+           FROM customers WHERE id = ?`
+        )
+        .get(customerId) as
+        | {
+            id: string;
+            organization_name: string;
+            contact_email: string;
+            account_verification_status: string;
+            status: string;
+            email_verified_at: string | null;
+            phone_verified_at: string | null;
+          }
+        | undefined;
+
+      if (!customer) {
+        res.status(404).json({ error: 'Registration not found.' });
+        return;
+      }
+
+      const userRow = db
+        .prepare('SELECT id, email, status FROM users WHERE customer_id = ? LIMIT 1')
+        .get(customerId) as { id: string; email: string; status: string } | undefined;
+
+      const decisionId = createId('rev');
+      const normalizedDecision = decision === 'approve' ? 'approved' : 'rejected';
+      const auditAction = decision === 'approve' ? 'REGISTRATION_FLAG_APPROVED' : 'REGISTRATION_FLAG_REJECTED';
+
+      const tx = db.transaction(() => {
+        if (decision === 'approve') {
+          db.prepare(
+            `UPDATE customers
+             SET account_verification_status = 'verified',
+                 status = 'active'
+             WHERE id = ?`
+          ).run(customerId);
+          if (userRow) {
+            db.prepare("UPDATE users SET status = 'active' WHERE id = ?").run(userRow.id);
+          }
+        } else {
+          db.prepare(
+            `UPDATE customers
+             SET status = 'suspended'
+             WHERE id = ?`
+          ).run(customerId);
+          if (userRow) {
+            db.prepare("UPDATE users SET status = 'disabled' WHERE id = ?").run(userRow.id);
+            db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userRow.id);
+          }
+        }
+
+        db.prepare(
+          `INSERT INTO registration_review_decisions (
+            id, customer_id, user_id, decision, previous_verification_status,
+            reviewer_user_id, reviewer_email, reviewer_role, notes
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        ).run(
+          decisionId,
+          customerId,
+          userRow?.id ?? null,
+          normalizedDecision,
+          customer.account_verification_status,
+          req.auth!.userId,
+          req.auth!.email,
+          req.auth!.roleName,
+          notes || null
+        );
+
+        recordAuditEvent(db, {
+          actorUserId: req.auth!.userId,
+          actorEmail: req.auth!.email,
+          actorRole: req.auth!.roleName,
+          action: auditAction,
+          resourceType: 'customer_registration',
+          resourceId: customerId,
+          details: {
+            organizationName: customer.organization_name,
+            previousVerificationStatus: customer.account_verification_status,
+            decision: normalizedDecision,
+            notes: notes || null,
+          },
+          ipAddress: getClientIp(req),
+        });
+
+        createNotification(db, {
+          customerId,
+          alertType: decision === 'approve' ? 'registration_approved' : 'registration_rejected',
+          severity: decision === 'approve' ? 'info' : 'warning',
+          title:
+            decision === 'approve'
+              ? `Registration Approved: ${customer.organization_name}`
+              : `Registration Rejected: ${customer.organization_name}`,
+          message:
+            decision === 'approve'
+              ? `${req.auth!.email} approved this flagged registration.${notes ? ` Notes: ${notes}` : ''}`
+              : `${req.auth!.email} rejected this flagged registration and disabled sign-in.${notes ? ` Notes: ${notes}` : ''}`,
+        });
+      });
+
+      tx();
+
+      const updatedCustomer = db
+        .prepare('SELECT id, organization_name, account_verification_status, status FROM customers WHERE id = ?')
+        .get(customerId);
+      const decisionRow = db
+        .prepare('SELECT * FROM registration_review_decisions WHERE id = ?')
+        .get(decisionId);
+
+      res.json({
+        ok: true,
+        decision: decisionRow,
+        customer: updatedCustomer,
+        message:
+          decision === 'approve'
+            ? `Registration for ${customer.organization_name} has been approved.`
+            : `Registration for ${customer.organization_name} has been rejected and access disabled.`,
+      });
+    }
+  );
 
   router.post('/admin/users', requireAuth, requireRoles(['Super Administrator']), (req: Request, res: Response) => {
     const { email, fullName, roleId, password } = req.body ?? {};
@@ -2978,7 +3688,7 @@ export function createApiRouter(db: Database.Database): Router {
   router.get('/security/overview', requireAuth, (req: Request, res: Response) => {
     const scopedId = resolveScopedCustomerId(req, req.query.customerId ? String(req.query.customerId) : undefined);
     if (scopedId === '__FORBIDDEN__') {
-      res.status(403).json({ error: 'Tenant isolation check failed.' });
+      rejectCrossTenant(req, res, 'security_overview', String(req.query.customerId || ''), 'GET /security/overview');
       return;
     }
     const overview = getSecurityLayerOverview(db, req.auth!.scope === 'customer' ? req.auth!.customerId : scopedId);
@@ -3101,11 +3811,11 @@ export function createApiRouter(db: Database.Database): Router {
     }
   });
 
-  router.post('/security/verify-key', requireAuth, (req: Request, res: Response) => {
+  router.post('/security/verify-key', legacyTokenApiDisabled, requireAuth, (req: Request, res: Response) => {
     const { rawApiKey, customerId, modelId } = req.body ?? {};
     const scopedId = resolveScopedCustomerId(req, customerId ? String(customerId) : undefined);
     if (scopedId === '__FORBIDDEN__') {
-      res.status(403).json({ error: 'Tenant isolation violation.' });
+      rejectCrossTenant(req, res, 'api_key', customerId ? String(customerId) : null, 'POST /security/verify-key');
       return;
     }
 
@@ -3481,7 +4191,7 @@ export function createApiRouter(db: Database.Database): Router {
         ? req.auth!.customerId
         : null;
     if (scopedTarget === '__FORBIDDEN__') {
-      res.status(403).json({ error: 'Tenant isolation violation: cannot query another customer organization.' });
+      rejectCrossTenant(req, res, 'orchestrator', String(targetCustomerId || ''), 'POST /multi-agent/orchestrate');
       return;
     }
 
@@ -3543,7 +4253,7 @@ export function createApiRouter(db: Database.Database): Router {
         ? req.auth!.customerId
         : null;
     if (scopedTarget === '__FORBIDDEN__') {
-      res.status(403).json({ error: 'Tenant isolation violation: cross-tenant access denied.' });
+      rejectCrossTenant(req, res, 'agent_invocation', String(targetCustomerId || ''), `POST /multi-agent/agents/${agentKey}/invoke`);
       return;
     }
 

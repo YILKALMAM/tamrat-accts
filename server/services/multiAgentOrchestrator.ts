@@ -7,6 +7,7 @@ import { generateDemandForecast } from './forecasting';
 import { applyFraudResponse } from './fraud';
 import { buildTenantSupportContext } from './llmProvider';
 import { retrieveRagContext, type RagSourceScope } from './ragLayer';
+import { recordTenantViolation } from './registrationVerification';
 import {
   AGENT_MIGRATION_TABLE,
   CANONICAL_SEVEN_AGENTS,
@@ -855,10 +856,17 @@ export function buildAuthorizedAgentContext(
       // Strict tenant isolation when invoked by a customer-scoped identity
       if (auth.scope === 'customer') {
         if (targetCustomerId && targetCustomerId !== auth.customerId) {
+          recordTenantViolation(db, {
+            auth,
+            requestedCustomerId: targetCustomerId,
+            resourceType: 'agent_context',
+            resourceId: targetCustomerId,
+            action: 'buildAuthorizedAgentContext(customer_intelligence)',
+          });
           throw new AgentSecurityError(
-            403,
-            'TENANT_ISOLATION_VIOLATION',
-            'Cross-tenant access denied: Customer Intelligence Agent is locked to your own organization.'
+            404,
+            'RESOURCE_NOT_FOUND',
+            'Resource not found.'
           );
         }
         const tenantCtx = auth.customerId ? buildTenantSupportContext(db, auth.customerId) : null;

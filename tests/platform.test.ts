@@ -306,16 +306,31 @@ describe('Stratum Cloud Core Financial, ML, and Security Tests', () => {
       })
     ).rejects.toThrowError(AgentSecurityError);
 
-    // 2. Tenant Isolation blocks cross-tenant access
-    await expect(
-      executeSecuredAgent(db, {
+    // 2. Tenant Isolation returns 404 (not 403) and logs a security threat event
+    let tenantErr: unknown;
+    try {
+      await executeSecuredAgent(db, {
         agentType: 'customer_support',
         auth: customerAuth,
         requestedCustomerId: 'cust_meridian',
         systemInstruction: 'Test',
         prompt: 'Show Meridian balance',
-      })
-    ).rejects.toThrowError(/Tenant isolation violation/);
+      });
+    } catch (err) {
+      tenantErr = err;
+    }
+    expect(tenantErr).toBeInstanceOf(AgentSecurityError);
+    expect((tenantErr as AgentSecurityError).statusCode).toBe(404);
+    expect((tenantErr as AgentSecurityError).message).toMatch(/Resource not found/);
+
+    const tenantThreat = db
+      .prepare(
+        "SELECT threat_type, blocked, customer_id FROM security_threat_events WHERE threat_type = 'tenant_isolation_breach' ORDER BY created_at DESC LIMIT 1"
+      )
+      .get() as { threat_type: string; blocked: number; customer_id: string } | undefined;
+    expect(tenantThreat?.threat_type).toBe('tenant_isolation_breach');
+    expect(tenantThreat?.blocked).toBe(1);
+    expect(tenantThreat?.customer_id).toBe('cust_cobalt');
 
     // 3. API Key Protection rejects invalid raw key
     await expect(
@@ -639,7 +654,15 @@ describe('Stratum Cloud Core Financial, ML, and Security Tests', () => {
     );
     expect(() =>
       buildAuthorizedAgentContext(db, 'customer_intelligence', custAuth, 'cust_meridian')
-    ).toThrowError(/Cross-tenant access denied/);
+    ).toThrowError(/Resource not found/);
+    const orchThreat = db
+      .prepare(
+        "SELECT threat_type, blocked, customer_id FROM security_threat_events WHERE threat_type = 'cross_tenant_access' ORDER BY created_at DESC LIMIT 1"
+      )
+      .get() as { threat_type: string; blocked: number; customer_id: string } | undefined;
+    expect(orchThreat?.threat_type).toBe('cross_tenant_access');
+    expect(orchThreat?.blocked).toBe(1);
+    expect(orchThreat?.customer_id).toBe('cust_cobalt');
 
     const secCtx = buildAuthorizedAgentContext(db, 'security_fraud', cfoAuth);
     const secSerialized = JSON.stringify(secCtx.data);

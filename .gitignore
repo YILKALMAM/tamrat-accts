@@ -6,3 +6,11 @@ coverage/
 *.log
 .env*
 !.env.example
+data/*.db
+data/*.db*
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.bak
+*.bak-*
