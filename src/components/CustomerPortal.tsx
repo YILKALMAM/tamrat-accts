@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Copy, FileText, KeyRound, Lock, Play, Plus, Send, ShieldCheck } from 'lucide-react';
+import { Boxes, Copy, CreditCard, FileText, KeyRound, LayoutDashboard, LifeBuoy, Lock, Play, Plus, Send, ShieldCheck } from 'lucide-react';
 import { apiFetch, formatCurrencyExact, formatTokens } from '../lib/api';
 import { InvoiceReceiptModal, InvoiceReceiptPayload } from './InvoiceReceiptModal';
 
@@ -59,6 +59,15 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   const [secNotice, setSecNotice] = useState<string | null>(null);
 
   const targetCustomerParam = customerId ? `?customerId=${encodeURIComponent(customerId)}` : '';
+  const portalNavigation = [
+    { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+    { id: 'models', label: 'Models', icon: Boxes },
+    { id: 'keys', label: 'API Keys', icon: KeyRound },
+    { id: 'playground', label: 'Playground', icon: Play },
+    { id: 'billing', label: 'Billing', icon: CreditCard },
+    { id: 'security', label: 'Security', icon: ShieldCheck },
+    { id: 'support', label: 'Support', icon: LifeBuoy },
+  ] as const;
 
   const load = async () => {
     const res = await apiFetch(`/portal/overview${targetCustomerParam}`);
@@ -228,23 +237,61 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Tenant Context & Navigation Bar */}
-      <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {isInternalPreview ? 'Staff Customer Portal Preview' : 'Self-Service Customer Portal'} ·{' '}
+    <div className="grid grid-cols-1 lg:grid-cols-[230px_minmax(0,1fr)] gap-5 items-start">
+      <aside className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-3 lg:sticky lg:top-4">
+        <div className="px-3 py-3 border-b border-[#E5E7EB] dark:border-[#1B417D]">
+          <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            {isInternalPreview ? 'Portal Preview' : 'Customer Workspace'}
+          </p>
+          <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-white truncate" title={data.customer.organization_name}>
+            {data.customer.organization_name}
+          </p>
+          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
             {data.customer.category} · {data.customer.currency}
           </p>
-          <h2 className="text-base font-semibold text-slate-900 dark:text-white">{data.customer.organization_name}</h2>
         </div>
+        <p className="px-3 pt-4 pb-2 text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+          Workspace
+        </p>
+        <nav aria-label="Customer portal" className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-1 gap-1">
+          {portalNavigation.map(({ id, label, icon: Icon }) => {
+            const active = tab === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                aria-current={active ? 'page' : undefined}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-left text-xs font-medium transition-colors ${
+                  active
+                    ? 'bg-blue-50 dark:bg-[#123263] text-[#1D4ED8] dark:text-blue-200'
+                    : 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#123263]/70'
+                }`}
+              >
+                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#2563EB] dark:text-blue-300' : 'text-slate-400'}`} />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </nav>
+      </aside>
 
-        <div className="flex flex-wrap items-center gap-3">
+      <div className="min-w-0 space-y-5">
+        <header className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {isInternalPreview ? 'Staff Customer Portal Preview' : 'Self-Service Customer Portal'}
+            </p>
+            <h2 className="mt-0.5 text-lg font-semibold text-slate-900 dark:text-white">
+              {portalNavigation.find((item) => item.id === tab)?.label}
+            </h2>
+          </div>
           {isInternalPreview && availableCustomers && onChangePreviewCustomer && (
             <select
               value={data.customer.id}
               onChange={(e) => onChangePreviewCustomer(e.target.value)}
-              className="px-3 py-1.5 text-xs border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-slate-50 dark:bg-[#071836] text-slate-900 dark:text-slate-100"
+              aria-label="Select customer for portal preview"
+              className="px-3 py-2 text-xs border border-[#D4D8E0] dark:border-[#204D94] rounded-lg bg-slate-50 dark:bg-[#071836] text-slate-900 dark:text-slate-100"
             >
               {availableCustomers.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -253,24 +300,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               ))}
             </select>
           )}
-
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#071836] rounded-lg">
-            {(['overview', 'models', 'keys', 'playground', 'billing', 'support', 'security'] as const).map((t) => (
-              <button
-                key={t}
-                onClick={() => setTab(t)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-md capitalize transition-colors ${
-                  tab === t
-                    ? 'bg-white dark:bg-[#2563EB] text-[#0068B7] dark:text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-[#005291] dark:hover:text-white'
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+        </header>
 
       {tab === 'overview' && (
         <div className="space-y-6">
@@ -907,6 +937,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
         onReceiptUpdated={(updated) => setActiveReceipt(updated)}
         onMarkPaid={handlePayInvoice}
       />
+      </div>
     </div>
   );
 };

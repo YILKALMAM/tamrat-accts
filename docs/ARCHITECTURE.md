@@ -9,6 +9,7 @@ Stratum Cloud is a multi-tenant AI Cloud Services & Token Commerce operating pla
   - `forecasting.ts`: Adaptive statistical + gradient-boosted feature regression ensemble producing 24h, 7d, 30d, 90d, and 12m token/revenue/GPU forecasts with 95% confidence bounds and capacity recommendations.
   - `churn.ts`: Weighted behavioral health scorer (0–100) and churn probability classifier across consumption deltas, invoice arrears, API errors, and product adoption.
   - `fraud.ts`: Real-time Z-score & multi-feature outlier detector with policy-gated key throttling, suspension, revocation, and emergency rollback.
+  - `hardwareCapacityPlanning.ts`: 7d/30d/90d CPU, RAM, storage, and connectivity projections using subscription resource history when available, with infrastructure telemetry fallback.
 - **LLM Provider Abstraction & RAG (`server/services/llmProvider.ts`)**: Exposes `LlmProviderAdapter` (active `@google/genai` Interactions API adapter with `gemini-4-hydrogen`), deterministic BM25/TF-IDF knowledge retrieval, and strict tenant-scoped account data injection.
 - **Relational Persistence (`server/db/`)**: Normalized SQLite WAL database (`001_initial.sql`) with foreign keys, constraints, and audit logs.
 

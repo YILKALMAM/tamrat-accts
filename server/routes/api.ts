@@ -86,6 +86,7 @@ import {
   buildStandardizedReport,
   formatEtb,
 } from '../services/agentReportingFramework';
+import { generateHardwareCapacityForecast } from '../services/hardwareCapacityPlanning';
 
 function issueSession(
   db: Database.Database,
@@ -2258,7 +2259,85 @@ export function createApiRouter(db: Database.Database): Router {
   // =========================================================================
   router.get('/infrastructure', requireAuth, requireInternal, (_req: Request, res: Response) => {
     const clusters = db.prepare('SELECT * FROM gpu_resources ORDER BY gpu_utilization_pct DESC').all();
-    res.json({ clusters });
+    const forecast7d = generateHardwareCapacityForecast(db, '7d');
+    const forecast30d = generateHardwareCapacityForecast(db, '30d');
+    const forecast90d = generateHardwareCapacityForecast(db, '90d');
+    const orders = db.prepare(`
+      SELECT o.*, c.organization_name
+      FROM hardware_resource_orders o
+      JOIN customers c ON c.id = o.customer_id
+      ORDER BY o.created_at DESC
+      LIMIT 100
+    `).all();
+    res.json({ clusters, forecasts: { '7d': forecast7d, '30d': forecast30d, '90d': forecast90d }, orders });
+  });
+
+  router.get('/infrastructure/forecast', requireAuth, requireInternal, (req: Request, res: Response) => {
+    const horizon = req.query.horizon === '7d' || req.query.horizon === '90d' ? req.query.horizon : '30d';
+    res.json(generateHardwareCapacityForecast(db, horizon));
+  });
+
+  router.post('/infrastructure/orders', requireAuth, requireRoles(['Infrastructure Administrator', 'AI Operations Manager', 'Commercial Manager']), (req: Request, res: Response) => {
+    const { customerId, resourceType, quantity, unit, monthlyAmountEtb, region, notes } = req.body ?? {};
+    if (!customerId || !['cpu', 'ram', 'storage', 'connectivity'].includes(resourceType)) {
+      res.status(400).json({ error: 'Customer and a valid resource type are required.' });
+      return;
+    }
+    const safeQuantity = Number(quantity);
+    if (!Number.isFinite(safeQuantity) || safeQuantity <= 0) {
+      res.status(400).json({ error: 'Quantity must be greater than zero.' });
+      return;
+    }
+    const id = createId('hro');
+    db.prepare(`
+      INSERT INTO hardware_resource_orders (
+        id, customer_id, resource_type, quantity, unit, monthly_amount_etb,
+        region, status, notes, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'pending_approval', ?, ?)
+    `).run(
+      id,
+      String(customerId),
+      String(resourceType),
+      safeQuantity,
+      String(unit || 'units'),
+      Number(monthlyAmountEtb) || 0,
+      region ? String(region) : null,
+      notes ? String(notes) : null,
+      req.auth!.email
+    );
+    recordAuditEvent(db, {
+      actorUserId: req.auth!.userId,
+      actorEmail: req.auth!.email,
+      actorRole: req.auth!.roleName,
+      action: 'HARDWARE_RESOURCE_ORDER_CREATED',
+      resourceType: 'hardware_resource_order',
+      resourceId: id,
+      details: { customerId, resourceType, quantity: safeQuantity, monthlyAmountEtb },
+    });
+    res.status(201).json({ order: db.prepare('SELECT * FROM hardware_resource_orders WHERE id = ?').get(id) });
+  });
+
+  router.post('/infrastructure/orders/:id/action', requireAuth, requireRoles(['Infrastructure Administrator', 'AI Operations Manager', 'Chief Financial Officer', 'Super Administrator']), (req: Request, res: Response) => {
+    const action = req.body?.action;
+    if (!['approve', 'reject', 'provision'].includes(action)) {
+      res.status(400).json({ error: 'Action must be approve, reject, or provision.' });
+      return;
+    }
+    const status = action === 'approve' ? 'approved' : action === 'provision' ? 'provisioned' : 'cancelled';
+    db.prepare(`
+      UPDATE hardware_resource_orders
+      SET status = ?, approved_by = ?, approved_at = datetime('now')
+      WHERE id = ?
+    `).run(status, req.auth!.email, req.params.id);
+    recordAuditEvent(db, {
+      actorUserId: req.auth!.userId,
+      actorEmail: req.auth!.email,
+      actorRole: req.auth!.roleName,
+      action: `HARDWARE_RESOURCE_ORDER_${status.toUpperCase()}`,
+      resourceType: 'hardware_resource_order',
+      resourceId: req.params.id,
+    });
+    res.json({ order: db.prepare('SELECT * FROM hardware_resource_orders WHERE id = ?').get(req.params.id) });
   });
 
   router.post('/infrastructure/clusters', requireAuth, requireRoles(['Infrastructure Administrator', 'AI Operations Manager']), (req: Request, res: Response) => {

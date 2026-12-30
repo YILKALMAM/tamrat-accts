@@ -20,6 +20,19 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
   const [fraudError, setFraudError] = useState<string | null>(null);
 
   const [clusters, setClusters] = useState<any[]>([]);
+  const [capacityForecast, setCapacityForecast] = useState<any>(null);
+  const [resourceOrders, setResourceOrders] = useState<any[]>([]);
+  const [horizon, setHorizon] = useState<'7d' | '30d' | '90d'>('30d');
+  const [showCreateOrder, setShowCreateOrder] = useState(false);
+  const [orderForm, setOrderForm] = useState({
+    customerId: 'cust_meridian',
+    resourceType: 'cpu',
+    quantity: '32',
+    unit: 'cores',
+    monthlyAmountEtb: '17280',
+    region: 'us-east-1',
+    notes: '',
+  });
   const [showAddCluster, setShowAddCluster] = useState(false);
   const [clusterForm, setClusterForm] = useState({
     cloudProvider: 'CoreWeave',
@@ -40,14 +53,17 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
       setFraudData(fRes);
       setCustomers(cRes.customers);
     } else {
-      const res = await apiFetch('/infrastructure');
+      const [res, cRes] = await Promise.all([apiFetch('/infrastructure'), apiFetch('/customers')]);
       setClusters(res.clusters);
+      setCapacityForecast(res.forecasts?.[horizon] || null);
+      setResourceOrders(res.orders || []);
+      setCustomers(cRes.customers || []);
     }
   };
 
   useEffect(() => {
     load();
-  }, [mode]);
+  }, [mode, horizon]);
 
   const handleDraftRetention = async (customerId: string) => {
     setDraftLoadingId(customerId);
@@ -109,6 +125,21 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
     e.preventDefault();
     await apiFetch('/infrastructure/clusters', { method: 'POST', body: JSON.stringify(clusterForm) });
     setShowAddCluster(false);
+    load();
+  };
+
+  const handleCreateResourceOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await apiFetch('/infrastructure/orders', { method: 'POST', body: JSON.stringify(orderForm) });
+    setShowCreateOrder(false);
+    load();
+  };
+
+  const handleResourceOrderAction = async (orderId: string, action: 'approve' | 'reject' | 'provision') => {
+    await apiFetch(`/infrastructure/orders/${orderId}/action`, {
+      method: 'POST',
+      body: JSON.stringify({ action }),
+    });
     load();
   };
 
@@ -391,20 +422,79 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
       <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl px-5 py-4 flex items-center justify-between gap-4">
         <div>
           <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-            Multi-Cloud &amp; Dedicated GPU Fleet Management
+            Intelligent Cloud &amp; Hardware Resource Management
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Real-time compute utilization, VRAM saturation, deployed model pools, and unit economics across public, hybrid, and on-premises clusters
+            Forecast and sell CPU, RAM, storage, connectivity, GPU, and dedicated capacity across public, private, hybrid, and on-premises pools
           </p>
         </div>
-        <button
-          onClick={() => setShowAddCluster(true)}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] text-white text-xs font-medium rounded-lg hover:bg-[#1D4ED8] shrink-0"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Provision GPU Pool
-        </button>
+        <div className="flex gap-2 shrink-0">
+          <button
+            onClick={() => setShowCreateOrder(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 border border-[#2563EB] text-[#2563EB] text-xs font-medium rounded-lg hover:bg-blue-50 dark:hover:bg-[#123263]"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Create Resource Order
+          </button>
+          <button
+            onClick={() => setShowAddCluster(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#2563EB] text-white text-xs font-medium rounded-lg hover:bg-[#1D4ED8]"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Provision Pool
+          </button>
+        </div>
       </div>
+
+      {capacityForecast && (
+        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Demand Forecast &amp; Capacity Headroom</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Deterministic utilization trend based on current telemetry and 30-day usage growth</p>
+            </div>
+            <div className="flex rounded-lg border border-[#D4D8E0] dark:border-[#204D94] p-1">
+              {(['7d', '30d', '90d'] as const).map((value) => (
+                <button
+                  key={value}
+                  onClick={() => setHorizon(value)}
+                  className={`px-3 py-1.5 rounded-md text-xs font-medium ${horizon === value ? 'bg-[#2563EB] text-white' : 'text-slate-600 dark:text-slate-300'}`}
+                >
+                  {value}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {capacityForecast.resources.map((resource: any) => (
+              <div key={resource.resourceType} className="rounded-lg border border-[#D4D8E0] dark:border-[#204D94] p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{resource.label}</span>
+                  <span className={`text-[10px] font-bold uppercase ${resource.status === 'red' ? 'text-red-600' : resource.status === 'yellow' ? 'text-amber-600' : 'text-emerald-600'}`}>
+                    {resource.status}
+                  </span>
+                </div>
+                <p className="mt-2 text-lg font-semibold text-slate-900 dark:text-white">
+                  {resource.forecastUtilizationPct.toFixed(1)}%
+                </p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  {resource.forecastUsed.toLocaleString()} / {resource.capacity.toLocaleString()} {resource.unit}
+                </p>
+              </div>
+            ))}
+          </div>
+          {capacityForecast.recommendations.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {capacityForecast.recommendations.map((item: any) => (
+                <div key={item.resourceType} className="flex items-center justify-between rounded-lg bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 px-3 py-2 text-xs">
+                  <span className="text-amber-800 dark:text-amber-300">{item.action}: +{item.quantity.toLocaleString()} {item.resourceType === 'connectivity' ? 'Gbps' : item.resourceType === 'storage' ? 'TB' : item.resourceType === 'ram' ? 'GB' : 'cores'}</span>
+                  <strong className="text-slate-800 dark:text-slate-200">ETB {item.estimatedMonthlyEtb.toLocaleString()}/mo</strong>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {clusters.map((g) => (
@@ -483,6 +573,87 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
           </div>
         ))}
       </div>
+
+      {resourceOrders.length > 0 && (
+        <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl p-5">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">Hardware Resource Sales &amp; Orders</h3>
+          <div className="space-y-2">
+            {resourceOrders.map((order: any) => (
+              <div key={order.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#D4D8E0] dark:border-[#204D94] px-3 py-2 text-xs">
+                <div>
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">{order.organization_name || order.customer_id}</span>
+                  <span className="ml-2 text-slate-500 dark:text-slate-400 uppercase">{order.resource_type}: {order.quantity} {order.unit}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-slate-700 dark:text-slate-300">ETB {Number(order.monthly_amount_etb).toLocaleString()}/mo</span>
+                  <span className="rounded-full bg-slate-100 dark:bg-[#123263] px-2 py-1 text-[10px] font-semibold">{order.status}</span>
+                  {order.status === 'pending_approval' && (
+                    <>
+                      <button onClick={() => handleResourceOrderAction(order.id, 'approve')} className="px-2 py-1 rounded bg-emerald-600 text-white">Approve</button>
+                      <button onClick={() => handleResourceOrderAction(order.id, 'reject')} className="px-2 py-1 rounded border border-slate-300 dark:border-slate-600">Reject</button>
+                    </>
+                  )}
+                  {order.status === 'approved' && (
+                    <button onClick={() => handleResourceOrderAction(order.id, 'provision')} className="px-2 py-1 rounded bg-[#2563EB] text-white">Provision</button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {showCreateOrder && (
+        <div className="fixed inset-0 bg-[#041028]/70 z-50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#0D254C] border border-[#D4D8E0] dark:border-[#1B417D] rounded-xl max-w-md w-full p-6">
+            <div className="flex items-center justify-between pb-3 border-b border-[#D4D8E0] dark:border-[#1B417D]">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">Create Hardware Resource Order</h3>
+              <button onClick={() => setShowCreateOrder(false)} className="text-slate-400"><X className="w-4 h-4" /></button>
+            </div>
+            <form onSubmit={handleCreateResourceOrder} className="mt-4 space-y-3 text-xs">
+              <div>
+                <label className="block font-medium mb-1">Customer</label>
+                <select value={orderForm.customerId} onChange={(e) => setOrderForm({ ...orderForm, customerId: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#071836]">
+                  {customers.map((customer) => <option key={customer.id} value={customer.id}>{customer.organization_name}</option>)}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium mb-1">Resource</label>
+                  <select value={orderForm.resourceType} onChange={(e) => setOrderForm({ ...orderForm, resourceType: e.target.value, unit: e.target.value === 'storage' ? 'TB' : e.target.value === 'ram' ? 'GB' : e.target.value === 'connectivity' ? 'Gbps' : 'cores' })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#071836]">
+                    <option value="cpu">CPU</option>
+                    <option value="ram">RAM</option>
+                    <option value="storage">Storage</option>
+                    <option value="connectivity">Connectivity</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">Quantity ({orderForm.unit})</label>
+                  <input type="number" required value={orderForm.quantity} onChange={(e) => setOrderForm({ ...orderForm, quantity: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#071836] font-mono" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium mb-1">Monthly Amount (ETB)</label>
+                  <input type="number" required value={orderForm.monthlyAmountEtb} onChange={(e) => setOrderForm({ ...orderForm, monthlyAmountEtb: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#071836] font-mono" />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">Region</label>
+                  <input value={orderForm.region} onChange={(e) => setOrderForm({ ...orderForm, region: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#071836]" />
+                </div>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Notes</label>
+                <textarea value={orderForm.notes} onChange={(e) => setOrderForm({ ...orderForm, notes: e.target.value })} className="w-full px-3 py-2 border rounded-lg dark:bg-[#071836]" rows={2} />
+              </div>
+              <div className="pt-2 flex justify-end gap-2">
+                <button type="button" onClick={() => setShowCreateOrder(false)} className="px-4 py-2 border rounded-lg">Cancel</button>
+                <button type="submit" className="px-4 py-2 bg-[#2563EB] text-white rounded-lg">Submit for Approval</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {showAddCluster && (
         <div className="fixed inset-0 bg-[#041028]/70 z-50 flex items-center justify-center p-4">

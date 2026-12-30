@@ -81,8 +81,36 @@ export function recomputeAllChurnAndHealth(db: Database.Database): ChurnAnalysis
       .prepare('SELECT monthly_recurring_usd, status, renews_at FROM subscriptions WHERE customer_id = ? LIMIT 1')
       .get(c.id) as { monthly_recurring_usd: number; status: string; renews_at: string } | undefined;
 
-    const usageDeltaPct =
+    let usageDeltaPct =
       priorUsage.tok > 0 ? ((recentUsage.tok - priorUsage.tok) / priorUsage.tok) * 100 : 0;
+    let resourceUsageBased = false;
+    if (recentUsage.calls === 0 && priorUsage.tok === 0) {
+      const dailyResourceUsage = db.prepare(`
+        SELECT usage_date, AVG(utilization_pct) as utilization_pct
+        FROM subscription_resource_usage_daily
+        WHERE customer_id = ?
+          AND resource_type IN ('cpu', 'ram', 'storage', 'connectivity')
+          AND usage_date >= date('now', '-28 days')
+        GROUP BY usage_date
+        ORDER BY usage_date
+      `).all(c.id) as Array<{ usage_date: string; utilization_pct: number }>;
+      const recentResourceUsage = dailyResourceUsage.filter(
+        (row) => row.usage_date >= new Date(Date.now() - 14 * 86400_000).toISOString().slice(0, 10)
+      );
+      const priorResourceUsage = dailyResourceUsage.filter((row) => {
+        const ageDays =
+          (Date.now() - Date.parse(`${row.usage_date}T00:00:00Z`)) / 86400_000;
+        return ageDays >= 14 && ageDays <= 28;
+      });
+      if (recentResourceUsage.length > 0 && priorResourceUsage.length > 0) {
+        const recentAverage =
+          recentResourceUsage.reduce((sum, row) => sum + Number(row.utilization_pct), 0) / recentResourceUsage.length;
+        const priorAverage =
+          priorResourceUsage.reduce((sum, row) => sum + Number(row.utilization_pct), 0) / priorResourceUsage.length;
+        usageDeltaPct = priorAverage > 0 ? ((recentAverage - priorAverage) / priorAverage) * 100 : 0;
+        resourceUsageBased = true;
+      }
+    }
     const failureRate = recentUsage.calls > 0 ? recentUsage.failures / recentUsage.calls : 0;
 
     // Deterministic weighted health score (0-100)
@@ -104,7 +132,11 @@ export function recomputeAllChurnAndHealth(db: Database.Database): ChurnAnalysis
     health = Math.max(12, Math.min(98, Math.round(health)));
 
     const riskFactors: string[] = [];
-    if (usageDeltaPct < -10) riskFactors.push(`Token consumption fell ${Math.abs(usageDeltaPct).toFixed(1)}% over last 14 days`);
+    if (usageDeltaPct < -10) {
+      riskFactors.push(
+        `${resourceUsageBased ? 'Resource utilization' : 'Token consumption'} fell ${Math.abs(usageDeltaPct).toFixed(1)}% over last 14 days`
+      );
+    }
     if (overdueInvoices > 0) riskFactors.push(`${overdueInvoices} overdue invoice(s) / payment failure`);
     if (sub?.status === 'past_due') riskFactors.push('Subscription status is Past Due');
     if (openTickets > 0) riskFactors.push(`${openTickets} unresolved support / escalation ticket(s)`);

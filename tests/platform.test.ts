@@ -4,6 +4,7 @@ import { initDatabase } from '../server/db/database';
 import { seedDatabaseIfEmpty } from '../server/db/seed';
 import { calculateTokenCharges, generateCustomerInvoice, ingestApiUsageEvent } from '../server/services/billing';
 import { generateDemandForecast } from '../server/services/forecasting';
+import { generateHardwareCapacityForecast } from '../server/services/hardwareCapacityPlanning';
 import { recomputeAllChurnAndHealth } from '../server/services/churn';
 import { applyFraudResponse, evaluateUsageAnomaly } from '../server/services/fraud';
 import {
@@ -135,6 +136,50 @@ describe('Stratum Cloud Core Financial, ML, and Security Tests', () => {
     expect(forecast.summary.projectedTokens).toBeGreaterThan(0);
     expect(forecast.series.length).toBeGreaterThan(15);
     expect(forecast.recommendations.length).toBeGreaterThan(0);
+  });
+
+  it('forecasts CPU, RAM, storage, and connectivity demand', () => {
+    const forecast = generateHardwareCapacityForecast(db, '30d');
+
+    expect(forecast.resources.map((resource) => resource.resourceType)).toEqual([
+      'cpu',
+      'ram',
+      'storage',
+      'connectivity',
+    ]);
+    for (const resource of forecast.resources) {
+      expect(resource.capacity).toBeGreaterThanOrEqual(0);
+      expect(resource.forecastUtilizationPct).toBeGreaterThanOrEqual(0);
+      expect(resource.forecastUtilizationPct).toBeLessThanOrEqual(100);
+      expect(resource.utilizationPct).toBeLessThanOrEqual(100);
+    }
+  });
+
+  it('uses subscription resource history to warn on rising storage demand', () => {
+    const subscriptionId = 'test_resource_forecast_sub';
+    const customerId = (db.prepare('SELECT id FROM customers LIMIT 1').get() as { id: string }).id;
+    db.prepare(`
+      INSERT INTO subscriptions (
+        id, customer_id, product_id, billing_cycle, monthly_recurring_usd,
+        committed_tokens, committed_gpu_hours, status, started_at, renews_at
+      ) VALUES (?, ?, 'prod_growth', 'monthly', 100, 0, 0, 'active', date('now', '-30 days'), date('now', '+30 days'))
+    `).run(subscriptionId, customerId);
+
+    const insertUsage = db.prepare(`
+      INSERT INTO subscription_resource_usage_daily (
+        subscription_id, customer_id, package_id, resource_type,
+        resource_capacity, unit, utilization_pct, usage_date
+      ) VALUES (?, ?, 'PKG04', 'storage', 1, 'TB', ?, ?)
+    `);
+    for (let daysAgo = 29; daysAgo >= 0; daysAgo -= 1) {
+      const date = new Date(Date.now() - daysAgo * 86400_000).toISOString().slice(0, 10);
+      insertUsage.run(subscriptionId, customerId, 50 + (29 - daysAgo), date);
+    }
+
+    const forecast = generateHardwareCapacityForecast(db, '30d');
+    const storage = forecast.resources.find((resource) => resource.resourceType === 'storage');
+    expect(storage?.forecastUtilizationPct).toBeGreaterThan(75);
+    expect(storage?.status).not.toBe('green');
   });
 
   it('identifies at-risk customers in churn prediction engine', () => {
