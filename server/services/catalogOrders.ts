@@ -6,6 +6,42 @@ import type { AuthContext } from '../middleware/auth';
 export type CoreResourceType = 'cpu' | 'ram' | 'storage' | 'connectivity';
 export type BillingCycle = 'monthly' | 'annual';
 
+export interface CustomerCheckoutItemInput {
+  productId: string;
+  quantity: number;
+  billingCycle?: BillingCycle;
+}
+
+interface PreparedCheckoutItem {
+  productId: string;
+  productName: string;
+  category: string;
+  quantity: number;
+  billingCycle: BillingCycle;
+  months: number;
+  unitPriceEtb: number;
+  subtotalEtb: number;
+  vatAmountEtb: number;
+  totalEtb: number;
+  priceIsSampleData: boolean;
+  cpuCores: number;
+  ramGb: number;
+  storageTb: number;
+  connectivityMbps: number;
+  requiredResources: Array<{ resourceType: CoreResourceType; quantity: number }>;
+  quoteId: string | null;
+}
+
+interface CheckoutCalculation {
+  items: PreparedCheckoutItem[];
+  subtotalEtb: number;
+  vatAmountEtb: number;
+  totalEtb: number;
+  holdExpiresAt: string;
+  capacityAvailable: boolean;
+  capacityShortages: Array<{ resourceType: CoreResourceType; requested: number; available: number; unit: string }>;
+}
+
 export const DEFAULT_QUOTE_TTL_HOURS = 48;
 export const DEFAULT_RESERVATION_TTL_HOURS = 48;
 export const DEFAULT_RESERVATION_TTL_MINUTES = DEFAULT_RESERVATION_TTL_HOURS * 60;
@@ -120,7 +156,13 @@ export function expireStaleQuotesAndReservations(
     .prepare(
       `SELECT DISTINCT order_id
        FROM capacity_reservations
-       WHERE status = 'active' AND expires_at <= ?`
+       WHERE status = 'active' AND expires_at <= ?
+         AND order_id NOT IN (
+           SELECT ci.order_id
+           FROM customer_checkout_items ci
+           JOIN customer_checkouts c ON c.id = ci.checkout_id
+           WHERE c.status IN ('under_review', 'paid')
+         )`
     )
     .all(nowIso) as Array<{ order_id: string }>;
 
@@ -128,7 +170,13 @@ export function expireStaleQuotesAndReservations(
     .prepare(
       `UPDATE capacity_reservations
        SET status = 'expired', released_at = ?, release_reason = 'reservation_expired'
-       WHERE status = 'active' AND expires_at <= ?`
+      WHERE status = 'active' AND expires_at <= ?
+        AND order_id NOT IN (
+          SELECT ci.order_id
+          FROM customer_checkout_items ci
+          JOIN customer_checkouts c ON c.id = ci.checkout_id
+          WHERE c.status IN ('under_review', 'paid')
+        )`
     )
     .run(nowIso, nowIso);
 
@@ -153,6 +201,20 @@ export function expireStaleQuotesAndReservations(
       });
     }
   }
+
+  db.prepare(
+      `UPDATE customer_checkouts
+       SET status = 'expired', updated_at = ?
+       WHERE status = 'awaiting_payment' AND hold_expires_at <= ?`
+    )
+    .run(nowIso, nowIso);
+  db.prepare(
+    `UPDATE customer_proforma_invoices
+     SET status = 'expired'
+     WHERE status = 'issued' AND checkout_id IN (
+       SELECT id FROM customer_checkouts WHERE status = 'expired'
+     )`
+  ).run();
 
   return {
     expiredQuotes: quoteInfo.changes,
@@ -196,20 +258,32 @@ export function getCapacityPoolsAvailability(
 
   const reservedStmt = options.excludeOrderId
     ? db.prepare(
-        `SELECT COALESCE(SUM(quantity), 0) as total
-         FROM capacity_reservations
-         WHERE resource_type = ? AND status = 'active' AND expires_at > ? AND order_id != ?`
+        `SELECT COALESCE(SUM(r.quantity), 0) as total
+         FROM capacity_reservations r
+         WHERE r.resource_type = ? AND r.status = 'active' AND r.order_id != ?
+           AND (r.expires_at > ? OR EXISTS (
+             SELECT 1
+             FROM customer_checkout_items ci
+             JOIN customer_checkouts c ON c.id = ci.checkout_id
+             WHERE ci.order_id = r.order_id AND c.status IN ('under_review', 'paid')
+           ))`
       )
     : db.prepare(
-        `SELECT COALESCE(SUM(quantity), 0) as total
-         FROM capacity_reservations
-         WHERE resource_type = ? AND status = 'active' AND expires_at > ?`
+        `SELECT COALESCE(SUM(r.quantity), 0) as total
+         FROM capacity_reservations r
+         WHERE r.resource_type = ? AND r.status = 'active'
+           AND (r.expires_at > ? OR EXISTS (
+             SELECT 1
+             FROM customer_checkout_items ci
+             JOIN customer_checkouts c ON c.id = ci.checkout_id
+             WHERE ci.order_id = r.order_id AND c.status IN ('under_review', 'paid')
+           ))`
       );
 
   return pools.map((p) => {
     const reservedRow = (
       options.excludeOrderId
-        ? reservedStmt.get(p.resource_type, nowIso, options.excludeOrderId)
+        ? reservedStmt.get(p.resource_type, options.excludeOrderId, nowIso)
         : reservedStmt.get(p.resource_type, nowIso)
     ) as { total: number };
     const total = roundQty(Number(p.total_capacity));
@@ -396,6 +470,444 @@ export function getCatalogOverview(db: Database.Database, options: { nowIso?: st
           : 'All pricing and capacity pool totals have been confirmed by an administrator.',
     },
   };
+}
+
+function calculateCheckout(
+  db: Database.Database,
+  input: {
+    customerId: string;
+    items?: CustomerCheckoutItemInput[];
+    quoteId?: string;
+    nowIso: string;
+  }
+): CheckoutCalculation {
+  const customer = db.prepare('SELECT id FROM customers WHERE id = ?').get(input.customerId);
+  if (!customer) throw new CommerceError(404, 'CUSTOMER_NOT_FOUND', 'Customer not found.');
+
+  let items = input.items || [];
+  let quoteId: string | null = null;
+  if (input.quoteId) {
+    if (items.length > 0) {
+      throw new CommerceError(400, 'INVALID_CHECKOUT', 'Use either a quote or package items, not both.');
+    }
+    const quote = db.prepare('SELECT * FROM quotes WHERE id = ?').get(input.quoteId) as
+      | {
+          id: string;
+          customer_id: string;
+          product_id: string;
+          quantity: number;
+          billing_cycle: BillingCycle;
+          status: string;
+          expires_at: string;
+        }
+      | undefined;
+    if (!quote || quote.customer_id !== input.customerId) {
+      throw new CommerceError(404, 'QUOTE_NOT_FOUND', 'Quote not found.');
+    }
+    if (quote.status === 'expired' || quote.expires_at <= input.nowIso) {
+      throw new CommerceError(409, 'QUOTE_EXPIRED', 'This quote has expired. Request a new quote.');
+    }
+    if (quote.status !== 'active') {
+      throw new CommerceError(409, 'QUOTE_NOT_ACTIVE', `This quote is ${quote.status}.`);
+    }
+    items = [{ productId: quote.product_id, quantity: quote.quantity, billingCycle: quote.billing_cycle }];
+    quoteId = quote.id;
+  }
+
+  if (!Array.isArray(items) || items.length < 1 || items.length > 10) {
+    throw new CommerceError(400, 'INVALID_CHECKOUT', 'Choose between 1 and 10 catalog packages.');
+  }
+
+  const preparedItems: PreparedCheckoutItem[] = items.map((item) => {
+    const calc = getPricingForCalculation(
+      db,
+      String(item.productId || ''),
+      Number(item.quantity),
+      item.billingCycle === 'annual' ? 'annual' : 'monthly'
+    );
+    const vatAmountEtb = roundMoney((calc.subtotalEtb * DEFAULT_VAT_RATE_PCT) / 100);
+    return {
+      productId: calc.productId,
+      productName: calc.productName,
+      category: calc.category,
+      quantity: calc.quantity,
+      billingCycle: calc.billingCycle,
+      months: calc.months,
+      unitPriceEtb: calc.unitPriceEtb,
+      subtotalEtb: calc.subtotalEtb,
+      vatAmountEtb,
+      totalEtb: roundMoney(calc.subtotalEtb + vatAmountEtb),
+      priceIsSampleData: calc.priceIsSampleData,
+      cpuCores: calc.cpuCores,
+      ramGb: calc.ramGb,
+      storageTb: calc.storageTb,
+      connectivityMbps: calc.connectivityMbps,
+      requiredResources: calc.requiredResources,
+      quoteId,
+    };
+  });
+
+  const subtotalEtb = roundMoney(preparedItems.reduce((sum, item) => sum + item.subtotalEtb, 0));
+  const vatAmountEtb = roundMoney(preparedItems.reduce((sum, item) => sum + item.vatAmountEtb, 0));
+  const totalEtb = roundMoney(subtotalEtb + vatAmountEtb);
+  const requiredByResource = new Map<CoreResourceType, number>();
+  for (const item of preparedItems) {
+    for (const resource of item.requiredResources) {
+      requiredByResource.set(
+        resource.resourceType,
+        roundQty((requiredByResource.get(resource.resourceType) || 0) + resource.quantity)
+      );
+    }
+  }
+
+  const poolByType = new Map(
+    getCapacityPoolsAvailability(db, { nowIso: input.nowIso }).map((pool) => [pool.resourceType, pool])
+  );
+  const capacityShortages = [...requiredByResource.entries()]
+    .map(([resourceType, requested]) => {
+      const pool = poolByType.get(resourceType);
+      return {
+        resourceType,
+        requested,
+        available: pool?.availableCapacity || 0,
+        unit: pool?.unit || '',
+      };
+    })
+    .filter((shortage) => shortage.requested > shortage.available + 1e-6);
+
+  const holdExpiresAt = new Date(
+    Date.parse(input.nowIso) + getReservationTtlMinutes() * 60_000
+  ).toISOString();
+  return {
+    items: preparedItems,
+    subtotalEtb,
+    vatAmountEtb,
+    totalEtb,
+    holdExpiresAt,
+    capacityAvailable: capacityShortages.length === 0,
+    capacityShortages,
+  };
+}
+
+function getCustomerCheckoutRecord(db: Database.Database, checkoutId: string) {
+  const checkout = db
+    .prepare(
+      `SELECT c.*, p.id AS proforma_invoice_id, p.invoice_number, p.payment_reference,
+              p.currency, p.status AS invoice_status, p.issued_at, p.due_at
+       FROM customer_checkouts c
+       JOIN customer_proforma_invoices p ON p.checkout_id = c.id
+       WHERE c.id = ?`
+    )
+    .get(checkoutId) as Record<string, unknown> | undefined;
+  if (!checkout) return null;
+
+  const items = db
+    .prepare(
+      `SELECT ci.*, r.order_number
+       FROM customer_checkout_items ci
+       JOIN orders r ON r.id = ci.order_id
+       WHERE ci.checkout_id = ?
+       ORDER BY ci.created_at ASC, ci.id ASC`
+    )
+    .all(checkoutId) as Array<Record<string, unknown>>;
+  const reservationsByOrder = db.prepare(
+    'SELECT resource_type, quantity, status, expires_at FROM capacity_reservations WHERE order_id = ? ORDER BY resource_type ASC'
+  );
+  const finalInvoice = db
+    .prepare('SELECT * FROM customer_final_invoices WHERE checkout_id = ?')
+    .get(checkoutId) as
+    | {
+        id: string;
+        invoice_number: string;
+        currency: string;
+        subtotal_etb: number;
+        vat_rate_pct: number;
+        vat_amount_etb: number;
+        total_etb: number;
+        status: string;
+        issued_at: string;
+        paid_at: string;
+      }
+    | undefined;
+  const provisioningTask = db
+    .prepare('SELECT id, task_number, status, created_at, completed_at, completion_note FROM customer_provisioning_tasks WHERE checkout_id = ?')
+    .get(checkoutId) as
+    | {
+        id: string;
+        task_number: string;
+        status: string;
+        created_at: string;
+        completed_at: string | null;
+        completion_note: string | null;
+      }
+    | undefined;
+  return {
+    ...checkout,
+    items: items.map((item) => ({
+      ...item,
+      reservations: reservationsByOrder.all(item.order_id),
+    })),
+    proformaInvoice: {
+      id: checkout.proforma_invoice_id,
+      invoiceNumber: checkout.invoice_number,
+      paymentReference: checkout.payment_reference,
+      currency: checkout.currency,
+      subtotalEtb: checkout.subtotal_etb,
+      vatRatePct: checkout.vat_rate_pct,
+      vatAmountEtb: checkout.vat_amount_etb,
+      totalEtb: checkout.total_etb,
+      status: checkout.invoice_status,
+      issuedAt: checkout.issued_at,
+      dueAt: checkout.due_at,
+    },
+    finalInvoice: finalInvoice
+      ? {
+          id: finalInvoice.id,
+          invoiceNumber: finalInvoice.invoice_number,
+          currency: finalInvoice.currency,
+          subtotalEtb: finalInvoice.subtotal_etb,
+          vatRatePct: finalInvoice.vat_rate_pct,
+          vatAmountEtb: finalInvoice.vat_amount_etb,
+          totalEtb: finalInvoice.total_etb,
+          status: finalInvoice.status,
+          issuedAt: finalInvoice.issued_at,
+          paidAt: finalInvoice.paid_at,
+        }
+      : null,
+    provisioningTask: provisioningTask
+      ? {
+          id: provisioningTask.id,
+          taskNumber: provisioningTask.task_number,
+          status: provisioningTask.status,
+          createdAt: provisioningTask.created_at,
+          completedAt: provisioningTask.completed_at,
+          completionNote: provisioningTask.completion_note,
+        }
+      : null,
+  };
+}
+
+export function previewCustomerCheckout(
+  db: Database.Database,
+  input: {
+    customerId: string;
+    items?: CustomerCheckoutItemInput[];
+    quoteId?: string;
+    nowIso?: string;
+  }
+) {
+  ensureCoreCatalogDefaults(db);
+  const nowIso = input.nowIso || new Date().toISOString();
+  const tx = db.transaction(() => {
+    expireStaleQuotesAndReservations(db, nowIso);
+    const calculation = calculateCheckout(db, { ...input, nowIso });
+    return {
+      currency: 'ETB',
+      vatRatePct: DEFAULT_VAT_RATE_PCT,
+      ...calculation,
+    };
+  });
+  return tx.immediate();
+}
+
+export function createCustomerCheckout(
+  db: Database.Database,
+  input: {
+    customerId: string;
+    items?: CustomerCheckoutItemInput[];
+    quoteId?: string;
+    idempotencyKey: string;
+    expectedTotalEtb: number;
+    auth: AuthContext;
+    ipAddress?: string;
+    nowIso?: string;
+  }
+) {
+  ensureCoreCatalogDefaults(db);
+  const idempotencyKey = String(input.idempotencyKey || '').trim().slice(0, 128);
+  if (!idempotencyKey) {
+    throw new CommerceError(400, 'IDEMPOTENCY_KEY_REQUIRED', 'An idempotency key is required.');
+  }
+  const nowIso = input.nowIso || new Date().toISOString();
+
+  const tx = db.transaction(() => {
+    expireStaleQuotesAndReservations(db, nowIso);
+    const existing = db
+      .prepare('SELECT id FROM customer_checkouts WHERE customer_id = ? AND idempotency_key = ?')
+      .get(input.customerId, idempotencyKey) as { id: string } | undefined;
+    if (existing) {
+      return { duplicate: true, checkout: getCustomerCheckoutRecord(db, existing.id) };
+    }
+
+    const calculation = calculateCheckout(db, { ...input, nowIso });
+    if (!calculation.capacityAvailable) {
+      throw new CommerceError(
+        409,
+        'INSUFFICIENT_CAPACITY',
+        'One or more selected packages are no longer available at the requested capacity.',
+        { capacityShortages: calculation.capacityShortages }
+      );
+    }
+    if (
+      !Number.isFinite(input.expectedTotalEtb) ||
+      Math.abs(input.expectedTotalEtb - calculation.totalEtb) > 0.009
+    ) {
+      throw new CommerceError(409, 'CHECKOUT_CHANGED', 'The price changed. Review the updated order summary.', {
+        currency: 'ETB',
+        vatRatePct: DEFAULT_VAT_RATE_PCT,
+        ...calculation,
+      });
+    }
+
+    const checkoutId = createId('chk');
+    const checkoutNumber = makeOrderNumber('CHK');
+    const proformaId = createId('pro');
+    const proformaNumber = makeOrderNumber('PF');
+    const paymentReference = `PAY-${createId('ref').slice(4).toUpperCase()}`;
+    db.prepare(
+      `INSERT INTO customer_checkouts (
+        id, checkout_number, customer_id, idempotency_key, status, subtotal_etb,
+        vat_rate_pct, vat_amount_etb, total_etb, hold_expires_at, created_by_user_id,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, 'awaiting_payment', ?, 15, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      checkoutId,
+      checkoutNumber,
+      input.customerId,
+      idempotencyKey,
+      calculation.subtotalEtb,
+      calculation.vatAmountEtb,
+      calculation.totalEtb,
+      calculation.holdExpiresAt,
+      input.auth.userId,
+      nowIso,
+      nowIso
+    );
+    db.prepare(
+      `INSERT INTO customer_proforma_invoices (
+        id, checkout_id, customer_id, invoice_number, payment_reference, currency,
+        subtotal_etb, vat_rate_pct, vat_amount_etb, total_etb, status, issued_at, due_at
+      ) VALUES (?, ?, ?, ?, ?, 'ETB', ?, 15, ?, ?, 'issued', ?, ?)`
+    ).run(
+      proformaId,
+      checkoutId,
+      input.customerId,
+      proformaNumber,
+      paymentReference,
+      calculation.subtotalEtb,
+      calculation.vatAmountEtb,
+      calculation.totalEtb,
+      nowIso,
+      calculation.holdExpiresAt
+    );
+
+    const insertOrder = db.prepare(
+      `INSERT INTO orders (
+        id, order_number, customer_id, quote_id, product_id, quantity, billing_cycle, months,
+        unit_price_etb, subtotal_etb, vat_rate_pct, vat_amount_etb, total_etb, price_is_sample_data,
+        status, idempotency_key, created_by_user_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 15, ?, ?, ?, 'pending_approval', ?, ?, ?, ?)`
+    );
+    const insertItem = db.prepare(
+      `INSERT INTO customer_checkout_items (
+        id, checkout_id, order_id, product_id, product_name, category, quantity, billing_cycle,
+        months, unit_price_etb, subtotal_etb, vat_amount_etb, total_etb, cpu_cores, ram_gb,
+        storage_tb, connectivity_mbps, price_is_sample_data, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    );
+    const insertReservation = db.prepare(
+      `INSERT INTO capacity_reservations (
+        id, order_id, customer_id, resource_type, quantity, status, expires_at, created_at
+      ) VALUES (?, ?, ?, ?, ?, 'active', ?, ?)`
+    );
+
+    calculation.items.forEach((item, index) => {
+      const orderId = createId('ord');
+      const orderNumber = makeOrderNumber('ORD');
+      insertOrder.run(
+        orderId,
+        orderNumber,
+        input.customerId,
+        item.quoteId,
+        item.productId,
+        item.quantity,
+        item.billingCycle,
+        item.months,
+        item.unitPriceEtb,
+        item.subtotalEtb,
+        item.vatAmountEtb,
+        item.totalEtb,
+        item.priceIsSampleData ? 1 : 0,
+        `checkout:${checkoutId}:${index}`,
+        input.auth.userId,
+        nowIso,
+        nowIso
+      );
+      insertItem.run(
+        createId('chi'),
+        checkoutId,
+        orderId,
+        item.productId,
+        item.productName,
+        item.category,
+        item.quantity,
+        item.billingCycle,
+        item.months,
+        item.unitPriceEtb,
+        item.subtotalEtb,
+        item.vatAmountEtb,
+        item.totalEtb,
+        item.cpuCores,
+        item.ramGb,
+        item.storageTb,
+        item.connectivityMbps,
+        item.priceIsSampleData ? 1 : 0,
+        nowIso
+      );
+      for (const resource of item.requiredResources) {
+        insertReservation.run(
+          createId('rsv'),
+          orderId,
+          input.customerId,
+          resource.resourceType,
+          resource.quantity,
+          calculation.holdExpiresAt,
+          nowIso
+        );
+      }
+    });
+
+    if (input.quoteId) {
+      db.prepare("UPDATE quotes SET status = 'converted' WHERE id = ?").run(input.quoteId);
+    }
+    recordAuditEvent(db, {
+      actorUserId: input.auth.userId,
+      actorEmail: input.auth.email,
+      actorRole: input.auth.roleName,
+      action: 'CUSTOMER_CHECKOUT_PROFORMA_ISSUED',
+      resourceType: 'customer_checkout',
+      resourceId: checkoutId,
+      details: {
+        checkoutNumber,
+        proformaInvoiceNumber: proformaNumber,
+        paymentReference,
+        itemCount: calculation.items.length,
+        totalEtb: calculation.totalEtb,
+        holdExpiresAt: calculation.holdExpiresAt,
+      },
+      ipAddress: input.ipAddress,
+    });
+    createNotification(db, {
+      customerId: input.customerId,
+      alertType: 'proforma_invoice_issued',
+      severity: 'info',
+      title: `Proforma invoice ${proformaNumber} issued`,
+      message: `Checkout ${checkoutNumber} is awaiting payment for ${calculation.totalEtb.toFixed(2)} ETB. Capacity is held until ${calculation.holdExpiresAt}.`,
+    });
+
+    return { duplicate: false, checkout: getCustomerCheckoutRecord(db, checkoutId) };
+  });
+  return tx.immediate();
 }
 
 export function createCustomerQuote(
@@ -730,6 +1242,16 @@ export function cancelCustomerOrder(
     if (!order || order.customer_id !== input.customerId) {
       throw new CommerceError(404, 'ORDER_NOT_FOUND', 'Resource not found.');
     }
+    const checkoutItem = db
+      .prepare('SELECT checkout_id FROM customer_checkout_items WHERE order_id = ?')
+      .get(order.id);
+    if (checkoutItem) {
+      throw new CommerceError(
+        409,
+        'CHECKOUT_CANCEL_REQUIRED',
+        'Cancel the complete checkout so all reserved package capacity is released together.'
+      );
+    }
     if (order.status !== 'pending_approval') {
       throw new CommerceError(
         409,
@@ -766,6 +1288,66 @@ export function cancelCustomerOrder(
   return tx.immediate();
 }
 
+export function cancelCustomerCheckout(
+  db: Database.Database,
+  input: {
+    checkoutId: string;
+    customerId: string;
+    auth: AuthContext;
+    ipAddress?: string;
+    nowIso?: string;
+  }
+) {
+  const nowIso = input.nowIso || new Date().toISOString();
+  const tx = db.transaction(() => {
+    expireStaleQuotesAndReservations(db, nowIso);
+    const checkout = db.prepare('SELECT * FROM customer_checkouts WHERE id = ?').get(input.checkoutId) as
+      | { id: string; customer_id: string; status: string; checkout_number: string }
+      | undefined;
+    if (!checkout || checkout.customer_id !== input.customerId) {
+      throw new CommerceError(404, 'CHECKOUT_NOT_FOUND', 'Checkout not found.');
+    }
+    if (checkout.status !== 'awaiting_payment') {
+      throw new CommerceError(
+        409,
+        'CHECKOUT_CANNOT_CANCEL',
+        `Only checkouts awaiting payment can be cancelled (current status: ${checkout.status}).`
+      );
+    }
+
+    const orderIds = db
+      .prepare('SELECT order_id FROM customer_checkout_items WHERE checkout_id = ?')
+      .all(checkout.id) as Array<{ order_id: string }>;
+    for (const { order_id } of orderIds) {
+      db.prepare(
+        `UPDATE capacity_reservations
+         SET status = 'released', released_at = ?, release_reason = 'customer_checkout_cancelled'
+         WHERE order_id = ? AND status = 'active'`
+      ).run(nowIso, order_id);
+      db.prepare("UPDATE orders SET status = 'cancelled', updated_at = ? WHERE id = ? AND status = 'pending_approval'")
+        .run(nowIso, order_id);
+    }
+    db.prepare(
+      `UPDATE customer_checkouts SET status = 'cancelled', updated_at = ? WHERE id = ? AND status = 'awaiting_payment'`
+    ).run(nowIso, checkout.id);
+    db.prepare(
+      `UPDATE customer_proforma_invoices SET status = 'void' WHERE checkout_id = ? AND status = 'issued'`
+    ).run(checkout.id);
+    recordAuditEvent(db, {
+      actorUserId: input.auth.userId,
+      actorEmail: input.auth.email,
+      actorRole: input.auth.roleName,
+      action: 'CUSTOMER_CHECKOUT_CANCELLED',
+      resourceType: 'customer_checkout',
+      resourceId: checkout.id,
+      details: { checkoutNumber: checkout.checkout_number, itemCount: orderIds.length },
+      ipAddress: input.ipAddress,
+    });
+    return getCustomerCheckoutRecord(db, checkout.id);
+  });
+  return tx.immediate();
+}
+
 export function reviewAdminOrder(
   db: Database.Database,
   input: {
@@ -786,6 +1368,23 @@ export function reviewAdminOrder(
     const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(input.orderId) as any;
     if (!order) {
       return { __commerceError: new CommerceError(404, 'ORDER_NOT_FOUND', 'Order not found.') };
+    }
+    const checkout = db
+      .prepare(
+        `SELECT c.checkout_number, c.status
+         FROM customer_checkout_items ci
+         JOIN customer_checkouts c ON c.id = ci.checkout_id
+         WHERE ci.order_id = ?`
+      )
+      .get(order.id) as { checkout_number: string; status: string } | undefined;
+    if (checkout) {
+      return {
+        __commerceError: new CommerceError(
+          409,
+          'CHECKOUT_PAYMENT_REQUIRED',
+          `Checkout ${checkout.checkout_number} must complete its payment workflow before an order can be activated.`
+        ),
+      };
     }
     if (order.status === 'expired') {
       return {
@@ -1143,6 +1742,9 @@ export function listCustomerCommerceRecords(db: Database.Database, customerId: s
       `SELECT o.*, p.name as product_name
        FROM orders o JOIN products p ON p.id = o.product_id
        WHERE o.customer_id = ?
+         AND NOT EXISTS (
+           SELECT 1 FROM customer_checkout_items ci WHERE ci.order_id = o.id
+         )
        ORDER BY o.created_at DESC`
     )
     .all(customerId) as any[];
@@ -1158,9 +1760,15 @@ export function listCustomerCommerceRecords(db: Database.Database, customerId: s
     resByOrder.set(r.order_id, arr);
   }
 
+  const checkouts = (
+    db.prepare('SELECT id FROM customer_checkouts WHERE customer_id = ? ORDER BY created_at DESC').all(customerId) as
+      Array<{ id: string }>
+  ).map(({ id }) => getCustomerCheckoutRecord(db, id));
+
   return {
     quotes,
     orders: orders.map((o) => ({ ...o, reservations: resByOrder.get(o.id) || [] })),
+    checkouts,
   };
 }
 
@@ -1169,10 +1777,13 @@ export function listAdminOrdersQueue(db: Database.Database, statusFilter = 'pend
   const ts = nowIso || new Date().toISOString();
   expireStaleQuotesAndReservations(db, ts);
 
+  const legacyOrderFilter = `NOT EXISTS (
+    SELECT 1 FROM customer_checkout_items ci WHERE ci.order_id = o.id
+  )`;
   const where =
     statusFilter === 'all'
-      ? ''
-      : `WHERE o.status = ?`;
+      ? `WHERE ${legacyOrderFilter}`
+      : `WHERE o.status = ? AND ${legacyOrderFilter}`;
 
   const orders = (
     statusFilter === 'all'
@@ -1201,11 +1812,12 @@ export function listAdminOrdersQueue(db: Database.Database, statusFilter = 'pend
   const counts = db
     .prepare(
       `SELECT
-         SUM(CASE WHEN status = 'pending_approval' THEN 1 ELSE 0 END) as pending_count,
-         SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved_count,
-         SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected_count,
-         SUM(CASE WHEN status = 'expired' THEN 1 ELSE 0 END) as expired_count
-       FROM orders`
+         SUM(CASE WHEN o.status = 'pending_approval' THEN 1 ELSE 0 END) as pending_count,
+         SUM(CASE WHEN o.status = 'approved' THEN 1 ELSE 0 END) as approved_count,
+         SUM(CASE WHEN o.status = 'rejected' THEN 1 ELSE 0 END) as rejected_count,
+         SUM(CASE WHEN o.status = 'expired' THEN 1 ELSE 0 END) as expired_count
+       FROM orders o
+       WHERE ${legacyOrderFilter}`
     )
     .get() as any;
 

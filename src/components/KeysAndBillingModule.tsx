@@ -126,12 +126,6 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
     }
   };
 
-  const handlePayInvoice = async (invoiceId: string) => {
-    await apiFetch(`/billing/invoices/${invoiceId}/pay`, { method: 'POST', body: JSON.stringify({ method: 'Corporate Wire' }) });
-    setStatusMsg('Payment recorded and subscription reconciled.');
-    load();
-  };
-
   const handleBuyCredits = async () => {
     await apiFetch('/billing/credits/purchase', {
       method: 'POST',
@@ -639,13 +633,9 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
                         <Mail className="w-3 h-3" />
                       </button>
                       {inv.status !== 'paid' ? (
-                        <button
-                          type="button"
-                          onClick={() => handlePayInvoice(inv.id)}
-                          className="px-2.5 py-1 bg-[#6355F6] text-white rounded font-medium hover:bg-[#5143E0]"
-                        >
-                          Mark Paid
-                        </button>
+                        <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                          Finance verification required
+                        </span>
                       ) : (
                         <span className="text-slate-400 px-1">Settled</span>
                       )}
@@ -710,7 +700,6 @@ export const KeysAndBillingModule: React.FC<KeysAndBillingModuleProps> = ({ mode
         initialShowEmail={openEmailByDefault}
         onClose={() => setActiveReceipt(null)}
         onReceiptUpdated={(updated) => setActiveReceipt(updated)}
-        onMarkPaid={handlePayInvoice}
       />
     </div>
   );

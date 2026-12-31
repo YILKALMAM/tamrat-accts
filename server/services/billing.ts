@@ -130,8 +130,8 @@ export function ingestApiUsageEvent(
       `INSERT INTO api_usage_events (
         id, idempotency_key, customer_id, api_key_id, model_id,
         input_tokens, output_tokens, cached_tokens, latency_ms, status_code,
-        source_ip, country_code, wholesale_cost_usd, billed_amount_usd, margin_usd
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        source_ip, country_code, wholesale_cost_usd, billed_amount_usd, margin_usd, source_kind
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'live')`
     ).run(
       eventId,
       input.idempotencyKey,

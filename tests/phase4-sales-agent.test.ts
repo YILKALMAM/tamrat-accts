@@ -187,14 +187,33 @@ describe('Phase 4: Legacy Token Deactivation, 48h Hold & Multilingual Sales Agen
     expect(unconfirmed.json.code).toBe('EXPLICIT_CONFIRMATION_REQUIRED');
     expect((db.prepare('SELECT COUNT(*) as c FROM orders').get() as any).c).toBe(0);
 
-    // Explicit confirmation submits the order for admin approval (even with LLM offline)
-    const confirmed = await srv.request('/sales-agent/confirm-order', {
+    // The legacy Sales Agent endpoint cannot bypass the checkout summary.
+    const legacyConfirm = await srv.request('/sales-agent/confirm-order', {
       token: custAToken,
       body: { quoteId: enRes.json.draftQuote.id, confirmed: true, idempotencyKey: 'yes-1' },
     });
-    expect(confirmed.status).toBe(201);
-    expect(confirmed.json.order.status).toBe('pending_approval');
-    expect(confirmed.json.order.total_etb).toBe(20700);
+    expect(legacyConfirm.status).toBe(409);
+    expect(legacyConfirm.json.code).toBe('CHECKOUT_REVIEW_REQUIRED');
+    expect((db.prepare('SELECT COUNT(*) as c FROM orders').get() as any).c).toBe(0);
+
+    const checkoutPreview = await srv.request('/commerce/checkout-preview', {
+      token: custAToken,
+      body: { quoteId: enRes.json.draftQuote.id },
+    });
+    expect(checkoutPreview.status).toBe(200);
+    expect(checkoutPreview.json.totalEtb).toBe(20700);
+    const checkout = await srv.request('/commerce/checkouts', {
+      token: custAToken,
+      body: {
+        quoteId: enRes.json.draftQuote.id,
+        expectedTotalEtb: checkoutPreview.json.totalEtb,
+        idempotencyKey: 'sales-checkout-1',
+      },
+    });
+    expect(checkout.status).toBe(201);
+    expect(checkout.json.checkout.status).toBe('awaiting_payment');
+    expect(checkout.json.checkout.proformaInvoice.totalEtb).toBe(20700);
+    expect((db.prepare('SELECT COUNT(*) as c FROM orders').get() as any).c).toBe(1);
 
     // 2. Amharic recommendation
     const amRes = await srv.request('/sales-agent/chat', {
