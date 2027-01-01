@@ -99,27 +99,66 @@ import {
   verifyCustomerOtp,
   type OtpDeliveryAdapter,
 } from '../services/registrationVerification';
+import {
+  getCustomerPaymentSummary,
+  listAdminPaymentSubmissions,
+  PaymentReceiptError,
+  readAdminReceiptFile,
+  reviewAdminPaymentSubmission,
+  submitCustomerPaymentReceipt,
+  type ReceiptScanner,
+} from '../services/paymentReceipts';
+import {
+  CheckoutActivationError,
+  completeProvisioningTask,
+  listAdminCheckoutActivationQueue,
+  setProvisioningTaskInProgress,
+  startCheckoutActivation,
+} from '../services/checkoutActivation';
 import { getCustomerResourceDashboard } from '../services/customerResourceDashboard';
 import {
+  recordLiveResourceUsage,
+  ResourceUsageIngestionError,
+} from '../services/resourceUsageIngestion';
+import {
   CommerceError,
+  cancelCustomerCheckout,
   cancelCustomerOrder,
   completeMockOrderPayment,
+  createCustomerCheckout,
   createCustomerOrder,
   createCustomerQuote,
   getCatalogOverview,
   listAdminOrdersQueue,
   listCustomerCommerceRecords,
+  previewCustomerCheckout,
   reviewAdminOrder,
   updateAdminCapacityPool,
   updateAdminPackagePricing,
   type CoreResourceType,
 } from '../services/catalogOrders';
 import {
-  confirmSalesAgentOrder,
+  explainCustomerNeedsRecommendations,
   listAdminSalesHandovers,
   listSalesAgentHistory,
   runCustomerSalesAgent,
 } from '../services/salesAgent';
+import {
+  confirmCustomerNeedsSizingRules,
+  deleteCustomerNeedsProfile,
+  getCustomerNeedsProfile,
+  getCustomerNeedsRecommendations,
+  getCustomerNeedsSizingRules,
+  saveCustomerNeedsProfile,
+  skipCustomerNeedsSurvey,
+  updateCustomerNeedsSizingRules,
+} from '../services/customerNeeds';
+import {
+  listAdminPaymentMethods,
+  listEnabledPaymentMethods,
+  PaymentMethodError,
+  updateAdminPaymentMethod,
+} from '../services/paymentMethods';
 
 function issueSession(
   db: Database.Database,
@@ -191,6 +230,8 @@ function verifyUserMfaCode(db: Database.Database, userId: string, candidateCode:
 
 export interface ApiRouterOptions {
   otpDeliveryAdapter?: OtpDeliveryAdapter;
+  receiptScanner?: ReceiptScanner;
+  receiptStorageRoot?: string;
 }
 
 export function createApiRouter(db: Database.Database, options: ApiRouterOptions = {}): Router {
@@ -1971,40 +2012,21 @@ export function createApiRouter(db: Database.Database, options: ApiRouterOptions
   });
 
   router.post('/billing/invoices/:id/pay', requireAuth, (req: Request, res: Response) => {
-    const inv = db.prepare('SELECT * FROM invoices WHERE id = ?').get(req.params.id) as any;
-    if (!inv) {
-      res.status(404).json({ error: 'Invoice not found' });
+    const invoice = db.prepare('SELECT id, customer_id FROM invoices WHERE id = ?').get(req.params.id) as
+      | { id: string; customer_id: string }
+      | undefined;
+    if (!invoice) {
+      res.status(404).json({ error: 'Invoice not found.' });
       return;
     }
-    if (req.auth!.scope === 'customer' && inv.customer_id !== req.auth!.customerId) {
-      rejectCrossTenant(req, res, 'invoice', inv.id, 'POST /billing/invoices/:id/pay');
+    if (req.auth!.scope === 'customer' && invoice.customer_id !== req.auth!.customerId) {
+      rejectCrossTenant(req, res, 'invoice', invoice.id, 'POST /billing/invoices/:id/pay');
       return;
     }
-
-    const due = Math.max(0, Number((inv.total_usd - inv.amount_paid_usd).toFixed(2)));
-    const method = String(req.body?.method || 'Corporate Card');
-    const tx = db.transaction(() => {
-      db.prepare("UPDATE invoices SET amount_paid_usd = total_usd, status = 'paid' WHERE id = ?").run(inv.id);
-      db.prepare(
-        `INSERT INTO payments (id, invoice_id, customer_id, amount_usd, method, status, reference_code)
-         VALUES (?, ?, ?, ?, ?, 'succeeded', ?)`
-      ).run(createId('pay'), inv.id, inv.customer_id, due, method, `PAY-${inv.invoice_number}`);
-      db.prepare("UPDATE subscriptions SET status = 'active' WHERE customer_id = ? AND status = 'past_due'").run(
-        inv.customer_id
-      );
-      recordAuditEvent(db, {
-        actorUserId: req.auth!.userId,
-        actorEmail: req.auth!.email,
-        actorRole: req.auth!.roleName,
-        action: 'INVOICE_PAID',
-        resourceType: 'invoice',
-        resourceId: inv.id,
-        details: { amountUsd: due, method },
-      });
+    res.status(410).json({
+      error: 'Directly marking an invoice paid is disabled. Submit payment evidence for a checkout proforma instead.',
+      code: 'PAYMENT_REVIEW_REQUIRED',
     });
-
-    tx();
-    res.json({ ok: true, invoice: db.prepare('SELECT * FROM invoices WHERE id = ?').get(inv.id) });
   });
 
   router.post('/billing/credits/purchase', legacyTokenApiDisabled, requireAuth, (req: Request, res: Response) => {
@@ -2902,6 +2924,139 @@ export function createApiRouter(db: Database.Database, options: ApiRouterOptions
     res.json(payload);
   });
 
+  router.post(
+    '/internal/resource-usage',
+    requireAuth,
+    requireInternal,
+    requireRoles(['Infrastructure Administrator']),
+    (req: Request, res: Response) => {
+      try {
+        const usage = recordLiveResourceUsage(db, {
+          customerId: req.body?.customerId,
+          subscriptionId: req.body?.subscriptionId,
+          resourceType: req.body?.resourceType,
+          resourceCapacity: req.body?.resourceCapacity,
+          unit: req.body?.unit,
+          utilizationPct: req.body?.utilizationPct,
+          usageDate: req.body?.usageDate,
+          auth: req.auth!,
+          ipAddress: getClientIp(req),
+        });
+        res.status(201).json({ usage });
+      } catch (err: any) {
+        if (err instanceof ResourceUsageIngestionError) {
+          res.status(err.statusCode).json({ error: err.message, code: err.code });
+          return;
+        }
+        res.status(500).json({ error: 'Unable to record live resource usage.' });
+      }
+    }
+  );
+
+  router.get('/portal/needs', requireAuth, (req: Request, res: Response) => {
+    const requestedCustomerId = req.query.customerId ? String(req.query.customerId) : undefined;
+    const scopedId = resolveScopedCustomerId(req, requestedCustomerId);
+    if (scopedId === '__FORBIDDEN__' || !scopedId) {
+      rejectCrossTenant(req, res, 'customer_needs_profile', requestedCustomerId || '', 'GET /portal/needs');
+      return;
+    }
+    res.json({ profile: getCustomerNeedsProfile(db, scopedId) });
+  });
+
+  router.put('/portal/needs', requireAuth, (req: Request, res: Response) => {
+    if (req.auth!.scope !== 'customer') {
+      res.status(403).json({ error: 'Only the verified customer can edit this needs profile.' });
+      return;
+    }
+    try {
+      const profile = saveCustomerNeedsProfile(db, {
+        customerId: req.auth!.customerId!,
+        userId: req.auth!.userId,
+        consent: req.body?.consent === true,
+        answers: req.body?.answers,
+      });
+      recordAuditEvent(db, {
+        actorUserId: req.auth!.userId,
+        actorEmail: req.auth!.email,
+        actorRole: req.auth!.roleName,
+        action: 'CUSTOMER_NEEDS_PROFILE_SAVED',
+        resourceType: 'customer_needs_profile',
+        resourceId: req.auth!.customerId!,
+        details: { surveyVersion: profile.surveyVersion, consentRecorded: true },
+        ipAddress: getClientIp(req),
+      });
+      res.json({ profile });
+    } catch (err: any) {
+      res.status(400).json({ error: err?.message || 'Unable to save survey answers.' });
+    }
+  });
+
+  router.post('/portal/needs/skip', requireAuth, (req: Request, res: Response) => {
+    if (req.auth!.scope !== 'customer' || !req.auth!.customerId) {
+      res.status(403).json({ error: 'Only a verified customer can skip this survey.' });
+      return;
+    }
+    const profile = skipCustomerNeedsSurvey(db, req.auth!.customerId, req.auth!.userId);
+    recordAuditEvent(db, {
+      actorUserId: req.auth!.userId,
+      actorEmail: req.auth!.email,
+      actorRole: req.auth!.roleName,
+      action: 'CUSTOMER_NEEDS_SURVEY_SKIPPED',
+      resourceType: 'customer_needs_profile',
+      resourceId: req.auth!.customerId,
+      details: { surveyVersion: profile.surveyVersion },
+      ipAddress: getClientIp(req),
+    });
+    res.json({ profile });
+  });
+
+  router.delete('/portal/needs', requireAuth, (req: Request, res: Response) => {
+    if (req.auth!.scope !== 'customer' || !req.auth!.customerId) {
+      res.status(403).json({ error: 'Only a verified customer can delete their survey answers.' });
+      return;
+    }
+    const profile = deleteCustomerNeedsProfile(db, req.auth!.customerId, req.auth!.userId);
+    recordAuditEvent(db, {
+      actorUserId: req.auth!.userId,
+      actorEmail: req.auth!.email,
+      actorRole: req.auth!.roleName,
+      action: 'CUSTOMER_NEEDS_PROFILE_DELETED',
+      resourceType: 'customer_needs_profile',
+      resourceId: req.auth!.customerId,
+      details: { answersDeleted: true },
+      ipAddress: getClientIp(req),
+    });
+    res.json({ profile });
+  });
+
+  router.post('/portal/needs/recommendations', requireAuth, async (req: Request, res: Response) => {
+    const requestedCustomerId = req.body?.customerId ? String(req.body.customerId) : undefined;
+    const scopedId = resolveScopedCustomerId(req, requestedCustomerId);
+    if (scopedId === '__FORBIDDEN__' || !scopedId) {
+      rejectCrossTenant(req, res, 'customer_needs_recommendations', requestedCustomerId || '', 'POST /portal/needs/recommendations');
+      return;
+    }
+    try {
+      const recommendation = getCustomerNeedsRecommendations(db, scopedId);
+      const customer = db.prepare('SELECT preferred_language FROM customers WHERE id = ?').get(scopedId) as
+        | { preferred_language?: string }
+        | undefined;
+      const language = ['en', 'am', 'om'].includes(String(req.body?.language || customer?.preferred_language || 'en'))
+        ? String(req.body?.language || customer?.preferred_language || 'en') as 'en' | 'am' | 'om'
+        : 'en';
+      const sales = await explainCustomerNeedsRecommendations(db, {
+        customerId: scopedId,
+        recommendation,
+        language,
+        auth: req.auth!,
+        ipAddress: getClientIp(req),
+      });
+      res.json({ ...recommendation, ...sales });
+    } catch (err: any) {
+      res.status(500).json({ error: err?.message || 'Unable to create a needs-based recommendation.' });
+    }
+  });
+
   // =========================================================================
   // PHASE 3: CATALOG, EXPIRING QUOTES, IDEMPOTENT ORDERS & ATOMIC RESERVATIONS
   // =========================================================================
@@ -2912,6 +3067,280 @@ export function createApiRouter(db: Database.Database, options: ApiRouterOptions
     'Commercial Manager',
     'Infrastructure Administrator',
   ];
+  const PAYMENT_FINANCE_ROLES = ['Super Administrator', 'Chief Financial Officer', 'Finance Officer'];
+  const PROVISIONING_ROLES = [...PAYMENT_FINANCE_ROLES, 'Infrastructure Administrator'];
+
+  router.get(
+    '/admin/customer-needs/sizing-rules',
+    requireAuth,
+    requireRoles(ORDER_APPROVAL_ROLES),
+    (_req: Request, res: Response) => {
+      const rules = getCustomerNeedsSizingRules(db);
+      if (!rules) {
+        res.status(500).json({ error: 'Customer needs sizing rules are not initialized.' });
+        return;
+      }
+      res.json({ rules });
+    }
+  );
+
+  router.patch(
+    '/admin/customer-needs/sizing-rules',
+    requireAuth,
+    requireRoles(ORDER_APPROVAL_ROLES),
+    (req: Request, res: Response) => {
+      try {
+        const rules = updateCustomerNeedsSizingRules(db, req.body ?? {}, req.auth!.email);
+        recordAuditEvent(db, {
+          actorUserId: req.auth!.userId,
+          actorEmail: req.auth!.email,
+          actorRole: req.auth!.roleName,
+          action: 'CUSTOMER_NEEDS_SIZING_RULES_UPDATED',
+          resourceType: 'customer_needs_sizing_rules',
+          resourceId: '1',
+          details: { isSampleData: Boolean(rules.is_sample_data) },
+          ipAddress: getClientIp(req),
+        });
+        res.json({ rules });
+      } catch (err: any) {
+        res.status(400).json({ error: err?.message || 'Unable to update sizing rules.' });
+      }
+    }
+  );
+
+  router.post(
+    '/admin/customer-needs/sizing-rules/confirm',
+    requireAuth,
+    requireRoles(['Super Administrator']),
+    (req: Request, res: Response) => {
+      const rules = confirmCustomerNeedsSizingRules(db, req.auth!.email);
+      if (!rules) {
+        res.status(500).json({ error: 'Customer needs sizing rules are not initialized.' });
+        return;
+      }
+      recordAuditEvent(db, {
+        actorUserId: req.auth!.userId,
+        actorEmail: req.auth!.email,
+        actorRole: req.auth!.roleName,
+        action: 'CUSTOMER_NEEDS_SIZING_RULES_CONFIRMED',
+        resourceType: 'customer_needs_sizing_rules',
+        resourceId: '1',
+        details: { isSampleData: Boolean(rules.is_sample_data) },
+        ipAddress: getClientIp(req),
+      });
+      res.json({ rules });
+    }
+  );
+
+  router.get(
+    '/admin/payment-methods',
+    requireAuth,
+    requireRoles(PAYMENT_FINANCE_ROLES),
+    (_req: Request, res: Response) => {
+      res.json({ methods: listAdminPaymentMethods(db) });
+    }
+  );
+
+  router.patch(
+    '/admin/payment-methods/:methodCode',
+    requireAuth,
+    requireRoles(PAYMENT_FINANCE_ROLES),
+    (req: Request, res: Response) => {
+      try {
+        const method = updateAdminPaymentMethod(
+          db,
+          String(req.params.methodCode || ''),
+          req.body ?? {},
+          req.auth!.email
+        );
+        recordAuditEvent(db, {
+          actorUserId: req.auth!.userId,
+          actorEmail: req.auth!.email,
+          actorRole: req.auth!.roleName,
+          action: 'PAYMENT_METHOD_UPDATED',
+          resourceType: 'payment_method',
+          resourceId: method.methodCode,
+          details: {
+            enabled: method.enabled,
+            changedFields: Object.keys(req.body ?? {}),
+          },
+          ipAddress: getClientIp(req),
+        });
+        res.json({ method });
+      } catch (err: any) {
+        if (err instanceof PaymentMethodError) {
+          res.status(err.statusCode).json({ error: err.message, code: err.code });
+          return;
+        }
+        res.status(500).json({ error: 'Unable to update payment method.' });
+      }
+    }
+  );
+
+  router.get(
+    '/admin/commerce/payments',
+    requireAuth,
+    requireRoles(PAYMENT_FINANCE_ROLES),
+    (req: Request, res: Response) => {
+      try {
+        res.json({ payments: listAdminPaymentSubmissions(db, String(req.query.status || 'under_review')) });
+      } catch (err: any) {
+        if (err instanceof PaymentReceiptError) {
+          res.status(err.statusCode).json({ error: err.message, code: err.code });
+          return;
+        }
+        res.status(500).json({ error: 'Unable to load payment review queue.' });
+      }
+    }
+  );
+
+  router.get(
+    '/admin/commerce/activation-queue',
+    requireAuth,
+    requireRoles(PROVISIONING_ROLES),
+    (_req: Request, res: Response) => {
+      res.json(listAdminCheckoutActivationQueue(db));
+    }
+  );
+
+  router.post(
+    '/admin/commerce/checkouts/:checkoutId/activate',
+    requireAuth,
+    requireRoles(PROVISIONING_ROLES),
+    (req: Request, res: Response) => {
+      try {
+        const result = startCheckoutActivation(db, {
+          checkoutId: String(req.params.checkoutId || ''),
+          auth: req.auth!,
+          ipAddress: getClientIp(req),
+        });
+        res.status(result.duplicate ? 200 : 201).json(result);
+      } catch (err: any) {
+        if (err instanceof CheckoutActivationError) {
+          res.status(err.statusCode).json({ error: err.message, code: err.code, details: err.details });
+          return;
+        }
+        res.status(500).json({ error: 'Unable to release capacity or create the activation task.' });
+      }
+    }
+  );
+
+  router.post(
+    '/admin/commerce/activation-tasks/:taskId/start',
+    requireAuth,
+    requireRoles(PROVISIONING_ROLES),
+    (req: Request, res: Response) => {
+      try {
+        res.json(setProvisioningTaskInProgress(db, {
+          taskId: String(req.params.taskId || ''),
+          auth: req.auth!,
+          ipAddress: getClientIp(req),
+        }));
+      } catch (err: any) {
+        if (err instanceof CheckoutActivationError) {
+          res.status(err.statusCode).json({ error: err.message, code: err.code });
+          return;
+        }
+        res.status(500).json({ error: 'Unable to start the activation task.' });
+      }
+    }
+  );
+
+  router.post(
+    '/admin/commerce/activation-tasks/:taskId/complete',
+    requireAuth,
+    requireRoles(PROVISIONING_ROLES),
+    (req: Request, res: Response) => {
+      try {
+        res.json(completeProvisioningTask(db, {
+          taskId: String(req.params.taskId || ''),
+          completionNote: typeof req.body?.completionNote === 'string' ? req.body.completionNote : '',
+          auth: req.auth!,
+          ipAddress: getClientIp(req),
+        }));
+      } catch (err: any) {
+        if (err instanceof CheckoutActivationError) {
+          res.status(err.statusCode).json({ error: err.message, code: err.code });
+          return;
+        }
+        res.status(500).json({ error: 'Unable to complete the activation task.' });
+      }
+    }
+  );
+
+  router.post(
+    '/admin/commerce/payments/:paymentId/review',
+    requireAuth,
+    requireRoles(PAYMENT_FINANCE_ROLES),
+    (req: Request, res: Response) => {
+      const decision = req.body?.decision;
+      if (decision !== 'confirm' && decision !== 'reject') {
+        res.status(400).json({ error: 'decision must be confirm or reject.', code: 'INVALID_DECISION' });
+        return;
+      }
+      const overpaymentResolution = req.body?.overpaymentResolution;
+      if (
+        overpaymentResolution !== undefined &&
+        overpaymentResolution !== 'manual_refund' &&
+        overpaymentResolution !== 'manual_credit'
+      ) {
+        res.status(400).json({ error: 'Invalid overpayment resolution.', code: 'INVALID_OVERPAYMENT_RESOLUTION' });
+        return;
+      }
+      try {
+        const payment = reviewAdminPaymentSubmission(db, {
+          paymentId: String(req.params.paymentId || ''),
+          decision,
+          reviewNote: typeof req.body?.reviewNote === 'string' ? req.body.reviewNote : undefined,
+          overpaymentResolution,
+          auth: req.auth!,
+          ipAddress: getClientIp(req),
+        });
+        res.json({ payment });
+      } catch (err: any) {
+        if (err instanceof PaymentReceiptError) {
+          res.status(err.statusCode).json({ error: err.message, code: err.code });
+          return;
+        }
+        res.status(500).json({ error: 'Unable to review this payment submission.' });
+      }
+    }
+  );
+
+  router.get(
+    '/admin/commerce/payments/:paymentId/receipt',
+    requireAuth,
+    requireRoles(PAYMENT_FINANCE_ROLES),
+    async (req: Request, res: Response) => {
+      try {
+        const receipt = await readAdminReceiptFile(
+          db,
+          String(req.params.paymentId || ''),
+          options.receiptStorageRoot
+        );
+        if (!receipt) {
+          res.status(404).json({ error: 'Receipt file not found.' });
+          return;
+        }
+        recordAuditEvent(db, {
+          actorUserId: req.auth!.userId,
+          actorEmail: req.auth!.email,
+          actorRole: req.auth!.roleName,
+          action: 'PAYMENT_RECEIPT_ACCESSED',
+          resourceType: 'payment_submission',
+          resourceId: String(req.params.paymentId || ''),
+          details: { downloaded: true },
+          ipAddress: getClientIp(req),
+        });
+        res.setHeader('Content-Type', receipt.mimeType);
+        res.setHeader('Content-Disposition', `attachment; filename="payment-receipt.${receipt.extension}"`);
+        res.setHeader('Content-Length', receipt.contents.length);
+        res.send(receipt.contents);
+      } catch {
+        res.status(500).json({ error: 'Unable to retrieve the private receipt file.' });
+      }
+    }
+  );
 
   router.get('/catalog', requireAuth, (_req: Request, res: Response) => {
     try {
@@ -2929,7 +3358,171 @@ export function createApiRouter(db: Database.Database, options: ApiRouterOptions
       return;
     }
 
-    res.json(listCustomerCommerceRecords(db, scopedId));
+    const records = listCustomerCommerceRecords(db, scopedId);
+    res.json({
+      ...records,
+      checkouts: records.checkouts.map((checkout: any) => ({
+        ...checkout,
+        paymentSummary: getCustomerPaymentSummary(db, checkout.id, scopedId),
+      })),
+      paymentMethods: listEnabledPaymentMethods(db),
+      receiptUploadAvailable: Boolean(options.receiptScanner || process.env.PAYMENT_RECEIPT_CLAMSCAN_PATH),
+      mockCheckoutEnabled: process.env.NODE_ENV !== 'production',
+    });
+  });
+
+  router.post('/commerce/checkouts/:checkoutId/payments', requireAuth, async (req: Request, res: Response) => {
+    if (req.auth!.scope !== 'customer' || !req.auth!.customerId) {
+      res.status(403).json({ error: 'Only the verified customer can submit a payment receipt.' });
+      return;
+    }
+    const checkoutId = String(req.params.checkoutId || '');
+    const checkout = db.prepare('SELECT customer_id FROM customer_checkouts WHERE id = ?').get(checkoutId) as
+      | { customer_id: string }
+      | undefined;
+    if (!checkout) {
+      res.status(404).json({ error: 'Checkout not found.' });
+      return;
+    }
+    const scopedId = resolveScopedCustomerId(req, checkout.customer_id);
+    if (scopedId === '__FORBIDDEN__' || scopedId !== req.auth!.customerId) {
+      rejectCrossTenant(req, res, 'checkout_payment', checkoutId, 'POST /commerce/checkouts/:checkoutId/payments');
+      return;
+    }
+    try {
+      const payment = await submitCustomerPaymentReceipt(db, {
+        checkoutId,
+        customerId: scopedId,
+        methodCode: String(req.body?.methodCode || ''),
+        paymentReference: req.body?.paymentReference,
+        receivingAccountIdentifier: req.body?.receivingAccountIdentifier,
+        transactionNumber: req.body?.transactionNumber,
+        amountEtb: req.body?.amountEtb,
+        transferDate: req.body?.transferDate,
+        mimeType: req.body?.mimeType,
+        dataBase64: req.body?.dataBase64,
+        auth: req.auth!,
+        ipAddress: getClientIp(req),
+        scanner: options.receiptScanner,
+        storageRoot: options.receiptStorageRoot,
+      });
+      res.status(201).json({ payment });
+    } catch (err: any) {
+      if (err instanceof PaymentReceiptError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code });
+        return;
+      }
+      res.status(500).json({ error: 'Unable to securely process this receipt.' });
+    }
+  });
+
+  router.post('/commerce/checkout-preview', requireAuth, (req: Request, res: Response) => {
+    const requestedCustomerId = req.body?.customerId ? String(req.body.customerId) : undefined;
+    const scopedId = resolveScopedCustomerId(req, requestedCustomerId);
+    if (scopedId === '__FORBIDDEN__' || !scopedId) {
+      rejectCrossTenant(req, res, 'checkout', requestedCustomerId || '', 'POST /commerce/checkout-preview');
+      return;
+    }
+
+    try {
+      const items = Array.isArray(req.body?.items)
+        ? req.body.items.map((item: any) => ({
+            productId: String(item?.productId || ''),
+            quantity: Number(item?.quantity),
+            billingCycle: item?.billingCycle === 'annual' ? 'annual' : 'monthly',
+          }))
+        : undefined;
+      res.json(
+        previewCustomerCheckout(db, {
+          customerId: scopedId,
+          items,
+          quoteId: req.body?.quoteId ? String(req.body.quoteId) : undefined,
+        })
+      );
+    } catch (err: any) {
+      if (err instanceof CommerceError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.details || {}) });
+        return;
+      }
+      res.status(500).json({ error: 'Unable to calculate checkout summary.' });
+    }
+  });
+
+  router.post('/commerce/checkouts', requireAuth, (req: Request, res: Response) => {
+    if (req.auth!.scope !== 'customer') {
+      res.status(403).json({ error: 'Only an authenticated customer can create a checkout.' });
+      return;
+    }
+    const requestedCustomerId = req.body?.customerId ? String(req.body.customerId) : undefined;
+    const scopedId = resolveScopedCustomerId(req, requestedCustomerId);
+    if (scopedId === '__FORBIDDEN__' || !scopedId) {
+      rejectCrossTenant(req, res, 'checkout', requestedCustomerId || '', 'POST /commerce/checkouts');
+      return;
+    }
+
+    try {
+      const headerIdem = req.headers['idempotency-key'];
+      const result = createCustomerCheckout(db, {
+        customerId: scopedId,
+        items: Array.isArray(req.body?.items)
+          ? req.body.items.map((item: any) => ({
+              productId: String(item?.productId || ''),
+              quantity: Number(item?.quantity),
+              billingCycle: item?.billingCycle === 'annual' ? 'annual' : 'monthly',
+            }))
+          : undefined,
+        quoteId: req.body?.quoteId ? String(req.body.quoteId) : undefined,
+        idempotencyKey: String(
+          req.body?.idempotencyKey || (typeof headerIdem === 'string' ? headerIdem : '')
+        ),
+        expectedTotalEtb: Number(req.body?.expectedTotalEtb),
+        auth: req.auth!,
+        ipAddress: getClientIp(req),
+      });
+      res.status(result.duplicate ? 200 : 201).json(result);
+    } catch (err: any) {
+      if (err instanceof CommerceError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.details || {}) });
+        return;
+      }
+      res.status(500).json({ error: 'Unable to create checkout and proforma invoice.' });
+    }
+  });
+
+  router.post('/commerce/checkouts/:checkoutId/cancel', requireAuth, (req: Request, res: Response) => {
+    if (req.auth!.scope !== 'customer') {
+      res.status(403).json({ error: 'Only the customer can cancel this checkout.' });
+      return;
+    }
+    const checkoutId = String(req.params.checkoutId || '');
+    const checkout = db.prepare('SELECT customer_id FROM customer_checkouts WHERE id = ?').get(checkoutId) as
+      | { customer_id: string }
+      | undefined;
+    if (!checkout) {
+      res.status(404).json({ error: 'Checkout not found.' });
+      return;
+    }
+    const scopedId = resolveScopedCustomerId(req, checkout.customer_id);
+    if (scopedId === '__FORBIDDEN__' || !scopedId) {
+      rejectCrossTenant(req, res, 'checkout', checkoutId, 'POST /commerce/checkouts/:checkoutId/cancel');
+      return;
+    }
+    try {
+      res.json({
+        checkout: cancelCustomerCheckout(db, {
+          checkoutId,
+          customerId: scopedId,
+          auth: req.auth!,
+          ipAddress: getClientIp(req),
+        }),
+      });
+    } catch (err: any) {
+      if (err instanceof CommerceError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code });
+        return;
+      }
+      res.status(500).json({ error: 'Unable to cancel checkout.' });
+    }
   });
 
   router.post('/quotes', requireAuth, (req: Request, res: Response) => {
@@ -3258,33 +3851,25 @@ export function createApiRouter(db: Database.Database, options: ApiRouterOptions
       res.status(400).json({ error: 'quoteId is required to confirm a drafted order.' });
       return;
     }
-
-    const headerIdem = req.headers['idempotency-key'];
-    const idempotencyKey = String(
-      req.body?.idempotencyKey || (typeof headerIdem === 'string' ? headerIdem : '')
-    ).trim();
-
-    try {
-      const result = confirmSalesAgentOrder(db, {
-        customerId: scopedId,
-        quoteId,
-        confirmed: req.body?.confirmed === true,
-        idempotencyKey,
-        auth: req.auth!,
-        ipAddress: getClientIp(req),
+    if (req.body?.confirmed !== true) {
+      res.status(400).json({
+        error: 'Orders can only be submitted after you explicitly confirm the quote.',
+        code: 'EXPLICIT_CONFIRMATION_REQUIRED',
       });
-      res.status(result.duplicate ? 200 : 201).json(result);
-    } catch (err: any) {
-      if (err instanceof CommerceError) {
-        if (err.code === 'QUOTE_NOT_FOUND') {
-          rejectCrossTenant(req, res, 'quote', quoteId, 'POST /sales-agent/confirm-order (quoteId)');
-          return;
-        }
-        res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.details || {}) });
-        return;
-      }
-      res.status(500).json({ error: 'Unable to confirm order.' });
+      return;
     }
+
+    const quote = db.prepare('SELECT customer_id FROM quotes WHERE id = ?').get(quoteId) as
+      | { customer_id: string }
+      | undefined;
+    if (!quote || quote.customer_id !== scopedId) {
+      rejectCrossTenant(req, res, 'quote', quoteId, 'POST /sales-agent/confirm-order (quoteId)');
+      return;
+    }
+    res.status(409).json({
+      error: 'Review the checkout summary before confirming this quote.',
+      code: 'CHECKOUT_REVIEW_REQUIRED',
+    });
   });
 
   router.get(

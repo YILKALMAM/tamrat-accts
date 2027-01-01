@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   Cpu,
   CreditCard,
+  ClipboardList,
   FileText,
   HardDrive,
   LayoutDashboard,
@@ -27,8 +28,9 @@ import {
 } from 'lucide-react';
 import { apiFetch, formatCurrencyExact } from '../lib/api';
 import { InvoiceReceiptModal, InvoiceReceiptPayload } from './InvoiceReceiptModal';
+import { CustomerNeedsSurvey } from './CustomerNeedsSurvey';
 
-type PortalTab = 'overview' | 'catalog' | 'sales' | 'billing' | 'security' | 'support';
+type PortalTab = 'overview' | 'needs' | 'catalog' | 'sales' | 'billing' | 'security' | 'support';
 type ResourceType = 'cpu' | 'ram' | 'storage' | 'connectivity';
 
 interface ResourceForecast {
@@ -60,6 +62,12 @@ interface ResourceCardData {
   alertMessage: string | null;
   forecast: ResourceForecast;
   history: Array<{ date: string; used: number; capacity: number; utilizationPct: number }>;
+  weeklyUsed: number;
+  monthlyUsed: number;
+  recommendation: {
+    direction: 'upgrade' | 'downgrade' | 'maintain' | 'insufficient_data' | 'no_active_quota';
+    reason: string;
+  };
   lastUpdatedDate: string | null;
 }
 
@@ -75,10 +83,10 @@ interface ResourceDashboardResponse {
   asOfDate: string;
   windowDays: number;
   dataSource: {
-    mode: 'sample_data';
+    mode: 'sample_data' | 'live_data' | 'no_data';
     label: string;
     sourceTable: string;
-    isLive: false;
+    isLive: boolean;
     note: string;
   };
   resources: ResourceCardData[];
@@ -152,6 +160,77 @@ interface CatalogResponse {
 }
 
 interface CommerceOverviewResponse {
+  mockCheckoutEnabled: boolean;
+  receiptUploadAvailable: boolean;
+  paymentMethods: Array<{
+    methodCode: string;
+    displayName: string;
+    methodType: 'mobile_wallet' | 'bank_transfer' | 'gateway';
+    accountName: string;
+    accountIdentifier: string;
+    branchName: string;
+    instructions: string;
+  }>;
+  checkouts: Array<{
+    id: string;
+    checkout_number: string;
+    status: string;
+    total_etb: number;
+    hold_expires_at: string;
+    paymentSummary: {
+      confirmedEtb: number;
+      underReviewEtb: number;
+      balanceDueEtb: number;
+      payments: Array<{
+        id: string;
+        transactionNumber: string;
+        amountEtb: number;
+        transferDate: string;
+        status: string;
+        reviewNote: string | null;
+      }>;
+    };
+    finalInvoice: null | {
+      invoiceNumber: string;
+      currency: string;
+      subtotalEtb: number;
+      vatRatePct: number;
+      vatAmountEtb: number;
+      totalEtb: number;
+      status: string;
+      issuedAt: string;
+      paidAt: string;
+    };
+    provisioningTask: null | {
+      taskNumber: string;
+      status: string;
+      createdAt: string;
+      completedAt: string | null;
+      completionNote: string | null;
+    };
+    proformaInvoice: {
+      invoiceNumber: string;
+      paymentReference: string;
+      currency: string;
+      subtotalEtb: number;
+      vatRatePct: number;
+      vatAmountEtb: number;
+      totalEtb: number;
+      status: string;
+      issuedAt: string;
+      dueAt: string;
+    };
+    items: Array<{
+      id: string;
+      product_name: string;
+      quantity: number;
+      billing_cycle: 'monthly' | 'annual';
+      subtotal_etb: number;
+      vat_amount_etb: number;
+      total_etb: number;
+      reservations: Array<{ resource_type: ResourceType; quantity: number; status: string; expires_at: string }>;
+    }>;
+  }>;
   quotes: Array<{
     id: string;
     quote_number: string;
@@ -199,6 +278,57 @@ interface CommerceOverviewResponse {
       expires_at: string;
     }>;
   }>;
+}
+
+interface CheckoutSelectionItem {
+  productId: string;
+  quantity: number;
+  billingCycle: 'monthly' | 'annual';
+}
+
+interface CheckoutReceiptDraft {
+  methodCode: string;
+  transactionNumber: string;
+  amountEtb: string;
+  transferDate: string;
+  file: File | null;
+}
+
+function arrayBufferToBase64(data: ArrayBuffer): string {
+  const bytes = new Uint8Array(data);
+  let binary = '';
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+}
+
+interface CheckoutPreviewResponse {
+  currency: 'ETB';
+  vatRatePct: number;
+  items: Array<{
+    productId: string;
+    productName: string;
+    category: string;
+    quantity: number;
+    billingCycle: 'monthly' | 'annual';
+    months: number;
+    unitPriceEtb: number;
+    subtotalEtb: number;
+    vatAmountEtb: number;
+    totalEtb: number;
+    priceIsSampleData: boolean;
+    cpuCores: number;
+    ramGb: number;
+    storageTb: number;
+    connectivityMbps: number;
+  }>;
+  subtotalEtb: number;
+  vatAmountEtb: number;
+  totalEtb: number;
+  holdExpiresAt: string;
+  capacityAvailable: boolean;
+  capacityShortages: Array<{ resourceType: ResourceType; requested: number; available: number; unit: string }>;
 }
 
 function makeIdempotencyKey(prefix: string): string {
@@ -331,6 +461,16 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   const [commerceNotice, setCommerceNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [confirmPackage, setConfirmPackage] = useState<CatalogPackageItem | null>(null);
   const [checkoutOrderId, setCheckoutOrderId] = useState<string | null>(null);
+  const [mockOrderKeys, setMockOrderKeys] = useState<Record<string, string>>({});
+  const [checkoutDraft, setCheckoutDraft] = useState<{
+    label: string;
+    items: CheckoutSelectionItem[];
+    quoteId?: string;
+    idempotencyKey: string;
+  } | null>(null);
+  const [checkoutPreview, setCheckoutPreview] = useState<CheckoutPreviewResponse | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [receiptDrafts, setReceiptDrafts] = useState<Record<string, CheckoutReceiptDraft>>({});
 
   // Sales Agent (English / Amharic / Afaan Oromo via existing Orchestrator)
   const [salesLang, setSalesLang] = useState<'en' | 'am' | 'om'>('en');
@@ -347,8 +487,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       collaboratedAgents?: string[];
       draftQuote?: any | null;
       handover?: { required: boolean; reason: string | null; handoverId: string | null } | null;
-      confirmedOrderNumber?: string;
-      confirmedOrderId?: string;
+      checkoutNumber?: string;
     }>
   >([]);
   const [salesConfirmKeys, setSalesConfirmKeys] = useState<Record<string, string>>({});
@@ -363,6 +502,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
   const portalNavigation: Array<{ id: PortalTab; label: string; icon: React.FC<{ className?: string }> }> = [
     { id: 'overview', label: 'Resources', icon: LayoutDashboard },
+    { id: 'needs', label: 'Needs & Plans', icon: ClipboardList },
     { id: 'catalog', label: 'Catalog & Orders', icon: ShoppingBag },
     { id: 'sales', label: 'Sales Agent', icon: MessageSquare },
     { id: 'billing', label: 'Invoices', icon: CreditCard },
@@ -430,6 +570,41 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
     });
   };
 
+  const beginCheckoutPreview = async (
+    label: string,
+    items: CheckoutSelectionItem[],
+    options: { quoteId?: string; idempotencyKey?: string } = {}
+  ) => {
+    if (!portalData) return;
+    const draft = {
+      label,
+      items,
+      quoteId: options.quoteId,
+      idempotencyKey: options.idempotencyKey || makeIdempotencyKey('checkout'),
+    };
+    setCheckoutDraft(draft);
+    setCheckoutPreview(null);
+    setCheckoutError(null);
+    setCommerceNotice(null);
+    setCommerceBusy('checkout_preview');
+    try {
+      const preview = await apiFetch<CheckoutPreviewResponse>('/commerce/checkout-preview', {
+        method: 'POST',
+        body: JSON.stringify({
+          customerId: portalData.customer.id,
+          items: options.quoteId ? undefined : items,
+          quoteId: options.quoteId,
+        }),
+      });
+      setCheckoutPreview(preview);
+    } catch (err: any) {
+      setCheckoutDraft(null);
+      setCommerceNotice({ type: 'err', text: err?.message || 'Unable to prepare the order summary.' });
+    } finally {
+      setCommerceBusy(null);
+    }
+  };
+
   const handleRequestQuote = async (pkg: CatalogPackageItem) => {
     if (!portalData) return;
     const state = getPkgState(pkg.productId);
@@ -458,74 +633,224 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   };
 
   const handlePlaceDirectOrder = async (pkg: CatalogPackageItem) => {
-    if (!portalData) return;
     const state = getPkgState(pkg.productId);
+    await beginCheckoutPreview(
+      pkg.name,
+      [{ productId: pkg.productId, quantity: state.quantity, billingCycle: state.billingCycle }],
+      { idempotencyKey: state.idempotencyKey }
+    );
+  };
+
+  const handleMockCheckout = async (orderId: string, orderNumber: string) => {
+    if (!commerceData?.mockCheckoutEnabled) return;
+    setCommerceBusy(`pay_${orderId}`);
     setCommerceNotice(null);
-    setCommerceBusy(`order_${pkg.productId}`);
     try {
-      const res = await apiFetch<{ duplicate: boolean; order: any }>('/orders', {
+      await apiFetch(`/orders/${encodeURIComponent(orderId)}/mock-payment`, { method: 'POST' });
+      setCommerceNotice({
+        type: 'ok',
+        text: `Test receipt for order ${orderNumber} submitted for administrator review. No money was charged.`,
+      });
+      await load();
+    } catch (err: any) {
+      setCommerceNotice({ type: 'err', text: err?.message || 'Unable to submit the test receipt.' });
+      await load();
+    } finally {
+      setCommerceBusy(null);
+    }
+  };
+
+  const handlePlaceMockOrder = async (pkg: CatalogPackageItem) => {
+    if (!portalData || !commerceData?.mockCheckoutEnabled) return;
+    const state = getPkgState(pkg.productId);
+    const idempotencyKey = mockOrderKeys[pkg.productId] || makeIdempotencyKey(`mock_${pkg.productId}`);
+    setMockOrderKeys((current) => ({ ...current, [pkg.productId]: idempotencyKey }));
+    setCommerceNotice(null);
+    setCommerceBusy(`mock_order_${pkg.productId}`);
+    try {
+      const result = await apiFetch<{ order: any }>('/orders', {
         method: 'POST',
         body: JSON.stringify({
           customerId: portalData.customer.id,
           productId: pkg.productId,
           quantity: state.quantity,
           billingCycle: state.billingCycle,
-          idempotencyKey: state.idempotencyKey,
+          idempotencyKey,
         }),
       });
-      setPkgConfig((prev) => ({
-        ...prev,
-        [pkg.productId]: {
-          ...state,
-          idempotencyKey: makeIdempotencyKey(`ord_${pkg.productId}`),
-        },
-      }));
-      setCommerceNotice({
-        type: 'ok',
-        text: res.duplicate
-          ? `Order ${res.order.order_number} is ready for test checkout.`
-          : `Order ${res.order.order_number} confirmed (${formatCurrencyExact(res.order.total_etb)} incl. ${res.order.vat_rate_pct}% VAT). Continue to the clearly labeled test checkout; no money will be charged.`,
-      });
-      setCheckoutOrderId(res.order.id);
+      setCheckoutOrderId(result.order.id);
       setConfirmPackage(null);
-      await load();
+      setMockOrderKeys((current) => ({
+        ...current,
+        [pkg.productId]: makeIdempotencyKey(`mock_${pkg.productId}`),
+      }));
+      await handleMockCheckout(result.order.id, result.order.order_number);
     } catch (err: any) {
-      setCommerceNotice({ type: 'err', text: err?.message || 'Unable to submit order.' });
+      setCommerceNotice({ type: 'err', text: err?.message || 'Unable to create the test order.' });
     } finally {
       setCommerceBusy(null);
     }
   };
 
   const handleConvertQuote = async (quoteId: string) => {
-    if (!portalData) return;
     const key = quoteOrderKeys[quoteId] || makeIdempotencyKey(`qord_${quoteId}`);
     if (!quoteOrderKeys[quoteId]) {
       setQuoteOrderKeys((prev) => ({ ...prev, [quoteId]: key }));
     }
-    setCommerceNotice(null);
-    setCommerceBusy(`convert_${quoteId}`);
+    const quote = commerceData?.quotes.find((candidate) => candidate.id === quoteId);
+    if (!quote) {
+      setCommerceNotice({ type: 'err', text: 'Quote is no longer available. Refresh the catalog and try again.' });
+      return;
+    }
+    await beginCheckoutPreview(`Quote ${quote.quote_number}`, [], { quoteId, idempotencyKey: key });
+  };
+
+  const confirmCheckout = async () => {
+    if (!portalData || !checkoutDraft || !checkoutPreview?.capacityAvailable) return;
+    setCommerceBusy('checkout_submit');
+    setCheckoutError(null);
     try {
-      const res = await apiFetch<{ duplicate: boolean; order: any }>('/orders', {
+      const result = await apiFetch<any>('/commerce/checkouts', {
         method: 'POST',
         body: JSON.stringify({
           customerId: portalData.customer.id,
-          quoteId,
-          idempotencyKey: key,
+          items: checkoutDraft.quoteId ? undefined : checkoutDraft.items,
+          quoteId: checkoutDraft.quoteId,
+          idempotencyKey: checkoutDraft.idempotencyKey,
+          expectedTotalEtb: checkoutPreview.totalEtb,
         }),
       });
-      const recalcNote = res.order?.price_recalculated
-        ? ' Note: Price was recalculated to the current server rate.'
-        : '';
+      const invoice = result.checkout.proformaInvoice;
+      if (checkoutDraft.quoteId) {
+        setSalesTurns((turns) =>
+          turns.map((turn) =>
+            turn.draftQuote?.id === checkoutDraft.quoteId
+              ? { ...turn, checkoutNumber: result.checkout.checkout_number }
+              : turn
+          )
+        );
+      }
       setCommerceNotice({
         type: 'ok',
-        text: res.duplicate
-          ? `Order ${res.order.order_number} is ready for test checkout.`
-          : `Order ${res.order.order_number} confirmed from quote (${formatCurrencyExact(res.order.total_etb)} incl. ${res.order.vat_rate_pct}% VAT).${recalcNote} Continue to the clearly labeled test checkout.`,
+        text: `Checkout ${result.checkout.checkout_number} created. Proforma ${invoice.invoiceNumber}; payment reference ${invoice.paymentReference}; due ${invoice.dueAt}. The order is awaiting payment and capacity is held until then.`,
       });
-      setCheckoutOrderId(res.order.id);
+      setPkgConfig((current) => {
+        const next = { ...current };
+        for (const item of checkoutDraft.items) {
+          const previous = next[item.productId] || {
+            quantity: item.quantity,
+            billingCycle: item.billingCycle,
+            idempotencyKey: '',
+          };
+          next[item.productId] = {
+            ...previous,
+            idempotencyKey: makeIdempotencyKey(`ord_${item.productId}`),
+          };
+        }
+        return next;
+      });
+      setCheckoutDraft(null);
+      setCheckoutPreview(null);
       await load();
     } catch (err: any) {
-      setCommerceNotice({ type: 'err', text: err?.message || 'Unable to convert quote to order.' });
+      if (err?.data?.code === 'CHECKOUT_CHANGED') {
+        setCheckoutError('The server price changed while you were reviewing. Please review the updated totals and confirm again.');
+        try {
+          const updated = await apiFetch<CheckoutPreviewResponse>('/commerce/checkout-preview', {
+            method: 'POST',
+            body: JSON.stringify({
+              customerId: portalData.customer.id,
+              items: checkoutDraft.quoteId ? undefined : checkoutDraft.items,
+              quoteId: checkoutDraft.quoteId,
+            }),
+          });
+          setCheckoutPreview(updated);
+        } catch (previewErr: any) {
+          setCheckoutError(previewErr?.message || 'Unable to refresh the order summary.');
+        }
+      } else {
+        setCheckoutError(err?.message || 'Unable to create the checkout.');
+      }
+    } finally {
+      setCommerceBusy(null);
+    }
+  };
+
+  const handleCancelCheckout = async (checkoutId: string, checkoutNumber: string) => {
+    setCommerceBusy(`cancel_checkout_${checkoutId}`);
+    setCommerceNotice(null);
+    try {
+      await apiFetch(`/commerce/checkouts/${encodeURIComponent(checkoutId)}/cancel`, { method: 'POST' });
+      setCommerceNotice({
+        type: 'ok',
+        text: `Checkout ${checkoutNumber} was cancelled and its reserved capacity was released.`,
+      });
+      await load();
+    } catch (err: any) {
+      setCommerceNotice({ type: 'err', text: err?.message || 'Unable to cancel checkout.' });
+    } finally {
+      setCommerceBusy(null);
+    }
+  };
+
+  const handleSubmitCheckoutReceipt = async (
+    checkout: CommerceOverviewResponse['checkouts'][number],
+    draft: CheckoutReceiptDraft
+  ) => {
+    const method = commerceData?.paymentMethods.find((item) => item.methodCode === draft.methodCode);
+    if (!method || !draft.file || !draft.transactionNumber.trim()) {
+      setCommerceNotice({ type: 'err', text: 'Choose a payment method, enter the transaction number, and attach the receipt.' });
+      return;
+    }
+    if (draft.file.size > 2 * 1024 * 1024) {
+      setCommerceNotice({ type: 'err', text: 'Receipt files must be no larger than 2 MB.' });
+      return;
+    }
+    if (!['application/pdf', 'image/jpeg', 'image/png'].includes(draft.file.type)) {
+      setCommerceNotice({ type: 'err', text: 'Upload a PDF, JPEG, or PNG receipt.' });
+      return;
+    }
+    const amountEtb = Number(draft.amountEtb);
+    if (!Number.isFinite(amountEtb) || amountEtb <= 0) {
+      setCommerceNotice({ type: 'err', text: 'Enter a positive payment amount in ETB.' });
+      return;
+    }
+
+    setCommerceBusy(`receipt_${checkout.id}`);
+    setCommerceNotice(null);
+    try {
+      const dataBase64 = arrayBufferToBase64(await draft.file.arrayBuffer());
+      const result = await apiFetch<{ payment: { status: string } }>(
+        `/commerce/checkouts/${encodeURIComponent(checkout.id)}/payments`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            methodCode: method.methodCode,
+            paymentReference: checkout.proformaInvoice.paymentReference,
+            receivingAccountIdentifier: method.accountIdentifier,
+            transactionNumber: draft.transactionNumber,
+            amountEtb,
+            transferDate: draft.transferDate,
+            mimeType: draft.file.type,
+            dataBase64,
+          }),
+        }
+      );
+      setCommerceNotice({
+        type: 'ok',
+        text:
+          result.payment.status === 'late'
+            ? 'Receipt recorded for finance follow-up. The expired capacity hold will not activate this checkout.'
+            : 'Receipt submitted for finance review. This does not mark the invoice paid or activate service.',
+      });
+      setReceiptDrafts((current) => {
+        const next = { ...current };
+        delete next[checkout.id];
+        return next;
+      });
+      await load();
+    } catch (err: any) {
+      setCommerceNotice({ type: 'err', text: err?.message || 'Unable to submit the receipt.' });
     } finally {
       setCommerceBusy(null);
     }
@@ -601,75 +926,16 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   };
 
   const handleConfirmSalesQuote = async (turnId: string, quoteId: string) => {
-    if (!portalData) return;
+    const quote = salesTurns.find((turn) => turn.id === turnId)?.draftQuote;
     const key = salesConfirmKeys[quoteId] || makeIdempotencyKey(`scnf_${quoteId}`);
     if (!salesConfirmKeys[quoteId]) {
       setSalesConfirmKeys((prev) => ({ ...prev, [quoteId]: key }));
     }
-    setSalesBusy(true);
-    try {
-      const res = await apiFetch<{ duplicate: boolean; order: any }>('/sales-agent/confirm-order', {
-        method: 'POST',
-        body: JSON.stringify({
-          customerId: portalData.customer.id,
-          quoteId,
-          confirmed: true,
-          idempotencyKey: key,
-        }),
-      });
-      setSalesTurns((prev) =>
-        prev.map((t) =>
-          t.id === turnId
-            ? {
-                ...t,
-                confirmedOrderNumber: res.order?.order_number || 'Submitted',
-                confirmedOrderId: res.order?.id,
-              }
-            : t
-        )
-      );
-      setCommerceNotice({
-        type: 'ok',
-        text: `Order ${res.order?.order_number} confirmed. Continue to the clearly labeled test checkout; no money will be charged.`,
-      });
-      setCheckoutOrderId(res.order?.id || null);
-      await load();
-    } catch (err: any) {
-      setSalesTurns((prev) => [
-        ...prev,
-        { id: makeIdempotencyKey('e'), role: 'assistant', text: err?.message || 'Unable to confirm order.' },
-      ]);
-    } finally {
-      setSalesBusy(false);
-    }
-  };
-
-  const handleMockCheckout = async (orderId: string, orderNumber: string) => {
-    setCommerceNotice(null);
-    setCommerceBusy(`pay_${orderId}`);
-    try {
-      const result = await apiFetch<{ payment: { receipt_number: string } }>(
-        `/orders/${encodeURIComponent(orderId)}/mock-payment`,
-        { method: 'POST', body: JSON.stringify({}) }
-      );
-      setCommerceNotice({
-        type: 'ok',
-        text: `Test checkout complete for ${orderNumber}; no money was charged. Receipt ${result.payment.receipt_number} is waiting for admin review.`,
-      });
-      await load();
-    } catch (err: any) {
-      setCommerceNotice({ type: 'err', text: err?.message || 'Unable to complete test checkout.' });
-    } finally {
-      setCommerceBusy(null);
-    }
-  };
-
-  const handlePayInvoice = async (invoiceId: string) => {
-    await apiFetch(`/billing/invoices/${invoiceId}/pay`, {
-      method: 'POST',
-      body: JSON.stringify({ method: 'Portal Transfer' }),
-    });
-    load();
+    await beginCheckoutPreview(
+      quote?.quote_number ? `Quote ${quote.quote_number}` : 'Sales Agent quote',
+      [],
+      { quoteId, idempotencyKey: key }
+    );
   };
 
   const handleOpenReceipt = async (invoiceId: string) => {
@@ -821,6 +1087,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
             <h2 className="mt-0.5 text-lg font-semibold text-slate-900 dark:text-white">
               {tab === 'overview'
                 ? 'Infrastructure Resource Dashboard'
+                : tab === 'needs'
+                  ? 'Your Needs & Package Suggestions'
                 : tab === 'catalog'
                   ? 'Catalog, Quotes & Orders'
                   : tab === 'sales'
@@ -851,6 +1119,24 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
         {tab === 'overview' && (
           <div className="space-y-5">
+            <CustomerNeedsSurvey
+              customerId={resourcesData.customer.id}
+              isInternalPreview={isInternalPreview}
+              preferredLanguage={portalData?.customer?.preferred_language}
+              onSelectOption={(items, label) =>
+                void beginCheckoutPreview(
+                  label,
+                  items.map((item) => ({ ...item, billingCycle: 'monthly' as const }))
+                )
+              }
+              onRequestHuman={() => {
+                setTab('sales');
+                void handleSendSalesMessage(
+                  undefined,
+                  'Please connect me with a person to help with my CPU, RAM, storage, and connectivity needs.'
+                );
+              }}
+            />
             {/* Explicit Data Source Notice */}
             <div className="bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-800/60 rounded-xl px-4 py-3 text-xs text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -966,6 +1252,18 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         </dd>
                       </div>
                       <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500 dark:text-slate-400">Used (7 days)</dt>
+                        <dd className="font-mono tabular-nums text-slate-900 dark:text-white">
+                          {formatNumber(res.weeklyUsed)} {res.unit}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-slate-500 dark:text-slate-400">Used (30 days)</dt>
+                        <dd className="font-mono tabular-nums text-slate-900 dark:text-white">
+                          {formatNumber(res.monthlyUsed)} {res.unit}
+                        </dd>
+                      </div>
+                      <div className="flex justify-between gap-2">
                         <dt className="text-slate-500 dark:text-slate-400">
                           {res.overage > 0 ? 'Over quota' : 'Remaining'}
                         </dt>
@@ -996,6 +1294,18 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                     <p className="mt-3 pt-2.5 border-t border-slate-100 dark:border-[#183B73] text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
                       <span className="font-semibold text-slate-800 dark:text-slate-100">Forecast:</span>{' '}
                       {res.forecast.message}
+                    </p>
+                    <p className="mt-2 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                      <span className="font-semibold text-slate-800 dark:text-slate-100">
+                        {res.recommendation.direction === 'upgrade'
+                          ? 'Upgrade suggestion: '
+                          : res.recommendation.direction === 'downgrade'
+                            ? 'Downgrade suggestion: '
+                            : res.recommendation.direction === 'maintain'
+                              ? 'Package fit: '
+                              : 'Package review: '}
+                      </span>
+                      {res.recommendation.reason}
                     </p>
                   </div>
                 );
@@ -1183,6 +1493,27 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           </div>
         )}
 
+        {tab === 'needs' && (
+          <CustomerNeedsSurvey
+            customerId={resourcesData.customer.id}
+            isInternalPreview={isInternalPreview}
+            preferredLanguage={portalData?.customer?.preferred_language}
+            onSelectOption={(items, label) =>
+              void beginCheckoutPreview(
+                label,
+                items.map((item) => ({ ...item, billingCycle: 'monthly' as const }))
+              )
+            }
+            onRequestHuman={() => {
+              setTab('sales');
+              void handleSendSalesMessage(
+                undefined,
+                'Please connect me with a person to help with my CPU, RAM, storage, and connectivity needs.'
+              );
+            }}
+          />
+        )}
+
         {tab === 'catalog' && catalogData && commerceData && (
           <div className="space-y-5">
             {(catalogData.dataLabels.hasSamplePricing || catalogData.dataLabels.hasSampleCapacity) && (
@@ -1252,16 +1583,16 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   {getPkgState(confirmPackage.productId).billingCycle}
                 </p>
                 <p className="text-xs text-slate-600 dark:text-slate-400">
-                  Confirming creates an order and temporarily reserves ACCTS capacity. The server will confirm the final price and VAT before you continue to test checkout. No money is charged in this test flow.
+                  This development-only flow creates a temporary ACCTS reservation and a simulated receipt for administrator review. It does not contact a payment provider or charge money.
                 </p>
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
-                    disabled={commerceBusy === `order_${confirmPackage.productId}`}
-                    onClick={() => handlePlaceDirectOrder(confirmPackage)}
+                    disabled={Boolean(commerceBusy)}
+                    onClick={() => handlePlaceMockOrder(confirmPackage)}
                     className="px-3.5 py-2 bg-[#6355F6] hover:bg-[#5143E0] text-white rounded-lg text-xs font-medium disabled:opacity-50"
                   >
-                    {commerceBusy === `order_${confirmPackage.productId}` ? 'Confirming...' : 'Confirm and continue to checkout'}
+                    {commerceBusy === `mock_order_${confirmPackage.productId}` ? 'Creating test order...' : 'Confirm test order (no charge)'}
                   </button>
                   <button
                     type="button"
@@ -1341,7 +1672,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                 const estTotal = estSubtotal + estVat;
                 const outOfStock = !pkg.isOrderable || pkg.maxOrderableUnits < 1;
                 const isBusyQuote = commerceBusy === `quote_${pkg.productId}`;
-                const isBusyOrder = commerceBusy === `order_${pkg.productId}`;
+                const isBusyOrder = commerceBusy === 'checkout_preview' || commerceBusy === 'checkout_submit';
 
                 return (
                   <div
@@ -1442,16 +1773,288 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         <button
                           type="button"
                           disabled={outOfStock || isBusyQuote || isBusyOrder}
-                          onClick={() => setConfirmPackage(pkg)}
+                          onClick={() => handlePlaceDirectOrder(pkg)}
                           className="flex-1 px-3 py-2 bg-[#6355F6] hover:bg-[#5143E0] text-white rounded-lg text-xs font-medium disabled:opacity-50"
                         >
-                          {isBusyOrder ? 'Confirming...' : 'Review & Confirm'}
+                          {isBusyOrder ? 'Preparing...' : 'Review Order'}
                         </button>
                       </div>
+                      {commerceData?.mockCheckoutEnabled && (
+                        <button
+                          type="button"
+                          disabled={outOfStock || Boolean(commerceBusy)}
+                          onClick={() => setConfirmPackage(pkg)}
+                          className="w-full px-3 py-2 border border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-200 hover:bg-amber-50 dark:hover:bg-amber-950/30 rounded-lg text-xs font-medium disabled:opacity-50"
+                        >
+                          Test checkout · no real money
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
               })}
+            </div>
+
+            <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854]">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">My Checkouts &amp; Proforma Invoices</h3>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Capacity remains held during finance review. A receipt is not a payment confirmation, and an expired hold cannot auto-activate.
+                </p>
+              </div>
+              {!commerceData.checkouts.length ? (
+                <p className="px-5 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                  No checkout proformas yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100 dark:divide-[#183B73]">
+                  {commerceData.checkouts.map((checkout) => {
+                    const defaultReceiptDraft: CheckoutReceiptDraft = {
+                      methodCode: commerceData.paymentMethods[0]?.methodCode || '',
+                      transactionNumber: '',
+                      amountEtb: String(checkout.paymentSummary.balanceDueEtb || checkout.proformaInvoice.totalEtb),
+                      transferDate: new Date().toISOString().slice(0, 10),
+                      file: null,
+                    };
+                    const receiptDraft = receiptDrafts[checkout.id] || defaultReceiptDraft;
+                    const canSubmitReceipt = ['awaiting_payment', 'under_review', 'expired'].includes(checkout.status);
+                    return (
+                    <div key={checkout.id} className="space-y-3 p-5">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                          <p className="font-mono text-xs font-semibold text-slate-900 dark:text-white">
+                            {checkout.checkout_number} · Proforma {checkout.proformaInvoice.invoiceNumber}
+                          </p>
+                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            {checkout.items.map((item) =>
+                              `${item.product_name} × ${item.quantity} (${item.billing_cycle}) — ${formatCurrencyExact(item.total_etb)} incl. VAT`
+                            ).join(' · ')}
+                          </p>
+                        </div>
+                        <span className={`rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                          checkout.status === 'active'
+                            ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200'
+                            : checkout.status === 'paid' || checkout.status === 'activating'
+                              ? 'bg-blue-100 text-blue-800 dark:bg-blue-950/40 dark:text-blue-200'
+                              : 'bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+                        }`}>
+                          {checkout.status.replace(/_/g, ' ')}
+                        </span>
+                      </div>
+                      <div className="grid gap-2 rounded-lg bg-slate-50 p-3 text-xs dark:bg-[#14122B] sm:grid-cols-2">
+                        <p>Subtotal: <strong>{formatCurrencyExact(checkout.proformaInvoice.subtotalEtb)}</strong></p>
+                        <p>VAT ({checkout.proformaInvoice.vatRatePct}%): <strong>{formatCurrencyExact(checkout.proformaInvoice.vatAmountEtb)}</strong></p>
+                        <p>Total due: <strong>{formatCurrencyExact(checkout.proformaInvoice.totalEtb)}</strong></p>
+                        <p>Due: <strong>{checkout.proformaInvoice.dueAt}</strong></p>
+                        <p className="sm:col-span-2 break-all">
+                          Payment reference: <strong className="font-mono">{checkout.proformaInvoice.paymentReference}</strong>
+                        </p>
+                      </div>
+                      <div className="grid gap-2 rounded-lg border border-[#E6E4F0] p-3 text-xs dark:border-[#2C2854] sm:grid-cols-3">
+                        <p>Finance-confirmed: <strong>{formatCurrencyExact(checkout.paymentSummary.confirmedEtb)}</strong></p>
+                        <p>Under review: <strong>{formatCurrencyExact(checkout.paymentSummary.underReviewEtb)}</strong></p>
+                        <p>Balance due: <strong>{formatCurrencyExact(checkout.paymentSummary.balanceDueEtb)}</strong></p>
+                      </div>
+                      {checkout.status === 'paid' && (
+                        <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-xs text-blue-800 dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-200">
+                          Payment is confirmed. Staff are rechecking capacity before resources can be released for activation.
+                        </p>
+                      )}
+                      {checkout.finalInvoice && (
+                        <div className="grid gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-xs dark:border-emerald-800 dark:bg-emerald-950/20 sm:grid-cols-2">
+                          <p>Final invoice: <strong className="font-mono">{checkout.finalInvoice.invoiceNumber}</strong></p>
+                          <p>Status: <strong>{checkout.finalInvoice.status}</strong></p>
+                          <p>Subtotal: <strong>{formatCurrencyExact(checkout.finalInvoice.subtotalEtb)}</strong></p>
+                          <p>VAT ({checkout.finalInvoice.vatRatePct}%): <strong>{formatCurrencyExact(checkout.finalInvoice.vatAmountEtb)}</strong></p>
+                          <p>Total paid: <strong>{formatCurrencyExact(checkout.finalInvoice.totalEtb)}</strong></p>
+                          {checkout.provisioningTask && (
+                            <p>
+                              Activation task: <strong className="font-mono">{checkout.provisioningTask.taskNumber}</strong>
+                              {' · '}{checkout.provisioningTask.status.replace(/_/g, ' ')}
+                            </p>
+                          )}
+                          {checkout.provisioningTask?.completionNote && (
+                            <p className="sm:col-span-2">Staff note: {checkout.provisioningTask.completionNote}</p>
+                          )}
+                        </div>
+                      )}
+                      {checkout.paymentSummary.payments.length > 0 && (
+                        <div className="space-y-1 text-[11px] text-slate-600 dark:text-slate-300">
+                          {checkout.paymentSummary.payments.map((payment) => (
+                            <p key={payment.id}>
+                              {payment.status.replace(/_/g, ' ')} · ETB {formatCurrencyExact(payment.amountEtb)} · transaction {payment.transactionNumber} · {payment.transferDate}
+                              {payment.reviewNote ? ` · ${payment.reviewNote}` : ''}
+                            </p>
+                          ))}
+                        </div>
+                      )}
+                      {checkout.status === 'expired' && (
+                        <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                          This capacity hold expired. Do not send new funds for this checkout. If you already paid, submit the receipt for finance follow-up; it will not activate this checkout.
+                        </p>
+                      )}
+                      {['awaiting_payment', 'under_review'].includes(checkout.status) && (
+                        commerceData.paymentMethods.length > 0 ? (
+                          <div className="space-y-2 rounded-lg border border-[#E6E4F0] p-3 dark:border-[#2C2854]">
+                            <p className="text-xs font-semibold text-slate-900 dark:text-white">
+                              Available payment methods
+                            </p>
+                            <div className="grid gap-2 sm:grid-cols-2">
+                              {commerceData.paymentMethods.map((method) => (
+                                <div
+                                  key={method.methodCode}
+                                  className="rounded-lg bg-slate-50 p-3 text-xs dark:bg-[#14122B]"
+                                >
+                                  <p className="font-semibold text-slate-900 dark:text-white">{method.displayName}</p>
+                                  <p className="mt-1 break-all">Account name: <strong>{method.accountName}</strong></p>
+                                  <p className="break-all">Account / wallet ID: <strong>{method.accountIdentifier}</strong></p>
+                                  {method.branchName && <p>Branch: <strong>{method.branchName}</strong></p>}
+                                  {method.instructions && <p className="mt-1 whitespace-pre-wrap">{method.instructions}</p>}
+                                  <p className="mt-1 break-all">Payment reference: <strong className="font-mono">{checkout.proformaInvoice.paymentReference}</strong></p>
+                                </div>
+                              ))}
+                            </div>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              Pay only to the account shown. Include the payment reference; finance must verify payment before service is activated.
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            No payment method is configured yet. Contact finance before sending any funds.
+                          </p>
+                        )
+                      )}
+                      {canSubmitReceipt && (
+                        commerceData.receiptUploadAvailable ? (
+                          commerceData.paymentMethods.length > 0 ? (
+                            <form
+                              className="space-y-3 rounded-lg border border-[#E6E4F0] p-3 dark:border-[#2C2854]"
+                              onSubmit={(event) => {
+                                event.preventDefault();
+                                void handleSubmitCheckoutReceipt(checkout, receiptDraft);
+                              }}
+                            >
+                              <p className="text-xs font-semibold text-slate-900 dark:text-white">Submit transfer receipt for finance review</p>
+                              <div className="grid gap-3 sm:grid-cols-2">
+                                <label className="text-xs">
+                                  Payment method
+                                  <select
+                                    required
+                                    value={receiptDraft.methodCode}
+                                    onChange={(event) =>
+                                      setReceiptDrafts((current) => ({
+                                        ...current,
+                                        [checkout.id]: { ...receiptDraft, methodCode: event.target.value },
+                                      }))
+                                    }
+                                    className="mt-1 w-full rounded-lg border border-[#E6E4F0] bg-slate-50 px-3 py-2 dark:border-[#363169] dark:bg-[#14122B]"
+                                  >
+                                    {commerceData.paymentMethods.map((method) => (
+                                      <option key={method.methodCode} value={method.methodCode}>{method.displayName}</option>
+                                    ))}
+                                  </select>
+                                </label>
+                                <label className="text-xs">
+                                  Transaction number
+                                  <input
+                                    required
+                                    maxLength={128}
+                                    value={receiptDraft.transactionNumber}
+                                    onChange={(event) =>
+                                      setReceiptDrafts((current) => ({
+                                        ...current,
+                                        [checkout.id]: { ...receiptDraft, transactionNumber: event.target.value },
+                                      }))
+                                    }
+                                    className="mt-1 w-full rounded-lg border border-[#E6E4F0] bg-slate-50 px-3 py-2 dark:border-[#363169] dark:bg-[#14122B]"
+                                  />
+                                </label>
+                                <label className="text-xs">
+                                  Amount transferred (ETB)
+                                  <input
+                                    required
+                                    type="number"
+                                    min="0.01"
+                                    step="0.01"
+                                    value={receiptDraft.amountEtb}
+                                    onChange={(event) =>
+                                      setReceiptDrafts((current) => ({
+                                        ...current,
+                                        [checkout.id]: { ...receiptDraft, amountEtb: event.target.value },
+                                      }))
+                                    }
+                                    className="mt-1 w-full rounded-lg border border-[#E6E4F0] bg-slate-50 px-3 py-2 font-mono dark:border-[#363169] dark:bg-[#14122B]"
+                                  />
+                                </label>
+                                <label className="text-xs">
+                                  Transfer date
+                                  <input
+                                    required
+                                    type="date"
+                                    max={new Date().toISOString().slice(0, 10)}
+                                    value={receiptDraft.transferDate}
+                                    onChange={(event) =>
+                                      setReceiptDrafts((current) => ({
+                                        ...current,
+                                        [checkout.id]: { ...receiptDraft, transferDate: event.target.value },
+                                      }))
+                                    }
+                                    className="mt-1 w-full rounded-lg border border-[#E6E4F0] bg-slate-50 px-3 py-2 dark:border-[#363169] dark:bg-[#14122B]"
+                                  />
+                                </label>
+                                <label className="text-xs sm:col-span-2">
+                                  Receipt (PDF, JPEG, or PNG; max 2 MB)
+                                  <input
+                                    required
+                                    type="file"
+                                    accept="application/pdf,image/jpeg,image/png"
+                                    onChange={(event) =>
+                                      setReceiptDrafts((current) => ({
+                                        ...current,
+                                        [checkout.id]: { ...receiptDraft, file: event.target.files?.[0] || null },
+                                      }))
+                                    }
+                                    className="mt-1 block w-full text-xs"
+                                  />
+                                </label>
+                              </div>
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  Uploads are malware-scanned before private storage. A receipt is not proof of confirmed payment.
+                                </p>
+                                <button
+                                  type="submit"
+                                  disabled={commerceBusy === `receipt_${checkout.id}`}
+                                  className="rounded-lg bg-[#6355F6] px-3 py-2 text-xs font-medium text-white disabled:opacity-50"
+                                >
+                                  {commerceBusy === `receipt_${checkout.id}` ? 'Scanning and submitting…' : 'Submit receipt'}
+                                </button>
+                              </div>
+                            </form>
+                          ) : (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">No enabled payment method is available. Contact finance before sending funds.</p>
+                          )
+                        ) : (
+                          <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                            Receipt upload is temporarily unavailable because no local malware scanner is configured. Contact finance; do not email or send receipt files through an unapproved channel.
+                          </p>
+                        )
+                      )}
+                      {checkout.status === 'awaiting_payment' && (
+                        <button
+                          type="button"
+                          disabled={commerceBusy === `cancel_checkout_${checkout.id}`}
+                          onClick={() => handleCancelCheckout(checkout.id, checkout.checkout_number)}
+                          className="rounded-lg border border-red-300 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-900 dark:text-red-300 dark:hover:bg-red-950/30"
+                        >
+                          {commerceBusy === `cancel_checkout_${checkout.id}` ? 'Cancelling...' : 'Cancel checkout'}
+                        </button>
+                      )}
+                    </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* My Quotes */}
@@ -1502,11 +2105,11 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                             {q.status === 'active' ? (
                               <button
                                 type="button"
-                                disabled={commerceBusy === `convert_${q.id}`}
+                                disabled={commerceBusy === 'checkout_preview' || commerceBusy === 'checkout_submit'}
                                 onClick={() => handleConvertQuote(q.id)}
                                 className="px-2.5 py-1 bg-[#6355F6] hover:bg-[#5143E0] text-white rounded font-medium disabled:opacity-50"
                               >
-                                {commerceBusy === `convert_${q.id}` ? 'Confirming...' : 'Confirm & Continue to Checkout'}
+                                {commerceBusy === 'checkout_preview' ? 'Preparing...' : 'Review Order'}
                               </button>
                             ) : (
                               <span className="text-slate-400">—</span>
@@ -1732,36 +2335,22 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                             {formatCurrencyExact(t.draftQuote.total_etb)} incl. {t.draftQuote.vat_rate_pct}% VAT
                           </span>
                         </div>
-                        {t.confirmedOrderNumber ? (
-                          <div className="space-y-2">
-                            <p className="text-emerald-700 dark:text-emerald-300 font-medium">
-                              Order {t.confirmedOrderNumber} confirmed.
-                            </p>
-                            {t.confirmedOrderId && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setCheckoutOrderId(t.confirmedOrderId!);
-                                  setTab('catalog');
-                                }}
-                                className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium"
-                              >
-                                Continue to test checkout (no money charged)
-                              </button>
-                            )}
-                          </div>
+                        {t.checkoutNumber ? (
+                          <p className="text-emerald-700 dark:text-emerald-300 font-medium">
+                            Checkout {t.checkoutNumber} created. Review its proforma in My Checkouts &amp; Proforma Invoices.
+                          </p>
                         ) : (
                           <button
                             type="button"
-                            disabled={salesBusy}
+                            disabled={salesBusy || commerceBusy === 'checkout_preview' || commerceBusy === 'checkout_submit'}
                             onClick={() => handleConfirmSalesQuote(t.id, t.draftQuote.id)}
                             className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium disabled:opacity-50"
                           >
                             {salesLang === 'am'
-                              ? 'አረጋግጥና ትዕዛዝ ላክ'
+                              ? 'የትዕዛዝ ማጠቃለያ ይመልከቱ'
                               : salesLang === 'om'
-                                ? 'Mirkaneessiitii Ajaji'
-                                : 'Confirm & Continue to Test Checkout'}
+                                ? 'Cuunfaa ajajaa ilaali'
+                                : 'Review order summary'}
                           </button>
                         )}
                       </div>
@@ -1864,13 +2453,9 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                               Receipt
                             </button>
                             {inv.status !== 'paid' && (
-                              <button
-                                type="button"
-                                onClick={() => handlePayInvoice(inv.id)}
-                                className="px-2.5 py-1 bg-[#6355F6] text-white rounded hover:bg-[#5143E0]"
-                              >
-                                Mark Paid
-                              </button>
+                              <span className="px-2.5 py-1 text-[10px] text-slate-500 dark:text-slate-400">
+                                Finance verification required
+                              </span>
                             )}
                           </div>
                         </td>
@@ -2047,11 +2632,120 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
           </div>
         )}
 
+        {checkoutDraft && (
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4"
+            role="presentation"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && commerceBusy !== 'checkout_submit') {
+                setCheckoutDraft(null);
+                setCheckoutPreview(null);
+                setCheckoutError(null);
+              }
+            }}
+          >
+            <section
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="checkout-review-title"
+              className="w-full max-w-xl rounded-2xl border border-[#E6E4F0] bg-white p-5 shadow-2xl dark:border-[#2C2854] dark:bg-[#1B1836]"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 id="checkout-review-title" className="text-base font-semibold text-slate-900 dark:text-white">
+                    Review order summary
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{checkoutDraft.label}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={commerceBusy === 'checkout_submit'}
+                  onClick={() => {
+                    setCheckoutDraft(null);
+                    setCheckoutPreview(null);
+                    setCheckoutError(null);
+                  }}
+                  className="rounded-lg border border-[#E6E4F0] px-2.5 py-1.5 text-xs text-slate-600 disabled:opacity-50 dark:border-[#363169] dark:text-slate-300"
+                >
+                  Close
+                </button>
+              </div>
+
+              {commerceBusy === 'checkout_preview' || !checkoutPreview ? (
+                <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                  Calculating current package prices and available capacity...
+                </p>
+              ) : (
+                <div className="mt-4 space-y-4">
+                  <div className="space-y-2">
+                    {checkoutPreview.items.map((item, index) => (
+                      <div key={`${item.productId}-${index}`} className="flex flex-wrap justify-between gap-2 rounded-lg bg-slate-50 p-3 text-xs dark:bg-[#14122B]">
+                        <div>
+                          <p className="font-medium text-slate-900 dark:text-white">
+                            {item.productName} × {item.quantity} ({item.billingCycle})
+                          </p>
+                          <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                            {item.cpuCores} vCPU · {item.ramGb} GB RAM · {item.storageTb} TB storage · {item.connectivityMbps} Mbps
+                            {item.priceIsSampleData ? ' · Sample price' : ''}
+                          </p>
+                        </div>
+                        <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-white">
+                          {formatCurrencyExact(item.totalEtb)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="grid gap-2 border-t border-[#E6E4F0] pt-3 text-xs dark:border-[#363169] sm:grid-cols-2">
+                    <p>Subtotal: <strong>{formatCurrencyExact(checkoutPreview.subtotalEtb)}</strong></p>
+                    <p>VAT ({checkoutPreview.vatRatePct}%): <strong>{formatCurrencyExact(checkoutPreview.vatAmountEtb)}</strong></p>
+                    <p className="text-sm sm:col-span-2">Total due: <strong>{formatCurrencyExact(checkoutPreview.totalEtb)}</strong></p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 sm:col-span-2">
+                      Capacity will be held until {checkoutPreview.holdExpiresAt} after you confirm. This creates a proforma invoice; it does not mark the invoice paid or activate service.
+                    </p>
+                  </div>
+                  {!checkoutPreview.capacityAvailable && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-200">
+                      Capacity is not available for {checkoutPreview.capacityShortages.map((item) => `${item.resourceType}: ${item.requested} ${item.unit} requested, ${item.available} available`).join('; ')}. You cannot submit this checkout now.
+                    </div>
+                  )}
+                  {checkoutError && (
+                    <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-200">
+                      {checkoutError}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="mt-5 flex justify-end gap-2">
+                <button
+                  type="button"
+                  disabled={commerceBusy === 'checkout_submit'}
+                  onClick={() => {
+                    setCheckoutDraft(null);
+                    setCheckoutPreview(null);
+                    setCheckoutError(null);
+                  }}
+                  className="rounded-lg border border-[#E6E4F0] px-3 py-2 text-xs font-medium text-slate-700 disabled:opacity-50 dark:border-[#363169] dark:text-slate-200"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!checkoutPreview?.capacityAvailable || commerceBusy === 'checkout_submit'}
+                  onClick={() => void confirmCheckout()}
+                  className="rounded-lg bg-[#6355F6] px-3 py-2 text-xs font-medium text-white hover:bg-[#5143E0] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {commerceBusy === 'checkout_submit' ? 'Creating proforma...' : 'Confirm order'}
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+
         <InvoiceReceiptModal
           receipt={activeReceipt}
           onClose={() => setActiveReceipt(null)}
           onReceiptUpdated={(updated) => setActiveReceipt(updated)}
-          onMarkPaid={handlePayInvoice}
         />
       </div>
     </div>

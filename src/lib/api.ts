@@ -45,6 +45,21 @@ export async function apiFetch<T = any>(path: string, options: RequestInit = {})
   return data as T;
 }
 
+export async function apiFetchBlob(path: string): Promise<Blob> {
+  const headers = new Headers();
+  if (sessionToken) {
+    headers.set('Authorization', `Bearer ${sessionToken}`);
+  }
+  const res = await fetch(`/api${path}`, { headers });
+  if (!res.ok) {
+    const contentType = res.headers.get('content-type') || '';
+    const data = contentType.includes('application/json') ? await res.json() : await res.text();
+    const message = typeof data === 'object' && data?.error ? data.error : `Request failed (${res.status})`;
+    throw new ApiError(res.status, message, typeof data === 'object' ? data : undefined);
+  }
+  return res.blob();
+}
+
 export function formatCurrency(amount: number | undefined | null, currency = 'ETB'): string {
   const val = Number(amount || 0);
   const code = currency && currency !== 'USD' && currency !== 'EUR' && currency !== 'GBP' ? currency : 'ETB';

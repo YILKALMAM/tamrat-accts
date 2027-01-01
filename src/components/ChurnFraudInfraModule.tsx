@@ -153,10 +153,10 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
         <div className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-              AI Churn Prediction &amp; Automated Retention Agent
+              Backend Churn &amp; Customer Intelligence
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              ML risk scoring across consumption velocity, payment defaults, support friction, and product adoption. Retention emails require human approval.
+              Backend risk scoring across live usage, payment history, support friction, and product adoption. Sparse evidence is labeled; retention offers require human approval.
             </p>
           </div>
           <div className="flex items-center gap-4 text-xs">
@@ -191,9 +191,14 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {item.category} · Health {item.healthScore}/100 · Window {item.predictedWindowDays} days
+                    Segment: {item.segment} · Health {item.healthScore}/100 · Window {item.predictedWindowDays} days
                   </p>
                   <h4 className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">{item.organizationName}</h4>
+                  <p className={`mt-1 text-[11px] ${item.dataSufficiency === 'sufficient' ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}`}>
+                    {item.dataSufficiency === 'sufficient'
+                      ? `Evidence: sufficient (${item.liveUsageDays} live usage days in the last 28 days)`
+                      : `Evidence: limited (${item.liveUsageDays} live usage days in the last 28 days); risk score is directional`}
+                  </p>
                 </div>
                 <div className="flex items-center gap-4 text-xs">
                   <div className="text-right">
@@ -224,6 +229,17 @@ export const ChurnFraudInfraModule: React.FC<ChurnFraudInfraModuleProps> = ({ mo
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 text-xs">
+                <div className="p-3 bg-slate-50 dark:bg-[#242046] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg">
+                  <p className="font-semibold text-slate-800 dark:text-white mb-1">Realized lifetime value</p>
+                  <p className="text-slate-600 dark:text-slate-300">
+                    USD {Number(item.lifetimeValue.realizedPaidUsd).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {' · '}ETB {Number(item.lifetimeValue.realizedPaidEtb).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {' · '}{item.lifetimeValue.paidInvoiceCount} paid invoice(s)
+                  </p>
+                  {item.lifetimeValue.dataSufficiency === 'limited' && (
+                    <p className="mt-1 text-amber-700 dark:text-amber-300">No paid invoice history; lifetime value is incomplete.</p>
+                  )}
+                </div>
                 <div className="p-3 bg-slate-50 dark:bg-[#242046] border border-[#E6E4F0] dark:border-[#2C2854] rounded-lg">
                   <p className="font-semibold text-slate-800 dark:text-white mb-1">Detected Risk Indicators</p>
                   <ul className="list-disc pl-4 space-y-0.5 text-slate-600 dark:text-slate-300">

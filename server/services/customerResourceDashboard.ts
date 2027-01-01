@@ -51,6 +51,12 @@ export interface CustomerResourceSummary {
   alertMessage: string | null;
   forecast: ResourceForecast;
   history: ResourceHistoryPoint[];
+  weeklyUsed: number;
+  monthlyUsed: number;
+  recommendation: {
+    direction: 'upgrade' | 'downgrade' | 'maintain' | 'insufficient_data' | 'no_active_quota';
+    reason: string;
+  };
   lastUpdatedDate: string | null;
 }
 
@@ -81,10 +87,10 @@ export interface CustomerResourceDashboardPayload {
   asOfDate: string;
   windowDays: number;
   dataSource: {
-    mode: 'sample_data';
+    mode: 'sample_data' | 'live_data' | 'no_data';
     label: string;
     sourceTable: string;
-    isLive: false;
+    isLive: boolean;
     note: string;
   };
   resources: CustomerResourceSummary[];
@@ -205,8 +211,9 @@ function computeRunOutForecast(params: {
   used: number;
   utilizationPct: number;
   asOfDate: string;
+  isLive: boolean;
 }): ResourceForecast {
-  const { history, purchased, used, utilizationPct, asOfDate } = params;
+  const { history, purchased, used, utilizationPct, asOfDate, isLive } = params;
   const historyDays = history.length;
 
   if (purchased <= 0) {
@@ -273,7 +280,7 @@ function computeRunOutForecast(params: {
       dailyGrowthPct: round(slope, 3),
       daysUntilFull: null,
       estimatedRunOutDate: null,
-      message: 'Recent sample trend is flat or declining; no run-out date projected.',
+      message: `Recent ${isLive ? 'live' : 'sample'} trend is flat or declining; no run-out date projected.`,
     };
   }
 
@@ -289,7 +296,7 @@ function computeRunOutForecast(params: {
     dailyGrowthPct: round(slope, 3),
     daysUntilFull,
     estimatedRunOutDate: runOutDate,
-    message: `At ~+${round(slope, 2)}%/day (sample trend), estimated to reach 100% in ~${daysUntilFull} day(s) (${runOutDate}).`,
+    message: `At ~+${round(slope, 2)}%/day (${isLive ? 'live' : 'sample'} trend), estimated to reach 100% in ~${daysUntilFull} day(s) (${runOutDate}).`,
   };
 }
 
@@ -419,15 +426,24 @@ export function getCustomerResourceDashboard(
   }
 
   // Pull daily resource telemetry for core 4 types
+  const liveUsageCount = (db.prepare(
+    "SELECT COUNT(*) AS count FROM subscription_resource_usage_daily WHERE customer_id = ? AND source_kind = 'live'"
+  ).get(customerId) as { count: number }).count;
+  const sampleUsageCount = (db.prepare(
+    "SELECT COUNT(*) AS count FROM subscription_resource_usage_daily WHERE customer_id = ? AND source_kind = 'sample'"
+  ).get(customerId) as { count: number }).count;
+  const usageSourceKind = liveUsageCount > 0 ? 'live' : 'sample';
   const usageRows = db
     .prepare(
       `SELECT subscription_id, resource_type, resource_capacity, unit, utilization_pct, usage_date
        FROM subscription_resource_usage_daily
        WHERE customer_id = ?
+         AND source_kind = ?
+         AND usage_date >= date(?, '-180 days')
          AND resource_type IN ('cpu', 'ram', 'storage', 'connectivity')
        ORDER BY usage_date ASC, subscription_id ASC`
     )
-    .all(customerId) as Array<{
+    .all(customerId, usageSourceKind, asOfDate) as Array<{
     subscription_id: string;
     resource_type: CoreResourceType;
     resource_capacity: number;
@@ -544,7 +560,60 @@ export function getCustomerResourceDashboard(
         used,
         utilizationPct,
         asOfDate: latestPoint?.date || asOfDate,
+        isLive: liveUsageCount > 0,
       });
+      const recentWeek = allHistory.slice(-7);
+      const recentMonth = allHistory.slice(-30);
+      const recentLiveUsage =
+        latestPoint !== null &&
+        latestPoint.date >= new Date(Date.parse(`${asOfDate}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
+      const weeklyUsed = round(recentWeek.reduce((sum, point) => sum + point.used, 0), 2);
+      const monthlyUsed = round(recentMonth.reduce((sum, point) => sum + point.used, 0), 2);
+      let recommendation: CustomerResourceSummary['recommendation'];
+      if (purchased <= 0) {
+        recommendation = {
+          direction: 'no_active_quota',
+          reason: 'No active purchased quota is available to compare against usage.',
+        };
+      } else if (liveUsageCount === 0 || allHistory.length < 30 || !recentLiveUsage) {
+        recommendation = {
+          direction: 'insufficient_data',
+          reason: liveUsageCount === 0
+            ? 'Package suggestions need at least 30 daily points of live usage; no live telemetry is recorded.'
+            : !recentLiveUsage
+              ? 'Package suggestions are paused because the latest live measurement is more than 7 days old.'
+              : `Package suggestions need at least 30 daily points of live usage; ${allHistory.length} live daily points are recorded.`,
+        };
+      } else {
+        const recent30 = allHistory.slice(-30);
+        const averageUtilization =
+          recent30.reduce((sum, point) => sum + point.utilizationPct, 0) / recent30.length;
+        const peakUtilization = Math.max(...recent30.map((point) => point.utilizationPct));
+        if (
+          utilizationPct >= 85 ||
+          averageUtilization >= 80 ||
+          (forecast.status === 'projected' && forecast.daysUntilFull !== null && forecast.daysUntilFull <= 30)
+        ) {
+          recommendation = {
+            direction: 'upgrade',
+            reason: `Live usage averages ${round(averageUtilization, 1)}% over 30 days (peak ${round(peakUtilization, 1)}%); review a larger ${meta.label} package.`,
+          };
+        } else if (
+          averageUtilization <= 25 &&
+          peakUtilization <= 40 &&
+          forecast.status === 'stable_or_declining'
+        ) {
+          recommendation = {
+            direction: 'downgrade',
+            reason: `Live usage averages ${round(averageUtilization, 1)}% over 30 days and remains below 40% at peak; review whether a smaller ${meta.label} package fits.`,
+          };
+        } else {
+          recommendation = {
+            direction: 'maintain',
+            reason: 'Recent live usage supports the current package; no change is suggested.',
+          };
+        }
+      }
 
       return {
         resourceType,
@@ -565,6 +634,9 @@ export function getCustomerResourceDashboard(
         alertMessage,
         forecast,
         history: windowedHistory,
+        weeklyUsed,
+        monthlyUsed,
+        recommendation,
         lastUpdatedDate: latestPoint?.date || null,
       };
     }
@@ -584,11 +656,15 @@ export function getCustomerResourceDashboard(
     asOfDate,
     windowDays,
     dataSource: {
-      mode: 'sample_data',
-      label: 'Sample data',
+      mode: liveUsageCount > 0 ? 'live_data' : sampleUsageCount > 0 ? 'sample_data' : 'no_data',
+      label: liveUsageCount > 0 ? 'Live usage data' : sampleUsageCount > 0 ? 'Sample data' : 'No usage data',
       sourceTable: 'subscription_resource_usage_daily',
-      isLive: false,
-      note: 'Usage figures, history charts, and trend forecasts come from seeded sample telemetry — live metering is not connected yet.',
+      isLive: liveUsageCount > 0,
+      note: liveUsageCount > 0
+        ? 'Usage history and forecasts use live metering records. Package-change suggestions require at least 30 daily data points per resource.'
+        : sampleUsageCount > 0
+          ? 'Usage figures, history charts, and trend forecasts come from seeded sample telemetry. Package-change suggestions are disabled until live metering is recorded.'
+          : 'No resource usage measurements are available yet. Forecasts and package-change suggestions need live metering data.',
     },
     resources,
     alerts,

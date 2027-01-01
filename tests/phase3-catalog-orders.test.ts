@@ -542,4 +542,181 @@ describe('Phase 3: Catalog, Expiring Quotes, Approval-Gated Orders & Atomic Capa
     expect(resourceView.status).toBe(200);
     expect(resourceView.json.subscriptions.some((item: any) => item.id === approved.json.subscriptionId)).toBe(true);
   });
+
+  it('previews and confirms a multi-package checkout with an itemized ETB proforma and no activation', async () => {
+    const invoiceCountBefore = (db.prepare('SELECT COUNT(*) as c FROM invoices').get() as any).c;
+    const subscriptionsBefore = (db.prepare('SELECT COUNT(*) as c FROM subscriptions').get() as any).c;
+    const previewInput = {
+      customerId: 'cust_cobalt',
+      items: [
+        { productId: 'prod_et_pkg01', quantity: 1, billingCycle: 'monthly' },
+        { productId: 'prod_et_pkg04', quantity: 2, billingCycle: 'monthly' },
+      ],
+    };
+    const preview = await srv.request('/commerce/checkout-preview', { token: custAToken, body: previewInput });
+    expect(preview.status).toBe(200);
+    expect(preview.json.capacityAvailable).toBe(true);
+    expect(preview.json.items).toHaveLength(2);
+    expect(preview.json.subtotalEtb).toBe(8900);
+    expect(preview.json.vatRatePct).toBe(15);
+    expect(preview.json.vatAmountEtb).toBe(1335);
+    expect(preview.json.totalEtb).toBe(10235);
+    expect((db.prepare('SELECT COUNT(*) as c FROM capacity_reservations').get() as any).c).toBe(0);
+
+    const requestBody = {
+      ...previewInput,
+      idempotencyKey: 'checkout-multi-package-1',
+      expectedTotalEtb: preview.json.totalEtb,
+    };
+    const staleSummary = await srv.request('/commerce/checkouts', {
+      token: custAToken,
+      body: { ...requestBody, idempotencyKey: 'checkout-stale-price-1', expectedTotalEtb: 1 },
+    });
+    expect(staleSummary.status).toBe(409);
+    expect(staleSummary.json.code).toBe('CHECKOUT_CHANGED');
+    expect((db.prepare('SELECT COUNT(*) as c FROM customer_checkouts').get() as any).c).toBe(0);
+
+    const created = await srv.request('/commerce/checkouts', { token: custAToken, body: requestBody });
+    expect(created.status).toBe(201);
+    const checkout = created.json.checkout;
+    expect(checkout.status).toBe('awaiting_payment');
+    expect(checkout.items).toHaveLength(2);
+    expect(checkout.proformaInvoice.currency).toBe('ETB');
+    expect(checkout.proformaInvoice.subtotalEtb).toBe(8900);
+    expect(checkout.proformaInvoice.vatRatePct).toBe(15);
+    expect(checkout.proformaInvoice.vatAmountEtb).toBe(1335);
+    expect(checkout.proformaInvoice.totalEtb).toBe(10235);
+    expect(checkout.proformaInvoice.paymentReference).toMatch(/^PAY-[A-F0-9]+$/);
+    expect(checkout.proformaInvoice.dueAt).toBe(checkout.hold_expires_at);
+    expect(checkout.items.flatMap((item: any) => item.reservations)).toHaveLength(3);
+
+    const invoiceCountAfter = (db.prepare('SELECT COUNT(*) as c FROM invoices').get() as any).c;
+    const subscriptionsAfter = (db.prepare('SELECT COUNT(*) as c FROM subscriptions').get() as any).c;
+    expect(invoiceCountAfter).toBe(invoiceCountBefore);
+    expect(subscriptionsAfter).toBe(subscriptionsBefore);
+
+    const duplicate = await srv.request('/commerce/checkouts', { token: custAToken, body: requestBody });
+    expect(duplicate.status).toBe(200);
+    expect(duplicate.json.duplicate).toBe(true);
+    expect(duplicate.json.checkout.id).toBe(checkout.id);
+    expect((db.prepare('SELECT COUNT(*) as c FROM customer_checkouts').get() as any).c).toBe(1);
+
+    const blockedApproval = await srv.request(`/admin/orders/${checkout.items[0].order_id}/review`, {
+      token: adminToken,
+      body: { decision: 'approve' },
+    });
+    expect(blockedApproval.status).toBe(409);
+    expect(blockedApproval.json.code).toBe('CHECKOUT_PAYMENT_REQUIRED');
+
+    const blockedMockPayment = await srv.request(`/orders/${checkout.items[0].order_id}/mock-payment`, {
+      token: custAToken,
+      method: 'POST',
+    });
+    expect(blockedMockPayment.status).toBe(409);
+    expect(blockedMockPayment.json.code).toBe('MOCK_PAYMENT_UNAVAILABLE');
+
+    const crossTenant = await srv.request('/commerce/overview?customerId=cust_cobalt', { token: custBToken });
+    expect(crossTenant.status).toBe(404);
+  });
+
+  it('cancels the whole checkout atomically and expires the proforma with its capacity hold', async () => {
+    const body = {
+      customerId: 'cust_cobalt',
+      items: [{ productId: 'prod_et_pkg04', quantity: 1, billingCycle: 'monthly' }],
+    };
+    const first = await srv.request('/commerce/checkout-preview', { token: custAToken, body });
+    const created = await srv.request('/commerce/checkouts', {
+      token: custAToken,
+      body: { ...body, idempotencyKey: 'checkout-cancel-1', expectedTotalEtb: first.json.totalEtb },
+    });
+    expect(created.status).toBe(201);
+    const checkoutId = created.json.checkout.id;
+    const orderId = created.json.checkout.items[0].order_id;
+
+    const cancelled = await srv.request(`/commerce/checkouts/${checkoutId}/cancel`, {
+      token: custAToken,
+      method: 'POST',
+    });
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.json.checkout.status).toBe('cancelled');
+    expect(cancelled.json.checkout.proformaInvoice.status).toBe('void');
+    expect((db.prepare('SELECT status FROM orders WHERE id = ?').get(orderId) as any).status).toBe('cancelled');
+    expect((db.prepare('SELECT status FROM capacity_reservations WHERE order_id = ?').get(orderId) as any).status).toBe('released');
+
+    const secondPreview = await srv.request('/commerce/checkout-preview', { token: custAToken, body });
+    const second = await srv.request('/commerce/checkouts', {
+      token: custAToken,
+      body: { ...body, idempotencyKey: 'checkout-expire-1', expectedTotalEtb: secondPreview.json.totalEtb },
+    });
+    const expiringId = second.json.checkout.id;
+    expect(second.json.checkout.proformaInvoice.paymentReference).not.toBe(
+      created.json.checkout.proformaInvoice.paymentReference
+    );
+    db.prepare('UPDATE customer_checkouts SET hold_expires_at = ? WHERE id = ?').run('2020-01-01T00:00:00.000Z', expiringId);
+    db.prepare('UPDATE customer_proforma_invoices SET due_at = ? WHERE checkout_id = ?').run('2020-01-01T00:00:00.000Z', expiringId);
+    db.prepare(
+      `UPDATE capacity_reservations SET expires_at = ?
+       WHERE order_id IN (SELECT order_id FROM customer_checkout_items WHERE checkout_id = ?)`
+    ).run('2020-01-01T00:00:00.000Z', expiringId);
+
+    const overview = await srv.request('/commerce/overview', { token: custAToken });
+    const expired = overview.json.checkouts.find((item: any) => item.id === expiringId);
+    expect(expired.status).toBe('expired');
+    expect(expired.proformaInvoice.status).toBe('expired');
+    expect(expired.items[0].reservations[0].status).toBe('expired');
+  });
+
+  it('lets finance configure official manual payment details and exposes only enabled methods to customers', async () => {
+    const initial = await srv.request('/admin/payment-methods', { token: adminToken });
+    expect(initial.status).toBe(200);
+    expect(initial.json.methods).toHaveLength(6);
+    expect(initial.json.methods.every((method: any) => method.enabled === false)).toBe(true);
+
+    const customerBefore = await srv.request('/commerce/overview', { token: custAToken });
+    expect(customerBefore.status).toBe(200);
+    expect(customerBefore.json.paymentMethods).toEqual([]);
+
+    const missingAccount = await srv.request('/admin/payment-methods/telebirr', {
+      method: 'PATCH',
+      token: adminToken,
+      body: { enabled: true },
+    });
+    expect(missingAccount.status).toBe(400);
+    expect(missingAccount.json.code).toBe('OFFICIAL_ACCOUNT_REQUIRED');
+
+    const unsupportedGateway = await srv.request('/admin/payment-methods/chapa', {
+      method: 'PATCH',
+      token: adminToken,
+      body: { enabled: true, accountName: 'Example Merchant', accountIdentifier: 'merchant-1' },
+    });
+    expect(unsupportedGateway.status).toBe(409);
+    expect(unsupportedGateway.json.code).toBe('PROVIDER_API_NOT_CONFIGURED');
+
+    const customerForbidden = await srv.request('/admin/payment-methods', { token: custAToken });
+    expect(customerForbidden.status).toBe(403);
+
+    const configured = await srv.request('/admin/payment-methods/cbe', {
+      method: 'PATCH',
+      token: adminToken,
+      body: {
+        enabled: true,
+        accountName: 'Official Receiving Account',
+        accountIdentifier: '001234567890',
+        branchName: 'Addis Ababa Main',
+        instructions: 'Include the invoice reference in the transfer note.',
+      },
+    });
+    expect(configured.status).toBe(200);
+    expect(configured.json.method.enabled).toBe(true);
+
+    const customerAfter = await srv.request('/commerce/overview', { token: custAToken });
+    expect(customerAfter.json.paymentMethods).toHaveLength(1);
+    expect(customerAfter.json.paymentMethods[0]).toMatchObject({
+      methodCode: 'cbe',
+      accountName: 'Official Receiving Account',
+      accountIdentifier: '001234567890',
+      branchName: 'Addis Ababa Main',
+    });
+    expect(customerAfter.json.paymentMethods[0]).not.toHaveProperty('updatedByEmail');
+  });
 });

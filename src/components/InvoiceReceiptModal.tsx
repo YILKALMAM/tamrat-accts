@@ -35,7 +35,6 @@ interface InvoiceReceiptModalProps {
   receipt: InvoiceReceiptPayload | null;
   onClose: () => void;
   onReceiptUpdated?: (receipt: InvoiceReceiptPayload) => void;
-  onMarkPaid?: (invoiceId: string) => Promise<void> | void;
   initialShowEmail?: boolean;
 }
 
@@ -80,7 +79,6 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
   receipt,
   onClose,
   onReceiptUpdated,
-  onMarkPaid,
   initialShowEmail = false,
 }) => {
   const [showEmailPanel, setShowEmailPanel] = useState(initialShowEmail);
@@ -89,7 +87,6 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
-  const [markingPaid, setMarkingPaid] = useState(false);
   const [copied, setCopied] = useState(false);
   const [emailError, setEmailError] = useState<string | null>(null);
   const [emailFeedback, setEmailFeedback] = useState<{
@@ -196,20 +193,6 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
       setEmailError(err?.message || 'Unable to process email request.');
     } finally {
       setSending(false);
-    }
-  };
-
-  const handleMarkPaidClick = async () => {
-    if (!onMarkPaid) return;
-    setMarkingPaid(true);
-    try {
-      await onMarkPaid(inv.id);
-      const refreshed = await apiFetch(`/billing/invoices/${inv.id}`);
-      if (refreshed?.receipt && onReceiptUpdated) {
-        onReceiptUpdated(refreshed.receipt);
-      }
-    } finally {
-      setMarkingPaid(false);
     }
   };
 
@@ -643,16 +626,6 @@ export const InvoiceReceiptModal: React.FC<InvoiceReceiptModalProps> = ({
             Tip: In Print preview, choose <strong>Save as PDF</strong> as the destination to download a PDF receipt.
           </span>
           <div className="flex items-center gap-2">
-            {!isPaid && onMarkPaid && (
-              <button
-                type="button"
-                disabled={markingPaid}
-                onClick={handleMarkPaidClick}
-                className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-medium"
-              >
-                {markingPaid ? 'Updating...' : 'Mark Paid'}
-              </button>
-            )}
             <button
               type="button"
               onClick={onClose}

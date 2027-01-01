@@ -111,9 +111,10 @@ describe('Phase 2: Resource Usage Dashboard, Honest Forecasts, Alerts & Flagged 
     const own = await srv.request('/portal/resources?customerId=cust_cobalt', { token: customerAToken });
     expect(own.status).toBe(200);
     expect(own.json.customer.id).toBe('cust_cobalt');
-    expect(own.json.dataSource.mode).toBe('sample_data');
-    expect(own.json.dataSource.label).toBe('Sample data');
+    expect(own.json.dataSource.mode).toBe('no_data');
+    expect(own.json.dataSource.label).toBe('No usage data');
     expect(own.json.dataSource.isLive).toBe(false);
+    expect((await srv.request('/churn', { token: customerAToken })).status).toBe(403);
 
     const threatsBefore = (
       db
@@ -278,7 +279,7 @@ describe('Phase 2: Resource Usage Dashboard, Honest Forecasts, Alerts & Flagged 
     expect(zeroCpu.alertLevel).toBe('zero_usage');
     expect(zeroCpu.forecast.status).toBe('insufficient_history');
     expect(zeroCpu.forecast.estimatedRunOutDate).toBeNull();
-    expect(zeroDash.dataSource.label).toBe('Sample data');
+    expect(zeroDash.dataSource.label).toBe('No usage data');
 
     // Customer 2: Over-quota (allocated 6 vCPU vs purchased 4 vCPU at 100%) + 80% warning (RAM) + 95% critical (Storage) + unit conversion (0.1 Gbps -> 100 Mbps)
     db.prepare(

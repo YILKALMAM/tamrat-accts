@@ -6,6 +6,7 @@ export interface ChurnAnalysisItem {
   customerId: string;
   organizationName: string;
   category: string;
+  segment: string;
   monthlySpendUsd: number;
   healthScore: number;
   riskLevel: 'Healthy' | 'Low risk' | 'Medium risk' | 'High risk' | 'Critical risk';
@@ -13,6 +14,15 @@ export interface ChurnAnalysisItem {
   predictedWindowDays: number;
   revenueAtRiskUsd: number;
   riskFactors: string[];
+  dataSufficiency: 'sufficient' | 'limited';
+  dataSufficiencyReasons: string[];
+  liveUsageDays: number;
+  lifetimeValue: {
+    realizedPaidUsd: number;
+    realizedPaidEtb: number;
+    paidInvoiceCount: number;
+    dataSufficiency: 'sufficient' | 'limited';
+  };
   recommendedIntervention: string;
   retentionDraftEmail: string | null;
   retentionStatus: string;
@@ -46,7 +56,8 @@ export function recomputeAllChurnAndHealth(db: Database.Database): ChurnAnalysis
                 SUM(CASE WHEN status_code >= 400 THEN 1 ELSE 0 END) as failures,
                 COUNT(*) as calls
          FROM api_usage_events
-         WHERE customer_id = ? AND datetime(created_at) >= datetime('now', '-14 days')`
+         WHERE customer_id = ? AND source_kind = 'live'
+           AND datetime(created_at) >= datetime('now', '-14 days')`
       )
       .get(c.id) as { tok: number; spend: number; failures: number; calls: number };
 
@@ -54,10 +65,43 @@ export function recomputeAllChurnAndHealth(db: Database.Database): ChurnAnalysis
       .prepare(
         `SELECT COALESCE(SUM(input_tokens + output_tokens), 0) as tok
          FROM api_usage_events
-         WHERE customer_id = ? AND datetime(created_at) >= datetime('now', '-28 days')
+         WHERE customer_id = ? AND source_kind = 'live'
+           AND datetime(created_at) >= datetime('now', '-28 days')
            AND datetime(created_at) < datetime('now', '-14 days')`
       )
       .get(c.id) as { tok: number };
+
+    const liveUsageDays = (
+      db.prepare(
+        `SELECT COUNT(DISTINCT usage_day) AS count FROM (
+           SELECT date(created_at) AS usage_day FROM api_usage_events
+           WHERE customer_id = ? AND source_kind = 'live'
+             AND date(created_at) >= date('now', '-28 days')
+           UNION
+           SELECT usage_date AS usage_day FROM subscription_resource_usage_daily
+           WHERE customer_id = ? AND source_kind = 'live'
+             AND usage_date >= date('now', '-28 days')
+         )`
+      ).get(c.id, c.id) as { count: number }
+    ).count;
+    const lifetimeUsd = db.prepare(
+      `SELECT COALESCE(SUM(CASE WHEN amount_paid_usd > 0 THEN amount_paid_usd ELSE total_usd END), 0) AS amount,
+              COUNT(*) AS count
+       FROM invoices WHERE customer_id = ? AND status = 'paid'`
+    ).get(c.id) as { amount: number; count: number };
+    const lifetimeEtb = db.prepare(
+      `SELECT COALESCE(SUM(total_etb), 0) AS amount, COUNT(*) AS count
+       FROM customer_final_invoices WHERE customer_id = ? AND status = 'paid'`
+    ).get(c.id) as { amount: number; count: number };
+    const paidInvoiceCount = Number(lifetimeUsd.count) + Number(lifetimeEtb.count);
+    const dataSufficiencyReasons: string[] = [];
+    if (liveUsageDays < 14) {
+      dataSufficiencyReasons.push(`Only ${liveUsageDays} of 14 minimum live usage days are available.`);
+    }
+    if (paidInvoiceCount === 0) {
+      dataSufficiencyReasons.push('No paid invoice history is available for realized lifetime value.');
+    }
+    const dataSufficiency = liveUsageDays >= 14 ? 'sufficient' : 'limited';
 
     const overdueInvoices = (
       db.prepare("SELECT COUNT(*) as cnt FROM invoices WHERE customer_id = ? AND status = 'overdue'").get(c.id) as {
@@ -90,6 +134,7 @@ export function recomputeAllChurnAndHealth(db: Database.Database): ChurnAnalysis
         FROM subscription_resource_usage_daily
         WHERE customer_id = ?
           AND resource_type IN ('cpu', 'ram', 'storage', 'connectivity')
+          AND source_kind = 'live'
           AND usage_date >= date('now', '-28 days')
         GROUP BY usage_date
         ORDER BY usage_date
@@ -143,6 +188,9 @@ export function recomputeAllChurnAndHealth(db: Database.Database): ChurnAnalysis
     if (failureRate > 0.15) riskFactors.push(`Elevated API error / 429 rate (${(failureRate * 100).toFixed(1)}%)`);
     if (c.product_adoption_pct < 60) riskFactors.push(`Low multi-model adoption (${c.product_adoption_pct}%)`);
     if (riskFactors.length === 0) riskFactors.push('Steady multi-model adoption and timely invoice settlement');
+    if (dataSufficiency === 'limited') {
+      riskFactors.push(`Limited evidence: ${dataSufficiencyReasons[0]}`);
+    }
 
     const prob = Number(Math.max(0.02, Math.min(0.92, (100 - health) / 105)).toFixed(2));
     let riskLevel: ChurnAnalysisItem['riskLevel'] = 'Healthy';
@@ -204,6 +252,7 @@ export function recomputeAllChurnAndHealth(db: Database.Database): ChurnAnalysis
       customerId: c.id,
       organizationName: c.organization_name,
       category: c.category,
+      segment: c.category || 'Unclassified',
       monthlySpendUsd: monthlySpend,
       healthScore: health,
       riskLevel,
@@ -211,6 +260,15 @@ export function recomputeAllChurnAndHealth(db: Database.Database): ChurnAnalysis
       predictedWindowDays: windowDays,
       revenueAtRiskUsd: revenueAtRisk,
       riskFactors,
+      dataSufficiency,
+      dataSufficiencyReasons,
+      liveUsageDays,
+      lifetimeValue: {
+        realizedPaidUsd: Number(lifetimeUsd.amount || 0),
+        realizedPaidEtb: Number(lifetimeEtb.amount || 0),
+        paidInvoiceCount,
+        dataSufficiency: paidInvoiceCount > 0 ? 'sufficient' : 'limited',
+      },
       recommendedIntervention: intervention,
       retentionDraftEmail: draftEmail,
       retentionStatus,
