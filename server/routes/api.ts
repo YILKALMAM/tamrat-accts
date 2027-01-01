@@ -103,6 +103,7 @@ import { getCustomerResourceDashboard } from '../services/customerResourceDashbo
 import {
   CommerceError,
   cancelCustomerOrder,
+  completeMockOrderPayment,
   createCustomerOrder,
   createCustomerQuote,
   getCatalogOverview,
@@ -3000,6 +3001,39 @@ export function createApiRouter(db: Database.Database, options: ApiRouterOptions
     }
   });
 
+  router.post('/orders/:orderId/mock-payment', requireAuth, (req: Request, res: Response) => {
+    const orderId = String(req.params.orderId || '');
+    const orderRow = db.prepare('SELECT customer_id FROM orders WHERE id = ?').get(orderId) as
+      | { customer_id: string }
+      | undefined;
+    if (!orderRow) {
+      res.status(404).json({ error: 'Resource not found.' });
+      return;
+    }
+
+    const scopedId = resolveScopedCustomerId(req, orderRow.customer_id);
+    if (scopedId === '__FORBIDDEN__' || !scopedId) {
+      rejectCrossTenant(req, res, 'order_payment', orderId, 'POST /orders/:orderId/mock-payment');
+      return;
+    }
+
+    try {
+      const result = completeMockOrderPayment(db, {
+        orderId,
+        customerId: orderRow.customer_id,
+        auth: req.auth!,
+        ipAddress: getClientIp(req),
+      });
+      res.json({ ok: true, ...result });
+    } catch (err: any) {
+      if (err instanceof CommerceError) {
+        res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.details || {}) });
+        return;
+      }
+      res.status(500).json({ error: 'Unable to complete test checkout.' });
+    }
+  });
+
   router.post('/orders/:orderId/cancel', requireAuth, (req: Request, res: Response) => {
     const orderId = String(req.params.orderId || '');
     const orderRow = db.prepare('SELECT customer_id FROM orders WHERE id = ?').get(orderId) as
@@ -3049,7 +3083,7 @@ export function createApiRouter(db: Database.Database, options: ApiRouterOptions
     '/admin/orders/:orderId/review',
     requireAuth,
     requireRoles(ORDER_APPROVAL_ROLES),
-    (req: Request, res: Response) => {
+    async (req: Request, res: Response) => {
       const decision = String(req.body?.decision || '').trim().toLowerCase();
       if (decision !== 'approve' && decision !== 'reject') {
         res.status(400).json({ error: "Decision must be 'approve' or 'reject'." });
@@ -3060,11 +3094,37 @@ export function createApiRouter(db: Database.Database, options: ApiRouterOptions
           orderId: String(req.params.orderId || ''),
           decision: decision as 'approve' | 'reject',
           notes: req.body?.notes ? String(req.body.notes) : undefined,
-          acceptRecalculatedPrice: Boolean(req.body?.acceptRecalculatedPrice),
           auth: req.auth!,
           ipAddress: getClientIp(req),
         });
-        res.json({ ok: true, ...result });
+        let emailDelivery: { status: string; error?: string } = { status: 'not_sent' };
+        if (decision === 'approve' && result.invoiceId) {
+          const customer = db
+            .prepare('SELECT contact_email FROM customers WHERE id = ?')
+            .get((result.order as { customer_id: string }).customer_id) as
+            | { contact_email: string | null }
+            | undefined;
+          if (customer?.contact_email) {
+            const appUrl = (process.env.APP_BASE_URL?.trim() || 'http://localhost:3000').replace(/\/+$/, '');
+            try {
+              const emailResult = await emailInvoiceReceipt(db, {
+                invoiceId: result.invoiceId,
+                to: customer.contact_email,
+                subject: `ACCTS resources released for order ${(result.order as { order_number: string }).order_number}`,
+                message: `Your selected ACCTS resources have been allocated. This order used simulated test checkout; no money was charged. Sign in to your customer portal to view the allocation: ${appUrl}/`,
+                actorUserId: req.auth!.userId,
+                actorEmail: req.auth!.email,
+                actorRole: req.auth!.roleName,
+              });
+              emailDelivery = { status: emailResult.status, ...(emailResult.errorMessage ? { error: emailResult.errorMessage } : {}) };
+            } catch (emailError: any) {
+              emailDelivery = { status: 'failed', error: emailError?.message || 'Email delivery failed.' };
+            }
+          } else {
+            emailDelivery = { status: 'failed', error: 'The customer account has no email address.' };
+          }
+        }
+        res.json({ ok: true, ...result, emailDelivery });
       } catch (err: any) {
         if (err instanceof CommerceError) {
           res.status(err.statusCode).json({ error: err.message, code: err.code, ...(err.details || {}) });

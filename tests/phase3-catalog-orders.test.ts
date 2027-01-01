@@ -273,6 +273,11 @@ describe('Phase 3: Catalog, Expiring Quotes, Approval-Gated Orders & Atomic Capa
       body: { productId: 'prod_et_pkg04', quantity: 1, billingCycle: 'monthly', idempotencyKey: 'reject-flow-1' },
     });
     expect(ord3.status).toBe(201);
+    const paidOrd3 = await srv.request(`/orders/${ord3.json.order.id}/mock-payment`, {
+      token: custAToken,
+      body: {},
+    });
+    expect(paidOrd3.status).toBe(200);
     const rejRes = await srv.request(`/admin/orders/${ord3.json.order.id}/review`, {
       token: adminToken,
       body: { decision: 'reject', notes: 'Pending billing verification' },
@@ -287,6 +292,57 @@ describe('Phase 3: Catalog, Expiring Quotes, Approval-Gated Orders & Atomic Capa
     const storagePool = cat.json.capacityPools.find((p: any) => p.resourceType === 'storage');
     expect(storagePool.availableCapacity).toBe(1);
     expect(storagePool.reservedCapacity).toBe(0);
+  });
+
+  it('requires test checkout before receipt review, isolates payment by customer, and deduplicates checkout', async () => {
+    const created = await srv.request('/orders', {
+      token: custAToken,
+      body: { productId: 'prod_et_pkg01', quantity: 1, billingCycle: 'monthly', idempotencyKey: 'payment-gate-1' },
+    });
+    expect(created.status).toBe(201);
+    const unpaidQueue = await srv.request('/admin/orders?status=pending_approval', { token: adminToken });
+    expect(unpaidQueue.json.orders.map((order: any) => order.id)).not.toContain(created.json.order.id);
+
+    const unpaidReview = await srv.request(`/admin/orders/${created.json.order.id}/review`, {
+      token: adminToken,
+      body: { decision: 'approve' },
+    });
+    expect(unpaidReview.status).toBe(409);
+    expect(unpaidReview.json.code).toBe('PAYMENT_RECEIPT_REQUIRED');
+
+    const crossCustomerPayment = await srv.request(`/orders/${created.json.order.id}/mock-payment`, {
+      token: custBToken,
+      body: {},
+    });
+    expect(crossCustomerPayment.status).toBe(404);
+
+    const firstCheckout = await srv.request(`/orders/${created.json.order.id}/mock-payment`, {
+      token: custAToken,
+      body: {},
+    });
+    const retryCheckout = await srv.request(`/orders/${created.json.order.id}/mock-payment`, {
+      token: custAToken,
+      body: {},
+    });
+    expect(firstCheckout.status).toBe(200);
+    expect(firstCheckout.json.duplicate).toBe(false);
+    expect(firstCheckout.json.payment.receipt_number).toMatch(/^RCP-/);
+    expect(retryCheckout.status).toBe(200);
+    expect(retryCheckout.json.duplicate).toBe(true);
+    expect(retryCheckout.json.payment.receipt_number).toBe(firstCheckout.json.payment.receipt_number);
+    const paidCancel = await srv.request(`/orders/${created.json.order.id}/cancel`, {
+      token: custAToken,
+      body: { reason: 'cancel during receipt review' },
+    });
+    expect(paidCancel.status).toBe(409);
+    expect(paidCancel.json.code).toBe('RECEIPT_UNDER_REVIEW');
+
+    const receiptQueue = await srv.request('/admin/orders?status=pending_approval', { token: adminToken });
+    expect(receiptQueue.json.orders.map((order: any) => order.id)).toContain(created.json.order.id);
+    const commerce = await srv.request('/commerce/overview', { token: custAToken });
+    const paidOrder = commerce.json.orders.find((order: any) => order.id === created.json.order.id);
+    expect(paidOrder.payment_status).toBe('succeeded');
+    expect(paidOrder.receipt_review_status).toBe('pending');
   });
 
   it('deduplicates repeated sequential and concurrent order requests with the same idempotency key', async () => {
@@ -395,6 +451,19 @@ describe('Phase 3: Catalog, Expiring Quotes, Approval-Gated Orders & Atomic Capa
     expect(orderRes.status).toBe(201);
     const ordId = orderRes.json.order.id;
 
+    const unpaidReview = await srv.request(`/admin/orders/${ordId}/review`, {
+      token: adminToken,
+      body: { decision: 'approve' },
+    });
+    expect(unpaidReview.status).toBe(409);
+    expect(unpaidReview.json.code).toBe('PAYMENT_RECEIPT_REQUIRED');
+
+    const checkout = await srv.request(`/orders/${ordId}/mock-payment`, {
+      token: custAToken,
+      body: {},
+    });
+    expect(checkout.status).toBe(200);
+
     // Cannot lower connectivity pool below reserved 200 Mbps
     const lowPool = await srv.request('/admin/catalog/pools/connectivity', {
       method: 'PATCH',
@@ -420,16 +489,36 @@ describe('Phase 3: Catalog, Expiring Quotes, Approval-Gated Orders & Atomic Capa
     expect(blockedApprove.json.code).toBe('PRICE_CHANGED');
     expect(blockedApprove.json.currentTotalEtb).toBe(34500); // 2 * 15000 * 1.15
 
-    // Confirming approval at recalculated price activates subscription & issues VAT invoice
-    const approved = await srv.request(`/admin/orders/${ordId}/review`, {
+    // A changed total cannot be released against a receipt for the old amount.
+    const rejected = await srv.request(`/admin/orders/${ordId}/review`, {
       token: adminToken,
-      body: { decision: 'approve', acceptRecalculatedPrice: true, notes: 'Customer confirmed updated rate' },
+      body: { decision: 'reject', notes: 'Price changed after test checkout; customer must reorder.' },
+    });
+    expect(rejected.status).toBe(200);
+    expect(rejected.json.order.status).toBe('rejected');
+    expect(rejected.json.reservations[0].status).toBe('released');
+
+    const replacementOrder = await srv.request('/orders', {
+      token: custAToken,
+      body: { productId: 'prod_et_pkg06', quantity: 2, billingCycle: 'monthly', idempotencyKey: 'approve-flow-new-price' },
+    });
+    expect(replacementOrder.status).toBe(201);
+    const replacementCheckout = await srv.request(`/orders/${replacementOrder.json.order.id}/mock-payment`, {
+      token: custAToken,
+      body: {},
+    });
+    expect(replacementCheckout.status).toBe(200);
+    const approved = await srv.request(`/admin/orders/${replacementOrder.json.order.id}/review`, {
+      token: adminToken,
+      body: { decision: 'approve', notes: 'Receipt verified; release ACCTS allocation.' },
     });
     expect(approved.status).toBe(200);
     expect(approved.json.order.status).toBe('approved');
     expect(approved.json.order.total_etb).toBe(34500);
-    expect(approved.json.order.price_recalculated).toBe(1);
     expect(approved.json.reservations[0].status).toBe('converted');
+    const paymentRow = db.prepare('SELECT receipt_review_status FROM order_payments WHERE order_id = ?')
+      .get(replacementOrder.json.order.id) as any;
+    expect(paymentRow.receipt_review_status).toBe('approved');
 
     const sub = db.prepare('SELECT * FROM subscriptions WHERE id = ?').get(approved.json.subscriptionId) as any;
     expect(sub.status).toBe('active');
@@ -444,7 +533,13 @@ describe('Phase 3: Catalog, Expiring Quotes, Approval-Gated Orders & Atomic Capa
     const pool = db.prepare("SELECT committed_capacity FROM resource_capacity_pools WHERE resource_type = 'connectivity'").get() as any;
     expect(pool.committed_capacity).toBe(200);
 
-    const audit = db.prepare("SELECT COUNT(*) as c FROM audit_events WHERE action = 'ORDER_APPROVED' AND resource_id = ?").get(ordId) as any;
+    const audit = db
+      .prepare("SELECT COUNT(*) as c FROM audit_events WHERE action = 'ORDER_APPROVED' AND resource_id = ?")
+      .get(replacementOrder.json.order.id) as any;
     expect(audit.c).toBe(1);
+
+    const resourceView = await srv.request('/portal/resources?days=30', { token: custAToken });
+    expect(resourceView.status).toBe(200);
+    expect(resourceView.json.subscriptions.some((item: any) => item.id === approved.json.subscriptionId)).toBe(true);
   });
 });

@@ -865,6 +865,12 @@ Potential future capabilities include:
 
 The modules and architecture described in this README represent the intended platform capabilities. Actual implementation status, integrations, and production readiness should be verified against the current source code and deployment environment.
 
+### Current ACCTS order checkout
+
+Customer orders require explicit confirmation, then use a development-only simulated checkout. The simulated payment does not charge money. A successful test receipt enters the administrator review queue; approval commits the reserved ACCTS capacity and activates the customer allocation. Customers can then see the allocation in the Resources view and receive an in-app notification.
+
+The release email uses the existing Resend integration when `RESEND_API_KEY` is configured. Set `APP_BASE_URL` to the externally reachable application URL so the email links customers to the correct sign-in page. If Resend is not configured, email delivery is logged as a handoff and is not sent automatically. This checkout is not a real payment integration or cloud provisioning flow; simulated checkout is disabled when `NODE_ENV=production`.
+
 ---
 
 ## 18. License and Ownership

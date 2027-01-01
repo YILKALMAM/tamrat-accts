@@ -126,7 +126,7 @@ describe('Phase 4: Legacy Token Deactivation, 48h Hold & Multilingual Sales Agen
     expect(payg.status).toBe('non_orderable');
   });
 
-  it('holds capacity reservations for 48 hours by default and alerts admins about pending orders', async () => {
+  it('holds capacity reservations for 48 hours and alerts admins only after a test receipt is submitted', async () => {
     const beforeMs = Date.now();
     const ordRes = await srv.request('/orders', {
       token: custAToken,
@@ -139,14 +139,24 @@ describe('Phase 4: Legacy Token Deactivation, 48h Hold & Multilingual Sales Agen
     expect(holdHours).toBeGreaterThan(47.9);
     expect(holdHours).toBeLessThan(48.2);
 
+    const unsubmittedAlert = db
+      .prepare("SELECT * FROM notifications WHERE alert_type = 'admin_receipt_review' AND customer_id IS NULL")
+      .get() as any;
+    expect(unsubmittedAlert).toBeUndefined();
+
+    const payment = await srv.request(`/orders/${ordRes.json.order.id}/mock-payment`, {
+      token: custAToken,
+      body: {},
+    });
+    expect(payment.status).toBe(200);
     const adminNotif = db
-      .prepare("SELECT * FROM notifications WHERE alert_type = 'admin_pending_order' AND customer_id IS NULL ORDER BY created_at DESC LIMIT 1")
+      .prepare("SELECT * FROM notifications WHERE alert_type = 'admin_receipt_review' AND customer_id IS NULL ORDER BY created_at DESC LIMIT 1")
       .get() as any;
     expect(adminNotif).toBeTruthy();
     expect(adminNotif.title).toContain(ordRes.json.order.order_number);
 
     const audit = db
-      .prepare("SELECT COUNT(*) as c FROM audit_events WHERE action = 'ADMIN_ALERT_PENDING_ORDER'")
+      .prepare("SELECT COUNT(*) as c FROM audit_events WHERE action = 'MOCK_ORDER_PAYMENT_SUCCEEDED'")
       .get() as any;
     expect(audit.c).toBeGreaterThanOrEqual(1);
   });

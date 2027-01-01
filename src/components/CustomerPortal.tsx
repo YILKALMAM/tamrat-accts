@@ -183,6 +183,13 @@ interface CommerceOverviewResponse {
     price_recalculated: number;
     price_is_sample_data: number;
     status: string;
+    payment_provider: string | null;
+    payment_status: string | null;
+    receipt_review_status: string | null;
+    payment_amount_etb: number | null;
+    payment_reference: string | null;
+    receipt_number: string | null;
+    paid_at: string | null;
     review_notes: string | null;
     reservations: Array<{
       id: string;
@@ -322,6 +329,8 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
   const [quoteOrderKeys, setQuoteOrderKeys] = useState<Record<string, string>>({});
   const [commerceBusy, setCommerceBusy] = useState<string | null>(null);
   const [commerceNotice, setCommerceNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [confirmPackage, setConfirmPackage] = useState<CatalogPackageItem | null>(null);
+  const [checkoutOrderId, setCheckoutOrderId] = useState<string | null>(null);
 
   // Sales Agent (English / Amharic / Afaan Oromo via existing Orchestrator)
   const [salesLang, setSalesLang] = useState<'en' | 'am' | 'om'>('en');
@@ -339,6 +348,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       draftQuote?: any | null;
       handover?: { required: boolean; reason: string | null; handoverId: string | null } | null;
       confirmedOrderNumber?: string;
+      confirmedOrderId?: string;
     }>
   >([]);
   const [salesConfirmKeys, setSalesConfirmKeys] = useState<Record<string, string>>({});
@@ -473,9 +483,11 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       setCommerceNotice({
         type: 'ok',
         text: res.duplicate
-          ? `Order ${res.order.order_number} was already submitted (duplicate request ignored).`
-          : `Order ${res.order.order_number} submitted for admin approval (${formatCurrencyExact(res.order.total_etb)} incl. ${res.order.vat_rate_pct}% VAT). Capacity is temporarily reserved.`,
+          ? `Order ${res.order.order_number} is ready for test checkout.`
+          : `Order ${res.order.order_number} confirmed (${formatCurrencyExact(res.order.total_etb)} incl. ${res.order.vat_rate_pct}% VAT). Continue to the clearly labeled test checkout; no money will be charged.`,
       });
+      setCheckoutOrderId(res.order.id);
+      setConfirmPackage(null);
       await load();
     } catch (err: any) {
       setCommerceNotice({ type: 'err', text: err?.message || 'Unable to submit order.' });
@@ -507,9 +519,10 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       setCommerceNotice({
         type: 'ok',
         text: res.duplicate
-          ? `Order ${res.order.order_number} already exists for this quote.`
-          : `Order ${res.order.order_number} submitted from quote (${formatCurrencyExact(res.order.total_etb)} incl. ${res.order.vat_rate_pct}% VAT).${recalcNote}`,
+          ? `Order ${res.order.order_number} is ready for test checkout.`
+          : `Order ${res.order.order_number} confirmed from quote (${formatCurrencyExact(res.order.total_etb)} incl. ${res.order.vat_rate_pct}% VAT).${recalcNote} Continue to the clearly labeled test checkout.`,
       });
+      setCheckoutOrderId(res.order.id);
       await load();
     } catch (err: any) {
       setCommerceNotice({ type: 'err', text: err?.message || 'Unable to convert quote to order.' });
@@ -606,13 +619,20 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       });
       setSalesTurns((prev) =>
         prev.map((t) =>
-          t.id === turnId ? { ...t, confirmedOrderNumber: res.order?.order_number || 'Submitted' } : t
+          t.id === turnId
+            ? {
+                ...t,
+                confirmedOrderNumber: res.order?.order_number || 'Submitted',
+                confirmedOrderId: res.order?.id,
+              }
+            : t
         )
       );
       setCommerceNotice({
         type: 'ok',
-        text: `Order ${res.order?.order_number} confirmed and submitted for admin approval.`,
+        text: `Order ${res.order?.order_number} confirmed. Continue to the clearly labeled test checkout; no money will be charged.`,
       });
+      setCheckoutOrderId(res.order?.id || null);
       await load();
     } catch (err: any) {
       setSalesTurns((prev) => [
@@ -621,6 +641,26 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
       ]);
     } finally {
       setSalesBusy(false);
+    }
+  };
+
+  const handleMockCheckout = async (orderId: string, orderNumber: string) => {
+    setCommerceNotice(null);
+    setCommerceBusy(`pay_${orderId}`);
+    try {
+      const result = await apiFetch<{ payment: { receipt_number: string } }>(
+        `/orders/${encodeURIComponent(orderId)}/mock-payment`,
+        { method: 'POST', body: JSON.stringify({}) }
+      );
+      setCommerceNotice({
+        type: 'ok',
+        text: `Test checkout complete for ${orderNumber}; no money was charged. Receipt ${result.payment.receipt_number} is waiting for admin review.`,
+      });
+      await load();
+    } catch (err: any) {
+      setCommerceNotice({ type: 'err', text: err?.message || 'Unable to complete test checkout.' });
+    } finally {
+      setCommerceBusy(null);
     }
   };
 
@@ -729,6 +769,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
 
   const activeChartResource =
     resourcesData.resources.find((r) => r.resourceType === selectedResource) || resourcesData.resources[0];
+  const checkoutOrder = commerceData?.orders.find((order) => order.id === checkoutOrderId) ?? null;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[230px_minmax(0,1fr)] gap-5 items-start">
@@ -1157,6 +1198,32 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               </div>
             )}
 
+            <section className="bg-white dark:bg-[#1B1836] border border-[#E6E4F0] dark:border-[#2C2854] rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-4">
+              <div className="max-w-3xl">
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-[#6355F6] dark:text-[#A8A0FC]">
+                  Guided buying
+                </p>
+                <h3 className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
+                  Choose for your workload and see the price before you order
+                </h3>
+                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                  Compare existing ACCTS packages, set quantity and billing term, then review the estimate with VAT.
+                  Confirm your selection, complete test checkout, and wait for an administrator to review the receipt and release your resources.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSalesInput('Recommend an existing ACCTS package for my workload and explain the current price.');
+                  setTab('sales');
+                }}
+                className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-[#6355F6] hover:bg-[#5143E0] text-white rounded-lg text-xs font-medium whitespace-nowrap"
+              >
+                <MessageSquare className="w-4 h-4" />
+                Get a package recommendation
+              </button>
+            </section>
+
             {commerceNotice && (
               <div
                 className={`px-4 py-3 rounded-xl border text-xs font-medium flex items-center justify-between gap-4 ${
@@ -1174,6 +1241,94 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   Dismiss
                 </button>
               </div>
+            )}
+
+            {confirmPackage && (
+              <div className="rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/25 p-5 space-y-3">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Confirm your package</h3>
+                <p className="text-xs text-slate-700 dark:text-slate-300">
+                  {confirmPackage.name} · {formatPackageSpecs(confirmPackage)} · Quantity{' '}
+                  {getPkgState(confirmPackage.productId).quantity} ·{' '}
+                  {getPkgState(confirmPackage.productId).billingCycle}
+                </p>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  Confirming creates an order and temporarily reserves ACCTS capacity. The server will confirm the final price and VAT before you continue to test checkout. No money is charged in this test flow.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={commerceBusy === `order_${confirmPackage.productId}`}
+                    onClick={() => handlePlaceDirectOrder(confirmPackage)}
+                    className="px-3.5 py-2 bg-[#6355F6] hover:bg-[#5143E0] text-white rounded-lg text-xs font-medium disabled:opacity-50"
+                  >
+                    {commerceBusy === `order_${confirmPackage.productId}` ? 'Confirming...' : 'Confirm and continue to checkout'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(commerceBusy)}
+                    onClick={() => setConfirmPackage(null)}
+                    className="px-3.5 py-2 border border-[#E6E4F0] dark:border-[#363169] text-slate-700 dark:text-slate-200 rounded-lg text-xs font-medium disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {checkoutOrder && (
+              <section className="rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-white dark:bg-[#1B1836] p-5 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
+                      Test checkout · no real money
+                    </p>
+                    <h3 className="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
+                      Order {checkoutOrder.order_number}
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
+                      {checkoutOrder.product_name} × {checkoutOrder.quantity} · {formatCurrencyExact(checkoutOrder.total_etb)} incl. VAT
+                    </p>
+                  </div>
+                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                    {checkoutOrder.payment_status === 'awaiting_payment'
+                      ? 'Awaiting test checkout'
+                      : checkoutOrder.receipt_review_status === 'pending'
+                        ? 'Receipt pending admin review'
+                        : checkoutOrder.receipt_review_status === 'approved' || checkoutOrder.status === 'approved'
+                          ? 'Resources released'
+                          : checkoutOrder.receipt_review_status === 'rejected'
+                            ? 'Receipt rejected'
+                          : 'Checkout unavailable'}
+                  </span>
+                </div>
+                {checkoutOrder.payment_status === 'awaiting_payment' ? (
+                  <button
+                    type="button"
+                    disabled={commerceBusy === `pay_${checkoutOrder.id}`}
+                    onClick={() => handleMockCheckout(checkoutOrder.id, checkoutOrder.order_number)}
+                    className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-medium disabled:opacity-50"
+                  >
+                    <CreditCard className="w-4 h-4" />
+                    {commerceBusy === `pay_${checkoutOrder.id}` ? 'Submitting test receipt...' : 'Complete test payment (no money charged)'}
+                  </button>
+                ) : checkoutOrder.receipt_review_status === 'pending' ? (
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    Receipt {checkoutOrder.receipt_number || '—'} is with the administrator. After approval, your ACCTS allocation will appear in Resources and the account email will receive a portal link.
+                  </p>
+                ) : checkoutOrder.receipt_review_status === 'approved' || checkoutOrder.status === 'approved' ? (
+                  <p className="text-xs text-emerald-700 dark:text-emerald-300">
+                    Your ACCTS allocation is active and visible in the Resources tab.
+                  </p>
+                ) : checkoutOrder.receipt_review_status === 'rejected' ? (
+                  <p className="text-xs text-red-700 dark:text-red-300">
+                    The simulated receipt was rejected. No money was charged and no resources were allocated. Place a new order to try again.
+                  </p>
+                ) : (
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    This older or closed order cannot use test checkout. Place a new order to continue.
+                  </p>
+                )}
+              </section>
             )}
 
             {/* Core Infrastructure Package Catalog */}
@@ -1287,10 +1442,10 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         <button
                           type="button"
                           disabled={outOfStock || isBusyQuote || isBusyOrder}
-                          onClick={() => handlePlaceDirectOrder(pkg)}
+                          onClick={() => setConfirmPackage(pkg)}
                           className="flex-1 px-3 py-2 bg-[#6355F6] hover:bg-[#5143E0] text-white rounded-lg text-xs font-medium disabled:opacity-50"
                         >
-                          {isBusyOrder ? 'Submitting...' : 'Place Order'}
+                          {isBusyOrder ? 'Confirming...' : 'Review & Confirm'}
                         </button>
                       </div>
                     </div>
@@ -1304,7 +1459,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               <div className="px-5 py-3.5 border-b border-[#E6E4F0] dark:border-[#2C2854] flex items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white">My Quotes</h3>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
-                  Prices are recalculated by the server when a quote is converted to an order.
+                  Converting a quote confirms the order and opens the test checkout.
                 </span>
               </div>
               {commerceData.quotes.length === 0 ? (
@@ -1351,7 +1506,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                                 onClick={() => handleConvertQuote(q.id)}
                                 className="px-2.5 py-1 bg-[#6355F6] hover:bg-[#5143E0] text-white rounded font-medium disabled:opacity-50"
                               >
-                                {commerceBusy === `convert_${q.id}` ? 'Ordering...' : 'Convert to Order'}
+                                {commerceBusy === `convert_${q.id}` ? 'Confirming...' : 'Confirm & Continue to Checkout'}
                               </button>
                             ) : (
                               <span className="text-slate-400">—</span>
@@ -1372,7 +1527,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                   My Orders &amp; Capacity Reservations
                 </h3>
                 <span className="text-xs text-slate-500 dark:text-slate-400">
-                  Orders require administrator approval before resources are activated.
+                  Complete the test checkout first; an administrator then reviews the receipt and releases your ACCTS resources.
                 </span>
               </div>
               {commerceData.orders.length === 0 ? (
@@ -1388,7 +1543,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                         <th className="py-2.5 px-4 font-medium">Package</th>
                         <th className="py-2.5 px-4 font-medium text-right">Total Incl. VAT</th>
                         <th className="py-2.5 px-4 font-medium">Reservation</th>
-                        <th className="py-2.5 px-4 font-medium">Status</th>
+                        <th className="py-2.5 px-4 font-medium">Order / payment status</th>
                         <th className="py-2.5 px-4 font-medium text-right">Action</th>
                       </tr>
                     </thead>
@@ -1428,17 +1583,41 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                               <div>{resText || '—'}</div>
                               {activeExp && <div>Expires {activeExp}</div>}
                             </td>
-                            <td className="py-2.5 px-4 font-medium">{ord.status.replace('_', ' ')}</td>
+                            <td className="py-2.5 px-4 font-medium">
+                              <div>{ord.status === 'approved' ? 'Resources released' : ord.status.replace('_', ' ')}</div>
+                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                {ord.payment_status === 'awaiting_payment'
+                                  ? 'Awaiting test checkout'
+                                  : ord.receipt_review_status === 'pending'
+                                    ? 'Receipt pending admin review'
+                                    : ord.receipt_review_status === 'approved'
+                                      ? 'Receipt approved'
+                                      : ord.receipt_review_status === 'rejected'
+                                        ? 'Receipt rejected'
+                                      : ord.payment_status === 'legacy_unverified'
+                                        ? 'Legacy order · checkout unavailable'
+                                        : ''}
+                              </div>
+                            </td>
                             <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                              {ord.status === 'pending_approval' ? (
-                                <button
-                                  type="button"
-                                  disabled={commerceBusy === `cancel_${ord.id}`}
-                                  onClick={() => handleCancelOrder(ord.id, ord.order_number)}
-                                  className="px-2.5 py-1 border border-red-300 dark:border-red-800/60 text-red-700 dark:text-red-300 rounded hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50"
-                                >
-                                  Cancel Order
-                                </button>
+                              {ord.status === 'pending_approval' && ord.payment_status === 'awaiting_payment' ? (
+                                <div className="flex flex-col items-end gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setCheckoutOrderId(ord.id)}
+                                    className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded"
+                                  >
+                                    Continue to test checkout
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={commerceBusy === `cancel_${ord.id}`}
+                                    onClick={() => handleCancelOrder(ord.id, ord.order_number)}
+                                    className="px-2.5 py-1 border border-red-300 dark:border-red-800/60 text-red-700 dark:text-red-300 rounded hover:bg-red-50 dark:hover:bg-red-950/30 disabled:opacity-50"
+                                  >
+                                    Cancel Order
+                                  </button>
+                                </div>
                               ) : (
                                 <span className="text-slate-400">—</span>
                               )}
@@ -1491,7 +1670,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
               {salesTurns.length === 0 && (
                 <div className="space-y-3">
                   <p className="text-slate-500 dark:text-slate-400">
-                    Ask for a package recommendation, request a quote with 15% VAT, or check upgrade options. Discounts, complaints, and unclear requests are handed to a person.
+                    Describe your workload to get a recommendation from the existing ACCTS catalog. The assistant checks current capacity and server pricing, explains the estimate with VAT, and can prepare a quote. Custom discounts and unclear requests go to a person.
                   </p>
                   <div className="flex flex-wrap gap-2">
                     {[
@@ -1554,9 +1733,23 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                           </span>
                         </div>
                         {t.confirmedOrderNumber ? (
-                          <p className="text-emerald-700 dark:text-emerald-300 font-medium">
-                            Order {t.confirmedOrderNumber} submitted for admin approval.
-                          </p>
+                          <div className="space-y-2">
+                            <p className="text-emerald-700 dark:text-emerald-300 font-medium">
+                              Order {t.confirmedOrderNumber} confirmed.
+                            </p>
+                            {t.confirmedOrderId && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCheckoutOrderId(t.confirmedOrderId!);
+                                  setTab('catalog');
+                                }}
+                                className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-medium"
+                              >
+                                Continue to test checkout (no money charged)
+                              </button>
+                            )}
+                          </div>
                         ) : (
                           <button
                             type="button"
@@ -1568,7 +1761,7 @@ export const CustomerPortal: React.FC<CustomerPortalProps> = ({
                               ? 'አረጋግጥና ትዕዛዝ ላክ'
                               : salesLang === 'om'
                                 ? 'Mirkaneessiitii Ajaji'
-                                : 'Confirm & Place Order (Requires Admin Approval)'}
+                                : 'Confirm & Continue to Test Checkout'}
                           </button>
                         )}
                       </div>

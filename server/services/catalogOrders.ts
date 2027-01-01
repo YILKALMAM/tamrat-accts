@@ -120,7 +120,13 @@ export function expireStaleQuotesAndReservations(
     .prepare(
       `SELECT DISTINCT order_id
        FROM capacity_reservations
-       WHERE status = 'active' AND expires_at <= ?`
+       WHERE status = 'active' AND expires_at <= ?
+         AND NOT EXISTS (
+           SELECT 1 FROM order_payments op
+           WHERE op.order_id = capacity_reservations.order_id
+             AND op.status = 'succeeded'
+             AND op.receipt_review_status = 'pending'
+         )`
     )
     .all(nowIso) as Array<{ order_id: string }>;
 
@@ -128,7 +134,13 @@ export function expireStaleQuotesAndReservations(
     .prepare(
       `UPDATE capacity_reservations
        SET status = 'expired', released_at = ?, release_reason = 'reservation_expired'
-       WHERE status = 'active' AND expires_at <= ?`
+       WHERE status = 'active' AND expires_at <= ?
+         AND NOT EXISTS (
+           SELECT 1 FROM order_payments op
+           WHERE op.order_id = capacity_reservations.order_id
+             AND op.status = 'succeeded'
+             AND op.receipt_review_status = 'pending'
+         )`
     )
     .run(nowIso, nowIso);
 
@@ -531,9 +543,15 @@ export function createCustomerOrder(
     // 1. Idempotency check FIRST inside BEGIN IMMEDIATE
     const existingOrder = db
       .prepare(
-        `SELECT o.*, p.name as product_name
+        `SELECT o.*, p.name as product_name,
+                op.provider as payment_provider, op.status as payment_status,
+                op.receipt_review_status, op.amount_etb as payment_amount_etb,
+                op.payment_reference, op.receipt_number, op.paid_at,
+                op.reviewed_by_email as payment_reviewed_by_email,
+                op.reviewed_at as payment_reviewed_at
          FROM orders o
          JOIN products p ON p.id = o.product_id
+         LEFT JOIN order_payments op ON op.order_id = o.id
          WHERE o.customer_id = ? AND o.idempotency_key = ?`
       )
       .get(input.customerId, idemKey) as any;
@@ -593,6 +611,7 @@ export function createCustomerOrder(
 
     const orderId = createId('ord');
     const orderNumber = makeOrderNumber('ORD');
+    const paymentId = createId('pay');
 
     db.prepare(
       `INSERT INTO orders (
@@ -624,6 +643,12 @@ export function createCustomerOrder(
       nowIso
     );
 
+    db.prepare(
+      `INSERT INTO order_payments (
+        id, order_id, provider, status, receipt_review_status, amount_etb, currency, created_at, updated_at
+      ) VALUES (?, ?, 'mock', 'awaiting_payment', 'not_submitted', ?, 'ETB', ?, ?)`
+    ).run(paymentId, orderId, calc.totalEtb, nowIso, nowIso);
+
     const insertRes = db.prepare(
       `INSERT INTO capacity_reservations (
         id, order_id, customer_id, resource_type, quantity, status, expires_at, created_at
@@ -644,7 +669,7 @@ export function createCustomerOrder(
       actorUserId: input.auth.userId,
       actorEmail: input.auth.email,
       actorRole: input.auth.roleName,
-      action: 'ORDER_CREATED_PENDING_APPROVAL',
+      action: 'ORDER_CREATED_AWAITING_PAYMENT',
       resourceType: 'order',
       resourceId: orderId,
       details: {
@@ -664,45 +689,18 @@ export function createCustomerOrder(
 
     createNotification(db, {
       customerId: input.customerId,
-      alertType: 'order_pending_approval',
+      alertType: 'order_awaiting_payment',
       severity: 'info',
-      title: `New Order Pending Approval: ${orderNumber}`,
-      message: `${calc.productName} ×${calc.quantity} (${calc.totalEtb.toFixed(2)} ETB incl. ${calc.vatRatePct}% VAT). Capacity reserved until ${reservationExpiresAt}.`,
-    });
-
-    // Alert internal administrators about pending order awaiting approval
-    const orgRow = db
-      .prepare('SELECT organization_name FROM customers WHERE id = ?')
-      .get(input.customerId) as { organization_name: string } | undefined;
-    const adminAlertId = createNotification(db, {
-      customerId: null,
-      alertType: 'admin_pending_order',
-      severity: 'warning',
-      title: `Approval Required: Order ${orderNumber}`,
-      message: `${orgRow?.organization_name || input.customerId} ordered ${calc.productName} ×${calc.quantity} (${calc.totalEtb.toFixed(2)} ETB incl. ${calc.vatRatePct}% VAT). Reservation hold expires ${reservationExpiresAt}.`,
-    });
-    recordAuditEvent(db, {
-      actorUserId: input.auth.userId,
-      actorEmail: input.auth.email,
-      actorRole: input.auth.roleName,
-      action: 'ADMIN_ALERT_PENDING_ORDER',
-      resourceType: 'notification',
-      resourceId: adminAlertId,
-      details: {
-        orderId,
-        orderNumber,
-        customerId: input.customerId,
-        totalEtb: calc.totalEtb,
-        reservationExpiresAt,
-      },
-      ipAddress: input.ipAddress,
+      title: `Order Ready for Checkout: ${orderNumber}`,
+      message: `${calc.productName} ×${calc.quantity} (${calc.totalEtb.toFixed(2)} ETB incl. ${calc.vatRatePct}% VAT). Complete the clearly labeled test checkout to submit the receipt for admin review. Capacity is reserved until ${reservationExpiresAt}.`,
     });
 
     const order = db
       .prepare('SELECT o.*, p.name as product_name FROM orders o JOIN products p ON p.id = o.product_id WHERE o.id = ?')
       .get(orderId);
 
-    return { duplicate: false, order, reservations: createdReservations };
+    const payment = db.prepare('SELECT * FROM order_payments WHERE order_id = ?').get(orderId);
+    return { duplicate: false, order, payment, reservations: createdReservations };
   });
 
   const outcome = tx.immediate();
@@ -710,6 +708,105 @@ export function createCustomerOrder(
     throw outcome.__commerceError;
   }
   return outcome;
+}
+
+export function completeMockOrderPayment(
+  db: Database.Database,
+  input: { orderId: string; customerId: string; auth: AuthContext; ipAddress?: string; nowIso?: string }
+) {
+  if (process.env.NODE_ENV === 'production') {
+    throw new CommerceError(403, 'MOCK_PAYMENT_DISABLED', 'Test checkout is disabled in production.');
+  }
+
+  const nowIso = input.nowIso || new Date().toISOString();
+  const tx = db.transaction((): any => {
+    expireStaleQuotesAndReservations(db, nowIso);
+    const order = db.prepare('SELECT * FROM orders WHERE id = ?').get(input.orderId) as any;
+    if (!order || order.customer_id !== input.customerId) {
+      throw new CommerceError(404, 'ORDER_NOT_FOUND', 'Resource not found.');
+    }
+
+    const payment = db.prepare('SELECT * FROM order_payments WHERE order_id = ?').get(order.id) as any;
+    if (!payment || payment.provider !== 'mock') {
+      throw new CommerceError(409, 'MOCK_PAYMENT_UNAVAILABLE', 'This order does not support test checkout.');
+    }
+    if (payment.status === 'succeeded' && payment.receipt_review_status !== 'rejected') {
+      return { duplicate: true, order, payment };
+    }
+    if (order.status !== 'pending_approval' || payment.status !== 'awaiting_payment') {
+      throw new CommerceError(409, 'ORDER_NOT_PAYABLE', 'This order is no longer awaiting payment.');
+    }
+
+    const activeReservation = db
+      .prepare("SELECT 1 FROM capacity_reservations WHERE order_id = ? AND status = 'active' LIMIT 1")
+      .get(order.id);
+    if (!activeReservation) {
+      throw new CommerceError(409, 'RESERVATION_EXPIRED', 'The capacity reservation expired. Create a new order.');
+    }
+
+    const currentPrice = getPricingForCalculation(db, order.product_id, order.quantity, order.billing_cycle);
+    if (
+      Math.abs(Number(order.total_etb) - currentPrice.totalEtb) > 0.009 ||
+      Math.abs(Number(payment.amount_etb) - Number(order.total_etb)) > 0.009
+    ) {
+      throw new CommerceError(
+        409,
+        'PRICE_CHANGED',
+        'Package pricing changed before checkout. Cancel this order and create a new order at the current price.',
+        { orderTotalEtb: Number(order.total_etb), currentTotalEtb: currentPrice.totalEtb }
+      );
+    }
+
+    const paymentReference = makeOrderNumber('TESTPAY');
+    const receiptNumber = makeOrderNumber('RCP');
+    db.prepare(
+      `UPDATE order_payments
+       SET status = 'succeeded', receipt_review_status = 'pending',
+           payment_reference = ?, receipt_number = ?, paid_at = ?, updated_at = ?
+       WHERE order_id = ?`
+    ).run(paymentReference, receiptNumber, nowIso, nowIso, order.id);
+
+    createNotification(db, {
+      customerId: input.customerId,
+      alertType: 'payment_receipt_pending_review',
+      severity: 'info',
+      title: `Test receipt submitted: ${receiptNumber}`,
+      message: `No money was charged. Your test receipt for order ${order.order_number} is waiting for administrator review.`,
+    });
+    const customer = db
+      .prepare('SELECT organization_name FROM customers WHERE id = ?')
+      .get(input.customerId) as { organization_name: string } | undefined;
+    const adminAlertId = createNotification(db, {
+      customerId: null,
+      alertType: 'admin_receipt_review',
+      severity: 'warning',
+      title: `Receipt Review Required: ${order.order_number}`,
+      message: `${customer?.organization_name || input.customerId} submitted test receipt ${receiptNumber} for ${Number(order.total_etb).toFixed(2)} ETB. No money was charged.`,
+    });
+    recordAuditEvent(db, {
+      actorUserId: input.auth.userId,
+      actorEmail: input.auth.email,
+      actorRole: input.auth.roleName,
+      action: 'MOCK_ORDER_PAYMENT_SUCCEEDED',
+      resourceType: 'order_payment',
+      resourceId: payment.id,
+      details: {
+        orderId: order.id,
+        orderNumber: order.order_number,
+        receiptNumber,
+        paymentReference,
+        amountEtb: Number(order.total_etb),
+        adminNotificationId: adminAlertId,
+      },
+      ipAddress: input.ipAddress,
+    });
+    return {
+      duplicate: false,
+      order,
+      payment: db.prepare('SELECT * FROM order_payments WHERE order_id = ?').get(order.id),
+    };
+  });
+  return tx.immediate();
 }
 
 export function cancelCustomerOrder(
@@ -737,6 +834,14 @@ export function cancelCustomerOrder(
         `Only pending orders can be cancelled (current status: ${order.status}).`
       );
     }
+    const payment = db.prepare('SELECT * FROM order_payments WHERE order_id = ?').get(order.id) as any;
+    if (payment?.status === 'succeeded' && payment.receipt_review_status === 'pending') {
+      throw new CommerceError(
+        409,
+        'RECEIPT_UNDER_REVIEW',
+        'This order has a submitted receipt and cannot be cancelled while an administrator reviews it.'
+      );
+    }
 
     db.prepare(
       `UPDATE capacity_reservations
@@ -745,6 +850,11 @@ export function cancelCustomerOrder(
     ).run(nowIso, order.id);
 
     db.prepare("UPDATE orders SET status = 'cancelled', updated_at = ? WHERE id = ?").run(nowIso, order.id);
+    db.prepare(
+      `UPDATE order_payments
+       SET status = 'not_required', receipt_review_status = 'not_applicable', updated_at = ?
+       WHERE order_id = ? AND status = 'awaiting_payment'`
+    ).run(nowIso, order.id);
 
     recordAuditEvent(db, {
       actorUserId: input.auth.userId,
@@ -772,7 +882,6 @@ export function reviewAdminOrder(
     orderId: string;
     decision: 'approve' | 'reject';
     notes?: string;
-    acceptRecalculatedPrice?: boolean;
     auth: AuthContext;
     ipAddress?: string;
     nowIso?: string;
@@ -805,6 +914,16 @@ export function reviewAdminOrder(
         ),
       };
     }
+    const payment = db.prepare('SELECT * FROM order_payments WHERE order_id = ?').get(order.id) as any;
+    if (!payment || payment.status !== 'succeeded' || payment.receipt_review_status !== 'pending') {
+      return {
+        __commerceError: new CommerceError(
+          409,
+          'PAYMENT_RECEIPT_REQUIRED',
+          'An order can only be released after its test payment receipt has been submitted for review.'
+        ),
+      };
+    }
 
     const notes = String(input.notes || '').trim().slice(0, 1000);
 
@@ -826,6 +945,12 @@ export function reviewAdminOrder(
              updated_at = ?
          WHERE id = ?`
       ).run(input.auth.userId, input.auth.email, input.auth.roleName, notes || null, nowIso, nowIso, order.id);
+      db.prepare(
+        `UPDATE order_payments
+         SET receipt_review_status = 'rejected', reviewed_by_user_id = ?, reviewed_by_email = ?,
+             reviewed_at = ?, review_notes = ?, updated_at = ?
+         WHERE order_id = ?`
+      ).run(input.auth.userId, input.auth.email, nowIso, notes || null, nowIso, order.id);
 
       recordAuditEvent(db, {
         actorUserId: input.auth.userId,
@@ -843,7 +968,7 @@ export function reviewAdminOrder(
         alertType: 'order_rejected',
         severity: 'warning',
         title: `Order Rejected: ${order.order_number}`,
-        message: `Your order was rejected and reserved capacity was released.${notes ? ` Note: ${notes}` : ''}`,
+        message: `Your simulated receipt was rejected. No money was charged, and no resources were allocated.${notes ? ` Note: ${notes}` : ''}`,
       });
 
       return {
@@ -872,13 +997,15 @@ export function reviewAdminOrder(
 
     // Recheck price against current admin pricing rules
     const priceChanged = Math.abs(Number(order.total_etb) - calc.totalEtb) > 0.009;
-    if (priceChanged && !input.acceptRecalculatedPrice) {
+    const paymentAmountChanged = Math.abs(Number(payment.amount_etb) - calc.totalEtb) > 0.009;
+    if (priceChanged || paymentAmountChanged) {
       throw new CommerceError(
         409,
         'PRICE_CHANGED',
-        `Package pricing changed since order creation (order: ${Number(order.total_etb).toFixed(2)} ETB, current: ${calc.totalEtb.toFixed(2)} ETB). Confirm to approve at recalculated price.`,
+        `Package pricing changed after test checkout (receipt: ${Number(payment.amount_etb).toFixed(2)} ETB, current: ${calc.totalEtb.toFixed(2)} ETB). Reject this receipt and ask the customer to create a new order.`,
         {
           orderTotalEtb: Number(order.total_etb),
+          paymentAmountEtb: Number(payment.amount_etb),
           currentTotalEtb: calc.totalEtb,
           currentSubtotalEtb: calc.subtotalEtb,
           currentVatAmountEtb: calc.vatAmountEtb,
@@ -957,6 +1084,12 @@ export function reviewAdminOrder(
       nowIso,
       order.id
     );
+    db.prepare(
+      `UPDATE order_payments
+       SET receipt_review_status = 'approved', reviewed_by_user_id = ?, reviewed_by_email = ?,
+           reviewed_at = ?, review_notes = ?, updated_at = ?
+       WHERE order_id = ?`
+    ).run(input.auth.userId, input.auth.email, nowIso, notes || null, nowIso, order.id);
 
     recordAuditEvent(db, {
       actorUserId: input.auth.userId,
@@ -983,7 +1116,7 @@ export function reviewAdminOrder(
       alertType: 'order_approved',
       severity: 'info',
       title: `Order Approved & Activated: ${order.order_number}`,
-      message: `${calc.productName} ×${calc.quantity} is now active until ${renewDate}. Invoice ${invNumber} issued (${calc.totalEtb.toFixed(2)} ETB incl. ${calc.vatRatePct}% VAT).`,
+      message: `${calc.productName} ×${calc.quantity} is now allocated in ACCTS until ${renewDate}. Invoice ${invNumber} issued (${calc.totalEtb.toFixed(2)} ETB incl. ${calc.vatRatePct}% VAT).`,
     });
 
     return {
@@ -1141,7 +1274,11 @@ export function listCustomerCommerceRecords(db: Database.Database, customerId: s
   const orders = db
     .prepare(
       `SELECT o.*, p.name as product_name
+       , op.provider as payment_provider, op.status as payment_status,
+         op.receipt_review_status, op.amount_etb as payment_amount_etb,
+         op.payment_reference, op.receipt_number, op.paid_at
        FROM orders o JOIN products p ON p.id = o.product_id
+       LEFT JOIN order_payments op ON op.order_id = o.id
        WHERE o.customer_id = ?
        ORDER BY o.created_at DESC`
     )
@@ -1172,40 +1309,57 @@ export function listAdminOrdersQueue(db: Database.Database, statusFilter = 'pend
   const where =
     statusFilter === 'all'
       ? ''
-      : `WHERE o.status = ?`;
+      : statusFilter === 'pending_approval'
+        ? `WHERE o.status = 'pending_approval'
+           AND op.status = 'succeeded' AND op.receipt_review_status = 'pending'`
+        : `WHERE o.status = ?`;
 
   const orders = (
     statusFilter === 'all'
       ? db
           .prepare(
-            `SELECT o.*, p.name as product_name, c.organization_name, c.contact_email
+            `SELECT o.*, p.name as product_name, c.organization_name, c.contact_email,
+                    op.provider as payment_provider, op.status as payment_status,
+                    op.receipt_review_status, op.amount_etb as payment_amount_etb,
+                    op.payment_reference, op.receipt_number, op.paid_at,
+                    op.reviewed_by_email as payment_reviewed_by_email,
+                    op.reviewed_at as payment_reviewed_at, op.review_notes as payment_review_notes
              FROM orders o
              JOIN products p ON p.id = o.product_id
              JOIN customers c ON c.id = o.customer_id
+             LEFT JOIN order_payments op ON op.order_id = o.id
              ORDER BY o.created_at DESC`
           )
           .all()
       : db
           .prepare(
-            `SELECT o.*, p.name as product_name, c.organization_name, c.contact_email
+            `SELECT o.*, p.name as product_name, c.organization_name, c.contact_email,
+                    op.provider as payment_provider, op.status as payment_status,
+                    op.receipt_review_status, op.amount_etb as payment_amount_etb,
+                    op.payment_reference, op.receipt_number, op.paid_at,
+                    op.reviewed_by_email as payment_reviewed_by_email,
+                    op.reviewed_at as payment_reviewed_at, op.review_notes as payment_review_notes
              FROM orders o
              JOIN products p ON p.id = o.product_id
              JOIN customers c ON c.id = o.customer_id
+             LEFT JOIN order_payments op ON op.order_id = o.id
              ${where}
              ORDER BY o.created_at DESC`
           )
-          .all(statusFilter)
+          .all(...(statusFilter === 'pending_approval' ? [] : [statusFilter]))
   ) as any[];
 
   const resStmt = db.prepare('SELECT * FROM capacity_reservations WHERE order_id = ? ORDER BY resource_type ASC');
   const counts = db
     .prepare(
       `SELECT
-         SUM(CASE WHEN status = 'pending_approval' THEN 1 ELSE 0 END) as pending_count,
-         SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved_count,
-         SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected_count,
-         SUM(CASE WHEN status = 'expired' THEN 1 ELSE 0 END) as expired_count
-       FROM orders`
+         SUM(CASE WHEN o.status = 'pending_approval'
+                   AND op.status = 'succeeded' AND op.receipt_review_status = 'pending'
+                  THEN 1 ELSE 0 END) as pending_count,
+         SUM(CASE WHEN o.status = 'approved' THEN 1 ELSE 0 END) as approved_count,
+         SUM(CASE WHEN o.status = 'rejected' THEN 1 ELSE 0 END) as rejected_count,
+         SUM(CASE WHEN o.status = 'expired' THEN 1 ELSE 0 END) as expired_count
+       FROM orders o LEFT JOIN order_payments op ON op.order_id = o.id`
     )
     .get() as any;
 

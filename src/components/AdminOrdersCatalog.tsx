@@ -45,6 +45,13 @@ interface AdminOrderRow {
   price_recalculated: number;
   price_is_sample_data: number;
   status: 'pending_approval' | 'approved' | 'rejected' | 'cancelled' | 'expired';
+  payment_provider: string | null;
+  payment_status: string | null;
+  receipt_review_status: string | null;
+  payment_amount_etb: number | null;
+  payment_reference: string | null;
+  receipt_number: string | null;
+  paid_at: string | null;
   review_notes: string | null;
   reviewed_by_email: string | null;
   reviewed_at: string | null;
@@ -86,16 +93,6 @@ interface CapacityPool {
   updatedAt: string;
 }
 
-interface PriceChangePrompt {
-  orderId: string;
-  orderNumber: string;
-  orderTotalEtb: number;
-  currentTotalEtb: number;
-  currentSubtotalEtb: number;
-  currentVatAmountEtb: number;
-  notes: string;
-}
-
 function formatEtb(amount: number): string {
   const safe = Number.isFinite(amount) ? amount : 0;
   return `ETB ${safe.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -133,7 +130,7 @@ function statusTextClass(status: AdminOrderRow['status']): string {
 function statusLabel(status: AdminOrderRow['status']): string {
   switch (status) {
     case 'pending_approval':
-      return 'Pending approval';
+      return 'Paid receipt pending review';
     case 'approved':
       return 'Approved';
     case 'rejected':
@@ -174,8 +171,6 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
     >
   >({});
   const [poolDrafts, setPoolDrafts] = useState<Record<string, string>>({});
-  const [pricePrompt, setPricePrompt] = useState<PriceChangePrompt | null>(null);
-
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -233,20 +228,15 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
     loadAll(filter);
   }, [filter]);
 
-  const handleReviewOrder = async (
-    order: AdminOrderRow,
-    decision: 'approve' | 'reject',
-    acceptRecalculatedPrice = false
-  ) => {
+  const handleReviewOrder = async (order: AdminOrderRow, decision: 'approve' | 'reject') => {
     setBanner(null);
     setBusyKey(order.id);
     const notes = (notesByOrder[order.id] || '').trim();
     try {
       const res = await apiFetch<any>(`/admin/orders/${encodeURIComponent(order.id)}/review`, {
         method: 'POST',
-        body: JSON.stringify({ decision, notes, acceptRecalculatedPrice }),
+        body: JSON.stringify({ decision, notes }),
       });
-      setPricePrompt(null);
       setNotesByOrder((prev) => {
         const next = { ...prev };
         delete next[order.id];
@@ -256,25 +246,19 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
         type: 'ok',
         text:
           decision === 'approve'
-            ? `Order ${order.order_number} approved and activated (${res.invoiceNumber ? `invoice ${res.invoiceNumber} issued` : 'subscription active'}). Audit event logged.`
-            : `Order ${order.order_number} rejected and reserved capacity released. Audit event logged.`,
+            ? `Order ${order.order_number} approved and ACCTS resources released (${res.invoiceNumber ? `invoice ${res.invoiceNumber} issued` : 'subscription active'}). ${
+                res.emailDelivery?.status === 'sent'
+                  ? 'Customer email sent via Resend.'
+                  : res.emailDelivery?.status === 'logged'
+                    ? 'Customer email was not sent automatically; the handoff was logged because Resend is not configured.'
+                    : `Customer email delivery failed${res.emailDelivery?.error ? `: ${res.emailDelivery.error}` : '.'}`
+              }`
+            : `Receipt for order ${order.order_number} rejected; no money was charged and reserved capacity was released.`,
       });
       await loadAll(filter);
       onChanged?.();
     } catch (err: any) {
-      if (err?.status === 409 && err?.data?.code === 'PRICE_CHANGED') {
-        setPricePrompt({
-          orderId: order.id,
-          orderNumber: order.order_number,
-          orderTotalEtb: Number(err.data.orderTotalEtb ?? order.total_etb),
-          currentTotalEtb: Number(err.data.currentTotalEtb ?? order.total_etb),
-          currentSubtotalEtb: Number(err.data.currentSubtotalEtb ?? order.subtotal_etb),
-          currentVatAmountEtb: Number(err.data.currentVatAmountEtb ?? order.vat_amount_etb),
-          notes,
-        });
-      } else {
-        setBanner({ type: 'err', text: err?.message || 'Unable to process order review decision.' });
-      }
+      setBanner({ type: 'err', text: err?.message || 'Unable to process receipt review decision.' });
     } finally {
       setBusyKey(null);
     }
@@ -342,14 +326,14 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
             Orders, Package Pricing &amp; Capacity Pools
           </h3>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            Review pending customer orders, manage ETB pricing rules (with 15% VAT), and set real datacenter capacity pool limits.
+            Review submitted test receipts, manage ETB pricing rules (with 15% VAT), and set ACCTS capacity pool limits.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#14122B] rounded-lg">
             {([
-              { id: 'orders', label: `Order Approvals (${counts.pending})`, icon: ShoppingBag },
+              { id: 'orders', label: `Receipt Review (${counts.pending})`, icon: ShoppingBag },
               { id: 'handovers', label: `Handovers (${handovers.length})`, icon: AlertTriangle },
               { id: 'pricing', label: 'Package Pricing', icon: Package },
               { id: 'pools', label: 'Capacity Pools', icon: Server },
@@ -405,49 +389,11 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
         </div>
       )}
 
-      {pricePrompt && (
-        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-xl p-4 space-y-3 text-xs">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold text-amber-950 dark:text-amber-100">
-                Price changed for order {pricePrompt.orderNumber}
-              </p>
-              <p className="mt-1 text-amber-900 dark:text-amber-200 tabular-nums">
-                Order total at submission: <strong>{formatEtb(pricePrompt.orderTotalEtb)}</strong> · Current server total:{' '}
-                <strong>{formatEtb(pricePrompt.currentTotalEtb)}</strong> (subtotal {formatEtb(pricePrompt.currentSubtotalEtb)} + VAT{' '}
-                {formatEtb(pricePrompt.currentVatAmountEtb)}).
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 pl-6">
-            <button
-              type="button"
-              disabled={busyKey === pricePrompt.orderId}
-              onClick={() => {
-                const target = orders.find((o) => o.id === pricePrompt.orderId);
-                if (target) handleReviewOrder(target, 'approve', true);
-              }}
-              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-medium disabled:opacity-50"
-            >
-              Confirm Approval at New Price
-            </button>
-            <button
-              type="button"
-              onClick={() => setPricePrompt(null)}
-              className="px-3 py-1.5 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-100 rounded-lg font-medium hover:bg-amber-100/60 dark:hover:bg-amber-900/30"
-            >
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-
       {tab === 'orders' && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center gap-1 p-1 bg-[#E2E5EB] dark:bg-[#14122B] rounded-lg w-fit">
             {([
-              { id: 'pending_approval', label: `Pending (${counts.pending})` },
+              { id: 'pending_approval', label: `Receipts to review (${counts.pending})` },
               { id: 'approved', label: `Approved (${counts.approved})` },
               { id: 'rejected', label: `Rejected (${counts.rejected})` },
               { id: 'expired', label: `Expired (${counts.expired})` },
@@ -480,13 +426,16 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                 <ShoppingBag className="w-6 h-6 text-slate-400 mx-auto mb-2" />
                 <p className="text-sm font-medium text-slate-900 dark:text-white">No orders in this queue</p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Customer orders requiring admin approval will appear here with active capacity reservations.
+                  Customer receipts submitted through test checkout will appear here for review before ACCTS resources are released.
                 </p>
               </div>
             ) : (
               <div className="divide-y divide-slate-200 dark:divide-[#183B73]">
                 {orders.map((order) => {
-                  const isPending = order.status === 'pending_approval';
+                  const isPending =
+                    order.status === 'pending_approval' &&
+                    order.payment_status === 'succeeded' &&
+                    order.receipt_review_status === 'pending';
                   const isBusy = busyKey === order.id;
                   const activeRes = (order.reservations || []).filter((r) => r.status === 'active');
                   const firstExpiry = activeRes[0]?.expires_at || order.reservations?.[0]?.expires_at || null;
@@ -498,7 +447,9 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                             {order.order_number}
                           </span>
                           <span className={`text-xs font-medium ${statusTextClass(order.status)}`}>
-                            · {statusLabel(order.status)}
+                            · {order.status === 'pending_approval' && !isPending
+                              ? 'Awaiting customer checkout'
+                              : statusLabel(order.status)}
                           </span>
                           <span className="text-xs text-slate-500 dark:text-slate-400">
                             · {order.organization_name} ({order.contact_email})
@@ -524,6 +475,18 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                             </span>
                           )}
                         </div>
+
+                        {order.payment_status === 'succeeded' && (
+                          <div className="rounded-lg border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/70 dark:bg-indigo-950/25 p-3 text-xs space-y-1">
+                            <p className="font-semibold text-indigo-900 dark:text-indigo-200">
+                              Simulated receipt · no money charged
+                            </p>
+                            <p className="text-indigo-800 dark:text-indigo-300 font-mono tabular-nums">
+                              Receipt {order.receipt_number || '—'} · Ref {order.payment_reference || '—'} · Paid{' '}
+                              {order.paid_at || '—'} · {formatEtb(order.payment_amount_etb ?? order.total_etb)}
+                            </p>
+                          </div>
+                        )}
 
                         {order.price_recalculated === 1 && (
                           <p className="text-xs text-amber-700 dark:text-amber-300">
@@ -572,7 +535,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                               className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg disabled:opacity-50 whitespace-nowrap"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              Approve
+                              Approve &amp; Release
                             </button>
                             <button
                               type="button"
@@ -581,7 +544,7 @@ export const AdminOrdersCatalog: React.FC<{ onChanged?: () => void }> = ({ onCha
                               className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium bg-red-600 hover:bg-red-700 text-white rounded-lg disabled:opacity-50 whitespace-nowrap"
                             >
                               <XCircle className="w-3.5 h-3.5" />
-                              Reject
+                              Reject Receipt
                             </button>
                           </div>
                         </div>
